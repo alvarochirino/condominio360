@@ -1,0 +1,20 @@
+# Producción con Caddy (HTTPS automático con Let's Encrypt).
+# Reemplazá midominio.bo por tu dominio y apuntá los registros DNS al servidor.
+
+app.midominio.bo {
+	reverse_proxy web:80
+}
+
+api.midominio.bo {
+	# Los endpoints internos del gateway nunca se exponen públicamente.
+	@internal path /api/v1/internal/*
+	respond @internal 404
+	reverse_proxy api:3000
+}
+
+# Los cargadores se conectan por WSS: wss://ocpp.midominio.bo/ocpp/<chargePointId>
+ocpp.midominio.bo {
+	@commands path /commands/* /status
+	respond @commands 404
+	reverse_proxy ocpp:9000
+}

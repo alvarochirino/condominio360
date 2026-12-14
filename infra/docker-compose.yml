@@ -1,0 +1,92 @@
+# Entorno completo: PostgreSQL + MinIO + API + gateway OCPP + panel web.
+#   cp infra/.env.example infra/.env   (y cambiá los secretos)
+#   docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build
+#   docker compose -f infra/docker-compose.yml exec api npx prisma db seed   (datos de demostración)
+name: condominio360
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: condominio360
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-condominio360}
+      POSTGRES_DB: condominio360
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U condominio360"]
+      interval: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
+    volumes:
+      - miniodata:/data
+    ports:
+      - "9002:9000"
+      - "9001:9001"
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on: [minio]
+    entrypoint: >
+      /bin/sh -c "sleep 3; mc alias set local http://minio:9000 $${S3_ACCESS_KEY:-minioadmin} $${S3_SECRET_KEY:-minioadmin};
+      mc mb -p local/condominio360; exit 0"
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://condominio360:${POSTGRES_PASSWORD:-condominio360}@db:5432/condominio360?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Definí JWT_ACCESS_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Definí INTERNAL_API_KEY}
+      OCPP_GATEWAY_URL: http://ocpp:9000
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      STORAGE_DRIVER: s3
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: condominio360
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?Definí PAYMENT_WEBHOOK_SECRET}
+    ports:
+      - "3000:3000"
+
+  ocpp:
+    build:
+      context: ..
+      dockerfile: apps/ocpp-gateway/Dockerfile
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      API_URL: http://api:3000/api/v1
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Definí INTERNAL_API_KEY}
+    ports:
+      - "9000:9000"
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web-admin/Dockerfile
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:
+  miniodata:

@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Compilar, migrar y probar de extremo a extremo
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: condominio360
+          POSTGRES_PASSWORD: condominio360
+          POSTGRES_DB: condominio360
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U condominio360"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://condominio360:condominio360@localhost:5432/condominio360?schema=public
+      JWT_ACCESS_SECRET: ci-secret
+      INTERNAL_API_KEY: ci-internal-key
+      OCPP_GATEWAY_URL: http://localhost:9000
+      API_URL: http://localhost:3000/api/v1
+      PAYMENT_WEBHOOK_SECRET: ci-webhook
+      STORAGE_LOCAL_DIR: /tmp/uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Paquete compartido
+        run: npm run build -w @condominio360/shared && npm test -w @condominio360/shared
+      - name: Base de datos (migraciones + datos de demostración)
+        working-directory: apps/api
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          PGPASSWORD=condominio360 psql -h localhost -U condominio360 -d condominio360 -c 'CREATE DATABASE condominio360_shadow'
+          npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url postgresql://condominio360:condominio360@localhost:5432/condominio360_shadow --exit-code \
+            || (echo "::error::schema.prisma tiene cambios sin migración"; exit 1)
+          npx prisma db seed
+      - name: API (compilación y pruebas unitarias)
+        run: npm run build -w @condominio360/api && npm test -w @condominio360/api
+      - name: Gateway OCPP
+        run: npm run build -w @condominio360/ocpp-gateway && npm test -w @condominio360/ocpp-gateway
+      - name: Panel web
+        run: npm run build -w @condominio360/web-admin
+      - name: App móvil (tipos)
+        run: npm run typecheck -w @condominio360/mobile
+      - name: Prueba de extremo a extremo (API + gateway + cargador simulado)
+        run: |
+          (cd apps/api && node dist/main.js > /tmp/api.log 2>&1 &)
+          (cd apps/ocpp-gateway && node dist/index.js > /tmp/gw.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf localhost:3000/api/v1/health && break; sleep 1; done
+          (cd apps/ocpp-gateway && npx tsx src/simulator.ts --id TOBOROCHI-CP01 --kw 7.4 --connectors 2 --speed 120 > /tmp/sim.log 2>&1 &)
+          sleep 6
+          node scripts/smoke-test.mjs
+      - name: Registros ante falla
+        if: failure()
+        run: tail -n 80 /tmp/api.log /tmp/gw.log /tmp/sim.log || true
+
+  docker:
+    name: Imágenes Docker
+    runs-on: ubuntu-latest
+    needs: build-test
+    if: github.event_name == 'push'
+    strategy:
+      matrix:
+        app: [api, ocpp-gateway, web-admin]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          push: false
+          tags: condominio360-${{ matrix.app }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1,0 +1,23 @@
+{
+  "name": "@condominio360/ocpp-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor central OCPP 1.6J de SMART CHARGE: conecta los cargadores con la API CONDOMINIO 360.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "simulate": "tsx src/simulator.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test dist/*.test.js"
+  },
+  "dependencies": {
+    "ocpp-rpc": "^2.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.20.3",
+    "typescript": "~5.8.3"
+  }
+}

@@ -1,0 +1,844 @@
+// CONDOMINIO 360 + SMART CHARGE — modelo de datos
+// Importes en centavos de boliviano (Int). Energía en Wh (Int). Fechas en UTC.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// Enumeraciones
+// ============================================================
+
+enum Role {
+  SUPER_ADMIN
+  ORG_ADMIN
+  ADMINISTRADOR
+  CONTADOR
+  GUARDIA
+  TECNICO
+  RESIDENTE
+}
+
+enum ModuleKey {
+  CORE
+  SMART_CHARGE
+  SMART_ENERGY
+}
+
+enum ResidentType {
+  OWNER
+  TENANT
+  FAMILY
+}
+
+enum ChargeType {
+  EXPENSA
+  EXTRAORDINARIA
+  MULTA
+  RECARGO_MORA
+  RESERVA
+  EV_CHARGING
+  ENERGY_PACK
+}
+
+enum ChargeStatus {
+  PENDING
+  PARTIAL
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  QR
+  TRANSFER
+  CASH
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum ReservationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum AccessPassStatus {
+  ACTIVE
+  USED
+  EXPIRED
+  REVOKED
+}
+
+enum AccessDirection {
+  IN
+  OUT
+}
+
+enum ParcelStatus {
+  RECEIVED
+  DELIVERED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TicketSource {
+  MANUAL
+  CHARGER_FAULT
+}
+
+enum AnnouncementType {
+  ALQUILER
+  OBRA
+  EVENTO
+  PAGO
+  AVISO
+}
+
+enum ChargerStatus {
+  OFFLINE
+  AVAILABLE
+  OCCUPIED
+  FAULTED
+  UNAVAILABLE
+}
+
+enum ConnectorStatus {
+  AVAILABLE
+  PREPARING
+  CHARGING
+  SUSPENDED
+  FINISHING
+  RESERVED
+  UNAVAILABLE
+  FAULTED
+}
+
+enum ConnectorType {
+  TYPE2
+  CCS2
+  GBT_AC
+  GBT_DC
+  SCHUKO
+}
+
+enum VehicleKind {
+  AUTO
+  MOTO
+}
+
+enum SessionStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ChargeBilling {
+  WALLET
+  EXPENSAS
+  QR_AL_TERMINAR
+}
+
+enum ChargerReservationStatus {
+  BOOKED
+  USED
+  CANCELLED
+  EXPIRED
+}
+
+enum WalletTxType {
+  PURCHASE
+  CONSUMPTION
+  ADJUSTMENT
+}
+
+// ============================================================
+// Tenencia e identidad
+// ============================================================
+
+model Organization {
+  id           String        @id @default(cuid())
+  name         String
+  taxId        String?
+  email        String?
+  phone        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  condominiums Condominium[]
+}
+
+model Condominium {
+  id                 String   @id @default(cuid())
+  organizationId     String
+  name               String
+  address            String?
+  city               String   @default("Santa Cruz de la Sierra")
+  timezone           String   @default("America/La_Paz")
+  logoUrl            String?
+  /// Presupuesto mensual que se prorratea por coeficiente para emitir expensas.
+  monthlyBudgetCents Int      @default(0)
+  /// Día del mes en que vence la expensa.
+  dueDay             Int      @default(10)
+  /// Recargo por mora en porcentaje (definir según reglamento interno).
+  lateFeePercent     Float    @default(0)
+  graceDays          Int      @default(5)
+  autoEmitExpensas   Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization        Organization         @relation(fields: [organizationId], references: [id])
+  modules             CondominiumModule[]
+  memberships         Membership[]
+  units               Unit[]
+  charges             Charge[]
+  payments            Payment[]
+  commonAreas         CommonArea[]
+  reservations        Reservation[]
+  accessPasses        AccessPass[]
+  accessLogs          AccessLog[]
+  parcels             Parcel[]
+  tickets             MaintenanceTicket[]
+  announcements       Announcement[]
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+  files               FileObject[]
+  chargers            Charger[]
+  tariffs             Tariff[]
+  energyPacks         EnergyPack[]
+  wallets             Wallet[]
+  chargerReservations ChargerReservation[]
+  chargeSessions      ChargeSession[]
+
+  @@index([organizationId])
+}
+
+model CondominiumModule {
+  id            String    @id @default(cuid())
+  condominiumId String
+  key           ModuleKey
+  enabled       Boolean   @default(true)
+  updatedAt     DateTime  @updatedAt
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@unique([condominiumId, key])
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  documentId   String?
+  avatarUrl    String?
+  isSuperAdmin Boolean   @default(false)
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  memberships      Membership[]
+  unitResidencies  UnitResident[]
+  refreshTokens    RefreshToken[]
+  deviceTokens     DeviceToken[]
+  notifications    Notification[]
+  payments         Payment[]            @relation("PaymentCreatedBy")
+  confirmedPays    Payment[]            @relation("PaymentConfirmedBy")
+  reservations     Reservation[]
+  accessPasses     AccessPass[]
+  accessLogs       AccessLog[]
+  parcelsReceived  Parcel[]
+  ticketsReported  MaintenanceTicket[]  @relation("TicketReporter")
+  ticketsAssigned  MaintenanceTicket[]  @relation("TicketAssignee")
+  auditLogs        AuditLog[]
+  chargeSessions   ChargeSession[]
+  chargerReservations ChargerReservation[]
+}
+
+model Membership {
+  id            String   @id @default(cuid())
+  userId        String
+  condominiumId String
+  role          Role
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, condominiumId, role])
+  @@index([condominiumId, role])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model DeviceToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  platform  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ============================================================
+// Unidades
+// ============================================================
+
+model Unit {
+  id            String   @id @default(cuid())
+  condominiumId String
+  code          String
+  block         String?
+  floor         String?
+  areaM2        Float?
+  /// Coeficiente de copropiedad (fracción del total, ej. 0.015152).
+  coefficient   Decimal  @default(0) @db.Decimal(9, 6)
+  parkingSpots  String[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  condominium         Condominium          @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  residents           UnitResident[]
+  charges             Charge[]
+  payments            Payment[]
+  reservations        Reservation[]
+  accessPasses        AccessPass[]
+  parcels             Parcel[]
+  tickets             MaintenanceTicket[]
+  wallet              Wallet?
+  chargeSessions      ChargeSession[]
+  chargerReservations ChargerReservation[]
+
+  @@unique([condominiumId, code])
+}
+
+model UnitResident {
+  id        String       @id @default(cuid())
+  unitId    String
+  userId    String
+  type      ResidentType
+  isPrimary Boolean      @default(false)
+  /// Tarjeta RFID para iniciar cargas directamente en el cargador (OCPP idTag, máx. 20 caracteres).
+  rfidTag   String?      @unique
+  startDate DateTime     @default(now())
+  endDate   DateTime?
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, userId])
+}
+
+// ============================================================
+// Finanzas
+// ============================================================
+
+model Charge {
+  id            String       @id @default(cuid())
+  condominiumId String
+  unitId        String
+  type          ChargeType
+  description   String
+  /// Periodo AAAA-MM para expensas.
+  period        String?
+  amountCents   Int
+  paidCents     Int          @default(0)
+  dueDate       DateTime
+  status        ChargeStatus @default(PENDING)
+  /// Cargo de origen para recargos por mora.
+  parentId      String?
+  /// Sesión de carga que originó el cargo, si corresponde.
+  chargeSessionId String?    @unique
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  condominium   Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit          Unit                @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  parent        Charge?             @relation("LateFee", fields: [parentId], references: [id])
+  lateFees      Charge[]            @relation("LateFee")
+  allocations   PaymentAllocation[]
+  chargeSession ChargeSession?      @relation(fields: [chargeSessionId], references: [id])
+
+  @@unique([unitId, type, period])
+  @@index([condominiumId, status])
+  @@index([unitId, dueDate])
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  condominiumId   String
+  unitId          String
+  amountCents     Int
+  method          PaymentMethod
+  status          PaymentStatus @default(PENDING)
+  reference       String?
+  receiptFileId   String?
+  provider        String?
+  providerTxId    String?       @unique
+  paidAt          DateTime      @default(now())
+  confirmedAt     DateTime?
+  confirmedById   String?
+  rejectionReason String?
+  createdById     String?
+  createdAt       DateTime      @default(now())
+
+  condominium Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit        Unit                @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  receipt     FileObject?         @relation(fields: [receiptFileId], references: [id])
+  createdBy   User?               @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  confirmedBy User?               @relation("PaymentConfirmedBy", fields: [confirmedById], references: [id])
+  allocations PaymentAllocation[]
+
+  @@index([condominiumId, status])
+}
+
+model PaymentAllocation {
+  id          String @id @default(cuid())
+  paymentId   String
+  chargeId    String
+  amountCents Int
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  charge  Charge  @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+
+  @@unique([paymentId, chargeId])
+}
+
+// ============================================================
+// Convivencia
+// ============================================================
+
+model CommonArea {
+  id               String   @id @default(cuid())
+  condominiumId    String
+  name             String
+  description      String?
+  capacity         Int?
+  priceCents       Int      @default(0)
+  requiresApproval Boolean  @default(true)
+  /// Horario en formato HH:MM, hora local del condominio.
+  openTime         String   @default("08:00")
+  closeTime        String   @default("23:00")
+  photos           String[]
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  condominium  Condominium   @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  reservations Reservation[]
+}
+
+model Reservation {
+  id            String            @id @default(cuid())
+  condominiumId String
+  commonAreaId  String
+  unitId        String
+  userId        String
+  startsAt      DateTime
+  endsAt        DateTime
+  status        ReservationStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  commonArea  CommonArea  @relation(fields: [commonAreaId], references: [id], onDelete: Cascade)
+  unit        Unit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@index([commonAreaId, startsAt])
+}
+
+model AccessPass {
+  id              String           @id @default(cuid())
+  condominiumId   String
+  unitId          String
+  createdById     String
+  /// Código que se codifica en el QR.
+  code            String           @unique
+  visitorName     String
+  visitorDocument String?
+  vehiclePlate    String?
+  validFrom       DateTime
+  validUntil      DateTime
+  maxUses         Int              @default(1)
+  uses            Int              @default(0)
+  status          AccessPassStatus @default(ACTIVE)
+  createdAt       DateTime         @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit        Unit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation(fields: [createdById], references: [id])
+  logs        AccessLog[]
+
+  @@index([condominiumId, status])
+}
+
+model AccessLog {
+  id            String          @id @default(cuid())
+  condominiumId String
+  accessPassId  String?
+  direction     AccessDirection
+  visitorName   String
+  vehiclePlate  String?
+  guardId       String?
+  createdAt     DateTime        @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  accessPass  AccessPass? @relation(fields: [accessPassId], references: [id])
+  guard       User?       @relation(fields: [guardId], references: [id])
+
+  @@index([condominiumId, createdAt])
+}
+
+model Parcel {
+  id            String       @id @default(cuid())
+  condominiumId String
+  unitId        String
+  carrier       String?
+  description   String
+  recipientName String?
+  status        ParcelStatus @default(RECEIVED)
+  receivedById  String?
+  receivedAt    DateTime     @default(now())
+  deliveredAt   DateTime?
+  deliveredTo   String?
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit        Unit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  receivedBy  User?       @relation(fields: [receivedById], references: [id])
+
+  @@index([condominiumId, status])
+}
+
+model MaintenanceTicket {
+  id            String         @id @default(cuid())
+  condominiumId String
+  unitId        String?
+  title         String
+  description   String
+  location      String?
+  priority      TicketPriority @default(MEDIUM)
+  status        TicketStatus   @default(OPEN)
+  source        TicketSource   @default(MANUAL)
+  chargerId     String?
+  reportedById  String?
+  assignedToId  String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit        Unit?       @relation(fields: [unitId], references: [id])
+  charger     Charger?    @relation(fields: [chargerId], references: [id])
+  reportedBy  User?       @relation("TicketReporter", fields: [reportedById], references: [id])
+  assignedTo  User?       @relation("TicketAssignee", fields: [assignedToId], references: [id])
+
+  @@index([condominiumId, status])
+}
+
+model Announcement {
+  id            String           @id @default(cuid())
+  condominiumId String
+  type          AnnouncementType
+  title         String
+  body          String
+  imageUrl      String?
+  ctaLabel      String?
+  /// Acción en la app: pay, reserve:<areaId>, rsvp, detail, interest
+  ctaAction     String?
+  progress      Int?
+  startsAt      DateTime?
+  endsAt        DateTime?
+  visible       Boolean          @default(true)
+  sortOrder     Int              @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@index([condominiumId, visible])
+}
+
+// ============================================================
+// Sistema
+// ============================================================
+
+model Notification {
+  id            String    @id @default(cuid())
+  condominiumId String?
+  userId        String
+  title         String
+  body          String
+  data          Json?
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  condominium Condominium? @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  condominiumId String?
+  userId        String?
+  action        String
+  entity        String
+  entityId      String?
+  data          Json?
+  ip            String?
+  createdAt     DateTime @default(now())
+
+  condominium Condominium? @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  user        User?        @relation(fields: [userId], references: [id])
+
+  @@index([condominiumId, createdAt])
+}
+
+model FileObject {
+  id            String   @id @default(cuid())
+  condominiumId String?
+  key           String   @unique
+  originalName  String
+  mimeType      String
+  sizeBytes     Int
+  uploadedById  String?
+  createdAt     DateTime @default(now())
+
+  condominium Condominium? @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  payments    Payment[]
+}
+
+// ============================================================
+// SMART CHARGE (módulo extra)
+// ============================================================
+
+model Charger {
+  id              String        @id @default(cuid())
+  condominiumId   String
+  name            String
+  /// Identificador OCPP con el que el cargador se conecta: wss://.../ocpp/<chargePointId>
+  chargePointId   String        @unique
+  /// Hash de la contraseña Basic Auth del cargador (perfil de seguridad OCPP 1/2).
+  authKeyHash     String?
+  vendor          String?
+  model           String?
+  serialNumber    String?
+  firmware        String?
+  location        String?
+  maxPowerKw      Float
+  status          ChargerStatus @default(OFFLINE)
+  enabled         Boolean       @default(true)
+  lastHeartbeatAt DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  condominium Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  connectors  Connector[]
+  tickets     MaintenanceTicket[]
+}
+
+model Connector {
+  id              String          @id @default(cuid())
+  chargerId       String
+  connectorNumber Int
+  type            ConnectorType
+  maxPowerKw      Float
+  status          ConnectorStatus @default(UNAVAILABLE)
+  errorCode       String?
+  parkingSpot     String?
+  updatedAt       DateTime        @updatedAt
+
+  charger      Charger              @relation(fields: [chargerId], references: [id], onDelete: Cascade)
+  sessions     ChargeSession[]
+  reservations ChargerReservation[]
+
+  @@unique([chargerId, connectorNumber])
+}
+
+model Tariff {
+  id               String   @id @default(cuid())
+  condominiumId    String
+  name             String
+  centsPerKwh      Int
+  /// Tarifa reducida en horario solar (opcional).
+  solarCentsPerKwh Int?
+  solarStartHour   Int?
+  solarEndHour     Int?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  condominium Condominium     @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  sessions    ChargeSession[]
+}
+
+model EnergyPack {
+  id             String       @id @default(cuid())
+  condominiumId  String
+  name           String
+  description    String?
+  energyWh       Int
+  priceCents     Int
+  /// Ventana horaria de uso (ej. Mediodía Solar 10–15 h). Nula = todo el día.
+  validStartHour Int?
+  validEndHour   Int?
+  vehicleKind    VehicleKind?
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+}
+
+model Wallet {
+  id            String   @id @default(cuid())
+  condominiumId String
+  unitId        String   @unique
+  balanceWh     Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  condominium  Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit         Unit                @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id              String       @id @default(cuid())
+  walletId        String
+  type            WalletTxType
+  /// Positivo = crédito, negativo = consumo.
+  energyWh        Int
+  description     String
+  energyPackId    String?
+  /// Sólo en compras: energía aún disponible de este lote (consumo FIFO).
+  remainingWh     Int?
+  /// Ventana horaria de uso heredada del pack (hora local). Nula = todo el día.
+  validStartHour  Int?
+  validEndHour    Int?
+  chargeSessionId String?
+  createdAt       DateTime     @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([walletId, createdAt])
+}
+
+model ChargerReservation {
+  id             String                   @id @default(cuid())
+  condominiumId  String
+  connectorId    String
+  unitId         String
+  userId         String
+  startsAt       DateTime
+  endsAt         DateTime
+  targetSoc      Int                      @default(80)
+  vehicleKind    VehicleKind              @default(AUTO)
+  status         ChargerReservationStatus @default(BOOKED)
+  /// Id de reserva OCPP enviado con ReserveNow.
+  ocppReservationId Int                   @default(autoincrement())
+  /// Se envió ReserveNow al cargador.
+  ocppSent       Boolean                  @default(false)
+  createdAt      DateTime                 @default(now())
+
+  condominium Condominium     @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  connector   Connector       @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  unit        Unit            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id])
+  sessions    ChargeSession[]
+
+  @@index([connectorId, startsAt])
+}
+
+model ChargeSession {
+  id            String        @id @default(cuid())
+  /// transactionId OCPP (entero).
+  transactionId Int           @unique @default(autoincrement())
+  condominiumId String
+  connectorId   String
+  unitId        String?
+  userId        String?
+  reservationId String?
+  tariffId      String?
+  /// idTag OCPP (máx. 20 caracteres) usado para RemoteStart o tarjeta RFID.
+  idTag         String
+  status        SessionStatus @default(PENDING)
+  billing       ChargeBilling
+  vehicleKind   VehicleKind   @default(AUTO)
+  targetSoc     Int           @default(80)
+  centsPerKwh   Int
+  meterStartWh  Int?
+  meterStopWh   Int?
+  energyWh      Int           @default(0)
+  powerW        Int?
+  soc           Int?
+  costCents     Int           @default(0)
+  notified80    Boolean       @default(false)
+  stopReason    String?
+  startedAt     DateTime?
+  endedAt       DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  condominium Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  connector   Connector           @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  unit        Unit?               @relation(fields: [unitId], references: [id])
+  user        User?               @relation(fields: [userId], references: [id])
+  reservation ChargerReservation? @relation(fields: [reservationId], references: [id])
+  tariff      Tariff?             @relation(fields: [tariffId], references: [id])
+  meterValues MeterValue[]
+  charge      Charge?
+
+  @@index([connectorId, status])
+  @@index([condominiumId, createdAt])
+}
+
+model MeterValue {
+  id        String   @id @default(cuid())
+  sessionId String
+  timestamp DateTime
+  energyWh  Int?
+  powerW    Int?
+  soc       Int?
+
+  session ChargeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, timestamp])
+}

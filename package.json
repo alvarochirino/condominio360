@@ -1,0 +1,28 @@
+{
+  "name": "condominio360",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CONDOMINIO 360 + SMART CHARGE: plataforma de administración de condominios con módulo de movilidad eléctrica (API, gateway OCPP, panel web y app móvil).",
+  "license": "UNLICENSED",
+  "author": "ARQPLAN Internacional",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build:shared": "npm run build -w @condominio360/shared",
+    "build": "npm run build:shared && npm run build -w @condominio360/api && npm run build -w @condominio360/ocpp-gateway && npm run build -w @condominio360/web-admin",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:migrate": "npm run prisma:migrate -w @condominio360/api",
+    "db:seed": "npm run prisma:seed -w @condominio360/api",
+    "dev:api": "npm run start:dev -w @condominio360/api",
+    "dev:ocpp": "npm run dev -w @condominio360/ocpp-gateway",
+    "dev:web": "npm run dev -w @condominio360/web-admin",
+    "dev:mobile": "npm run start -w @condominio360/mobile",
+    "simulate:charger": "npm run simulate -w @condominio360/ocpp-gateway"
+  }
+}

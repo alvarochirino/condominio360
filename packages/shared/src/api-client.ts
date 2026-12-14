@@ -1,0 +1,258 @@
+import type {
+  AccessLog,
+  AccessPass,
+  AccessValidation,
+  AccountStatement,
+  Announcement,
+  AppNotification,
+  AuthTokens,
+  Charge,
+  ChargeSession,
+  Charger,
+  ChargerReservation,
+  CommonArea,
+  Condominium,
+  DashboardSummary,
+  EnergyPack,
+  EstimateRequest,
+  EstimateResponse,
+  LoginResponse,
+  MaintenanceTicket,
+  Me,
+  Parcel,
+  Payment,
+  Reservation,
+  Tariff,
+  Unit,
+  Wallet,
+} from './types';
+import type {
+  AccessPassInput,
+  ChargerReservationInput,
+  LoginInput,
+  ReservationInput,
+  StartSessionInput,
+  TicketInput,
+} from './schemas';
+
+/**
+ * Almacenamiento de sesión inyectable: localStorage en la web, SecureStore en la app móvil.
+ */
+export interface TokenStore {
+  getAccessToken(): Promise<string | null> | string | null;
+  getRefreshToken(): Promise<string | null> | string | null;
+  setTokens(tokens: AuthTokens): Promise<void> | void;
+  clear(): Promise<void> | void;
+}
+
+export interface ApiClientOptions {
+  /** URL base, por ejemplo https://api.midominio.bo/api/v1 */
+  baseUrl: string;
+  tokens: TokenStore;
+  /** Condominio activo; se envía en la cabecera X-Condominium-Id. */
+  getCondominiumId?: () => string | null | undefined;
+  /** Se llama cuando la sesión expiró y no pudo renovarse. */
+  onUnauthorized?: () => void;
+  fetchImpl?: typeof fetch;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+type Query = Record<string, string | number | boolean | undefined | null>;
+
+function toQuery(q?: Query): string {
+  if (!q) return '';
+  const parts = Object.entries(q)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  return parts.length ? `?${parts.join('&')}` : '';
+}
+
+export function createApiClient(opts: ApiClientOptions) {
+  const doFetch = opts.fetchImpl ?? fetch;
+  let refreshing: Promise<boolean> | null = null;
+
+  async function refresh(): Promise<boolean> {
+    const refreshToken = await opts.tokens.getRefreshToken();
+    if (!refreshToken) return false;
+    const res = await doFetch(`${opts.baseUrl}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+    if (!res.ok) return false;
+    const tokens = (await res.json()) as AuthTokens;
+    await opts.tokens.setTokens(tokens);
+    return true;
+  }
+
+  async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    const token = await opts.tokens.getAccessToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const condoId = opts.getCondominiumId?.();
+    if (condoId) headers['X-Condominium-Id'] = condoId;
+
+    let payload: BodyInit | undefined;
+    if (body instanceof FormData) {
+      payload = body;
+    } else if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      payload = JSON.stringify(body);
+    }
+
+    const res = await doFetch(`${opts.baseUrl}${path}`, { method, headers, body: payload });
+
+    if (res.status === 401 && retry && !path.startsWith('/auth/')) {
+      refreshing ??= refresh().finally(() => {
+        refreshing = null;
+      });
+      if (await refreshing) return request<T>(method, path, body, false);
+      await opts.tokens.clear();
+      opts.onUnauthorized?.();
+    }
+
+    if (!res.ok) {
+      let message = `Error ${res.status}`;
+      let details: unknown;
+      try {
+        details = await res.json();
+        const m = (details as { message?: string | string[] }).message;
+        if (m) message = Array.isArray(m) ? m.join(', ') : m;
+      } catch {
+        /* respuesta sin JSON */
+      }
+      throw new ApiError(res.status, message, details);
+    }
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  }
+
+  const get = <T>(p: string, q?: Query) => request<T>('GET', p + toQuery(q));
+  const post = <T>(p: string, b?: unknown) => request<T>('POST', p, b ?? {});
+  const patch = <T>(p: string, b?: unknown) => request<T>('PATCH', p, b ?? {});
+  const put = <T>(p: string, b?: unknown) => request<T>('PUT', p, b ?? {});
+  const del = <T>(p: string) => request<T>('DELETE', p);
+
+  return {
+    request,
+    auth: {
+      async login(input: LoginInput) {
+        const r = await post<LoginResponse>('/auth/login', input);
+        await opts.tokens.setTokens({ accessToken: r.accessToken, refreshToken: r.refreshToken });
+        return r;
+      },
+      me: () => get<Me>('/auth/me'),
+      async logout() {
+        const refreshToken = await opts.tokens.getRefreshToken();
+        try {
+          await post('/auth/logout', { refreshToken });
+        } finally {
+          await opts.tokens.clear();
+        }
+      },
+      changePassword: (currentPassword: string, newPassword: string) =>
+        post('/auth/change-password', { currentPassword, newPassword }),
+    },
+    condominiums: {
+      current: () => get<Condominium>('/condominiums/current'),
+      setModule: (key: string, enabled: boolean) =>
+        patch<Condominium>('/condominiums/current/modules', { key, enabled }),
+      updateSettings: (settings: Partial<Condominium['settings']>) =>
+        patch<Condominium>('/condominiums/current/settings', settings),
+    },
+    dashboard: { summary: () => get<DashboardSummary>('/dashboard/summary') },
+    units: {
+      list: (search?: string) => get<Unit[]>('/units', { search }),
+      mine: () => get<Unit[]>('/units/mine'),
+      get: (id: string) => get<Unit>(`/units/${id}`),
+      create: (b: Partial<Unit>) => post<Unit>('/units', b),
+      addResident: (id: string, b: { email: string; fullName: string; phone?: string; type: string; isPrimary?: boolean; password?: string }) =>
+        post<Unit>(`/units/${id}/residents`, b),
+    },
+    finance: {
+      charges: (q?: { unitId?: string; status?: string; period?: string }) => get<Charge[]>('/finance/charges', q),
+      createCharge: (b: { unitId: string; type: string; description: string; amountCents: number; dueDate: string }) =>
+        post<Charge>('/finance/charges', b),
+      emitMonthly: (period: string) => post<{ created: number; skipped: number }>('/finance/charges/emit-monthly', { period }),
+      statement: (unitId: string) => get<AccountStatement>(`/finance/statement/${unitId}`),
+      payments: (q?: { status?: string; unitId?: string }) => get<Payment[]>('/finance/payments', q),
+      createPayment: (b: { unitId: string; amountCents: number; method: string; reference?: string; receiptFileId?: string; chargeIds?: string[] }) =>
+        post<Payment>('/finance/payments', b),
+      confirmPayment: (id: string) => post<Payment>(`/finance/payments/${id}/confirm`),
+      rejectPayment: (id: string, reason: string) => post<Payment>(`/finance/payments/${id}/reject`, { reason }),
+    },
+    reservations: {
+      areas: () => get<CommonArea[]>('/common-areas'),
+      createArea: (b: Partial<CommonArea>) => post<CommonArea>('/common-areas', b),
+      list: (q?: { from?: string; to?: string; mine?: boolean; commonAreaId?: string }) => get<Reservation[]>('/reservations', q),
+      create: (b: ReservationInput & { unitId?: string }) => post<Reservation>('/reservations', b),
+      setStatus: (id: string, status: 'APPROVED' | 'REJECTED') => patch<Reservation>(`/reservations/${id}/status`, { status }),
+      cancel: (id: string) => post<Reservation>(`/reservations/${id}/cancel`),
+    },
+    access: {
+      passes: (q?: { mine?: boolean; status?: string }) => get<AccessPass[]>('/access/passes', q),
+      createPass: (b: AccessPassInput & { unitId?: string }) => post<AccessPass>('/access/passes', b),
+      revokePass: (id: string) => post<AccessPass>(`/access/passes/${id}/revoke`),
+      validate: (code: string, direction: 'IN' | 'OUT' = 'IN') => post<AccessValidation>('/access/validate', { code, direction }),
+      logs: (q?: { date?: string }) => get<AccessLog[]>('/access/logs', q),
+    },
+    parcels: {
+      list: (q?: { status?: string; mine?: boolean }) => get<Parcel[]>('/parcels', q),
+      create: (b: { unitId: string; description: string; carrier?: string; recipientName?: string }) => post<Parcel>('/parcels', b),
+      deliver: (id: string, deliveredTo: string) => post<Parcel>(`/parcels/${id}/deliver`, { deliveredTo }),
+    },
+    maintenance: {
+      list: (q?: { status?: string; mine?: boolean }) => get<MaintenanceTicket[]>('/maintenance/tickets', q),
+      create: (b: TicketInput & { unitId?: string }) => post<MaintenanceTicket>('/maintenance/tickets', b),
+      update: (id: string, b: { status?: string; priority?: string; assignedToId?: string | null }) =>
+        patch<MaintenanceTicket>(`/maintenance/tickets/${id}`, b),
+    },
+    announcements: {
+      list: (all = false) => get<Announcement[]>('/announcements', { all }),
+      create: (b: Partial<Announcement>) => post<Announcement>('/announcements', b),
+      update: (id: string, b: Partial<Announcement>) => patch<Announcement>(`/announcements/${id}`, b),
+      remove: (id: string) => del<void>(`/announcements/${id}`),
+      interest: (id: string) => post<{ ok: true }>(`/announcements/${id}/interest`),
+    },
+    notifications: {
+      list: () => get<AppNotification[]>('/notifications'),
+      markRead: (id: string) => post(`/notifications/${id}/read`),
+      registerDevice: (token: string, platform: 'ios' | 'android' | 'web') => post('/notifications/devices', { token, platform }),
+    },
+    files: {
+      upload: (form: FormData) => request<{ id: string; url: string }>('POST', '/files', form),
+    },
+    smartcharge: {
+      chargers: () => get<Charger[]>('/smartcharge/chargers'),
+      createCharger: (b: unknown) => post<Charger>('/smartcharge/chargers', b),
+      command: (id: string, action: 'RESET' | 'ENABLE' | 'DISABLE') => post<{ ok: boolean }>(`/smartcharge/chargers/${id}/command`, { action }),
+      tariff: () => get<Tariff>('/smartcharge/tariff'),
+      updateTariff: (b: Partial<Tariff>) => put<Tariff>('/smartcharge/tariff', b),
+      packs: () => get<EnergyPack[]>('/smartcharge/packs'),
+      createPack: (b: Partial<EnergyPack>) => post<EnergyPack>('/smartcharge/packs', b),
+      buyPack: (id: string, unitId?: string) => post<Wallet>(`/smartcharge/packs/${id}/buy`, { unitId }),
+      wallet: (unitId?: string) => get<Wallet>('/smartcharge/wallet', { unitId }),
+      estimate: (b: EstimateRequest) => post<EstimateResponse>('/smartcharge/estimate', b),
+      reservations: (q?: { mine?: boolean }) => get<ChargerReservation[]>('/smartcharge/reservations', q),
+      reserve: (b: ChargerReservationInput & { unitId?: string }) => post<ChargerReservation>('/smartcharge/reservations', b),
+      cancelReservation: (id: string) => post<ChargerReservation>(`/smartcharge/reservations/${id}/cancel`),
+      sessions: (q?: { mine?: boolean; active?: boolean }) => get<ChargeSession[]>('/smartcharge/sessions', q),
+      session: (id: string) => get<ChargeSession>(`/smartcharge/sessions/${id}`),
+      start: (b: StartSessionInput & { unitId?: string }) => post<ChargeSession>('/smartcharge/sessions/start', b),
+      stop: (id: string) => post<ChargeSession>(`/smartcharge/sessions/${id}/stop`),
+    },
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
