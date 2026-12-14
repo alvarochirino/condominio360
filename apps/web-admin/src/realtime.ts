@@ -13,7 +13,7 @@ export function useRealtime(enabled: boolean) {
     const socket = io(origin + REALTIME_NAMESPACE, { auth: { token: getAccessToken() }, transports: ['websocket'] });
     const refresh = (...keys: string[]) => () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     socket.on(RealtimeEvent.CHARGER_STATUS, refresh('chargers', 'dashboard'));
-    socket.on(RealtimeEvent.SESSION_UPDATED, refresh('sessions', 'chargers', 'dashboard'));
+    socket.on(RealtimeEvent.SESSION_UPDATED, refresh('sessions', 'chargers', 'dashboard', 'energy'));
     socket.on(RealtimeEvent.ACCESS_VALIDATED, refresh('access-logs', 'passes'));
     socket.on(RealtimeEvent.PARCEL_RECEIVED, refresh('parcels', 'dashboard'));
     socket.on(RealtimeEvent.PAYMENT_UPDATED, refresh('payments', 'charges', 'units', 'dashboard'));

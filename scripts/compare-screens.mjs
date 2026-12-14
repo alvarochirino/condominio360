@@ -16,7 +16,7 @@
  *   node scripts/compare-screens.mjs marco-web       # sólo una (o varias separadas por espacio)
  *   node scripts/compare-screens.mjs --export        # re-exporta la app antes
  *
- * Variables: WEB_URL, APP_PORT, ADMIN_EMAIL, RESIDENT_EMAIL, DEMO_PASSWORD.
+ * Variables: WEB_URL, APP_PORT, ADMIN_EMAIL, CORP_EMAIL, RESIDENT_EMAIL, DEMO_PASSWORD.
  *
  * Para agregar una pantalla en las fases siguientes, sumá una entrada a SCREENS con su `proto`
  * (archivo + preparación) y su `impl` (ruta + preparación).
@@ -37,6 +37,7 @@ const APP_DIR = join(root, 'apps', 'mobile', 'dist-web');
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo2026!';
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'admin@toborochi.bo';
 const RESIDENT_EMAIL = process.env.RESIDENT_EMAIL ?? 'residente@toborochi.bo';
+const CORP_EMAIL = process.env.CORP_EMAIL ?? 'superadmin@condominio360.bo';
 
 const VIEWPORTS = { escritorio: { width: 1400, height: 900 }, movil: { width: 390, height: 844 } };
 const SCHEMES = ['light', 'dark'];
@@ -97,13 +98,23 @@ const loginApp = (page, email) =>
  */
 const SCREENS = {
   'marco-web': {
-    title: 'Panel web · marco y Control Room',
+    title: 'Panel web · marco y Control Room (administrador local)',
     proto: async (page) => {
       await page.goto(protoUrl('admin-v0.1.html', '#control'));
     },
     impl: async (page) => {
       await loginWeb(page, ADMIN_EMAIL);
-      await page.locator('aside nav').waitFor({ timeout: 15000 });
+      await page.locator('#ch text').first().waitFor({ timeout: 15000 }); // curva dibujada
+    },
+  },
+  'control-room': {
+    title: 'Control Room · perfil corporativo (como el prototipo por defecto)',
+    proto: async (page) => {
+      await page.goto(protoUrl('admin-v0.1.html', '#control'));
+    },
+    impl: async (page) => {
+      await loginWeb(page, CORP_EMAIL);
+      await page.locator('#ch text').first().waitFor({ timeout: 15000 }); // curva dibujada
     },
   },
   'marco-app': {

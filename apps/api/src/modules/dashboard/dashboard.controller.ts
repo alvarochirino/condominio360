@@ -1,9 +1,11 @@
 import { Controller, Get, Module, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { DashboardSummary } from '@condominio360/shared';
+import { STAFF_ROLES, type DashboardSummary, type FeedItem } from '@condominio360/shared';
 import type { RequestContext } from '../../common/context';
 import { Ctx, Roles } from '../../common/decorators';
+import { laPazDay } from '../../common/time';
 import { PrismaService } from '../../prisma/prisma.service';
+import { auditToFeed, mergeFeed, notificationsToFeed, sessionsToFeed } from './feed';
 
 /** Inicio del mes actual en hora de Bolivia (UTC-4). */
 function monthStart() {
@@ -59,7 +61,7 @@ export class DashboardController {
     };
 
     if (ctx.modules.includes('SMART_CHARGE')) {
-      const [chargers, available, active, month] = await Promise.all([
+      const [chargers, available, active, month, faulted] = await Promise.all([
         this.prisma.charger.count({ where: { condominiumId } }),
         this.prisma.connector.count({ where: { status: 'AVAILABLE', charger: { condominiumId } } }),
         this.prisma.chargeSession.count({ where: { condominiumId, status: 'ACTIVE' } }),
@@ -67,6 +69,7 @@ export class DashboardController {
           where: { condominiumId, status: 'COMPLETED', endedAt: { gte: from } },
           _sum: { energyWh: true, costCents: true },
         }),
+        this.prisma.charger.count({ where: { condominiumId, status: { in: ['FAULTED', 'OFFLINE'] } } }),
       ]);
       summary.smartCharge = {
         chargers,
@@ -74,9 +77,67 @@ export class DashboardController {
         activeSessions: active,
         monthEnergyWh: month._sum.energyWh ?? 0,
         monthRevenueCents: month._sum.costCents ?? 0,
+        chargersFaulted: faulted,
       };
     }
     return summary;
+  }
+
+  /** Novedades del día (Control Room): auditoría + notificaciones al personal + sesiones de carga. */
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'CONTADOR', 'TECNICO')
+  @Get('dashboard/feed')
+  async feed(@Ctx() ctx: RequestContext): Promise<FeedItem[]> {
+    const condominiumId = ctx.condominiumId;
+    const { start } = laPazDay();
+    const [audits, notifs, sessions] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where: { condominiumId, createdAt: { gte: start }, action: { not: 'LOGIN' } },
+        select: { createdAt: true, action: true, entityId: true, entity: true, data: true },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+      this.prisma.notification.findMany({
+        // Sólo avisos al personal del condominio (los de residentes repiten lo que ya informan las sesiones).
+        where: { condominiumId, createdAt: { gte: start }, user: { memberships: { some: { condominiumId, role: { in: STAFF_ROLES } } } } },
+        select: { createdAt: true, title: true, body: true },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+      ctx.modules.includes('SMART_CHARGE')
+        ? this.prisma.chargeSession.findMany({
+            where: { condominiumId, OR: [{ startedAt: { gte: start } }, { endedAt: { gte: start } }] },
+            select: {
+              startedAt: true, endedAt: true, status: true, energyWh: true, costCents: true, stopReason: true, vehicleKind: true,
+              unit: { select: { code: true } },
+              connector: { select: { charger: { select: { name: true } } } },
+            },
+            take: 100,
+          })
+        : [],
+    ]);
+
+    const ids = (entity: string) => audits.filter((a) => a.entity === entity && a.entityId).map((a) => a.entityId!);
+    const [payments, passes, parcels, chargers] = await Promise.all([
+      this.prisma.payment.findMany({ where: { id: { in: ids('Payment') }, condominiumId }, select: { id: true, unit: { select: { code: true } } } }),
+      this.prisma.accessPass.findMany({ where: { id: { in: ids('AccessPass') }, condominiumId }, select: { id: true, visitorName: true, unit: { select: { code: true } } } }),
+      this.prisma.parcel.findMany({ where: { id: { in: ids('Parcel') }, condominiumId }, select: { id: true, unit: { select: { code: true } } } }),
+      this.prisma.charger.findMany({ where: { id: { in: ids('Charger') }, condominiumId }, select: { id: true, name: true } }),
+    ]);
+    const lookups = {
+      paymentUnit: new Map(payments.map((p) => [p.id, p.unit.code])),
+      passInfo: new Map(passes.map((p) => [p.id, { visitor: p.visitorName, unit: p.unit?.code ?? null }])),
+      parcelUnit: new Map(parcels.map((p) => [p.id, p.unit.code])),
+      chargerName: new Map(chargers.map((c) => [c.id, c.name])),
+    };
+
+    return mergeFeed(
+      audits.map((a) => auditToFeed(a, lookups)).filter((x): x is FeedItem => x !== null),
+      notificationsToFeed(notifs),
+      sessionsToFeed(
+        sessions.map((s) => ({ ...s, charger: s.connector.charger.name, unit: s.unit?.code ?? null })),
+        start,
+      ),
+    );
   }
 
   @Roles('ORG_ADMIN', 'ADMINISTRADOR')

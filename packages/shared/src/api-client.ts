@@ -13,6 +13,8 @@ import type {
   CommonArea,
   Condominium,
   DashboardSummary,
+  EnergyLive,
+  FeedItem,
   EnergyPack,
   EstimateRequest,
   EstimateResponse,
@@ -171,7 +173,11 @@ export function createApiClient(opts: ApiClientOptions) {
       updateSettings: (settings: Partial<Condominium['settings']>) =>
         patch<Condominium>('/condominiums/current/settings', settings),
     },
-    dashboard: { summary: () => get<DashboardSummary>('/dashboard/summary') },
+    dashboard: {
+      summary: () => get<DashboardSummary>('/dashboard/summary'),
+      feed: () => get<FeedItem[]>('/dashboard/feed'),
+    },
+    energy: { live: () => get<EnergyLive>('/energy/live') },
     units: {
       list: (search?: string) => get<Unit[]>('/units', { search }),
       mine: () => get<Unit[]>('/units/mine'),

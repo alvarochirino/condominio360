@@ -166,6 +166,19 @@ async function main() {
   const dash = (await A('GET', '/dashboard/summary')).data;
   check('tablero con indicadores SMART CHARGE', dash.smartCharge && dash.smartCharge.monthEnergyWh > 0, dash.smartCharge);
 
+  console.log('\nControl Room');
+  check('tablero informa cargadores en falla', typeof dash.smartCharge?.chargersFaulted === 'number', dash.smartCharge);
+  const live = (await A('GET', '/energy/live')).data;
+  check('energía en vivo (FV/BESS simulados, EV real)', live.source === 'simulado' && live.hasSolar && live.hasBess && live.hist.length > 0, live && { source: live.source, hasSolar: live.hasSolar, n: live.hist?.length });
+  check('curva con muestras cada 15 min hasta ahora', live.hist.every((p, i) => i === 0 || Math.abs(p.h - live.hist[i - 1].h - 0.25) < 1e-9));
+  const news = (await A('GET', '/dashboard/feed')).data;
+  check('novedades del día incluyen la carga EV', Array.isArray(news) && news.some((f) => f.type === 'ev' && f.msg.includes('inicia carga')), news?.slice?.(0, 5));
+  check('residente no accede a energía del condominio', (await R('GET', '/energy/live')).status === 403);
+  const sa = await login('superadmin@condominio360.bo');
+  check('perfil corporativo ve todos los condominios', sa.user.memberships.length >= 2, sa.user.memberships.map((m) => m.condominiumName));
+  const saOther = sa.user.memberships.find((m) => m.condominiumName !== 'Condominio Toborochi');
+  check('superadministrador opera en otro condominio', (await call(sa.accessToken, 'GET', '/dashboard/summary', null, saOther.condominiumId)).status === 200);
+
   console.log(failures ? `\n${failures} verificación(es) fallaron` : '\nTodas las verificaciones pasaron');
   process.exit(failures ? 1 : 0);
 }

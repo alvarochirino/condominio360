@@ -8,8 +8,8 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 
 | # | Vista del prototipo (`NAV`) | Secciones del prototipo | Estado actual | Qué falta |
 |---|---|---|---|---|
-| W0 | Marco general | Barra lateral con íconos `IC`, barra superior con selector de condominio, perfil corporativo/local, reloj y velocidad de simulación, toasts, modales | 🟡 | Rehacer `Layout` con el HTML/CSS exacto; selector corporativo↔local según rol; toasts; modal genérico igual |
-| W1 | Control Room | Flujo de potencia en tiempo real (`flowBuild/flowUpdate`), Novedades del día, Curva de potencia (`drawChart`), KPIs (`kpi`) | 🟡 (sólo KPIs) | Vista nueva; flujo de potencia y curva salen del módulo Energía (W7) y de sesiones EV; novedades desde auditoría + notificaciones |
+| W0 | Marco general | Barra lateral con íconos `IC`, barra superior con selector de condominio, perfil corporativo/local, reloj y velocidad de simulación, toasts, modales | ✅ (fase 1) | Rehacer `Layout` con el HTML/CSS exacto; selector corporativo↔local según rol; toasts; modal genérico igual |
+| W1 | Control Room | Flujo de potencia en tiempo real (`flowBuild/flowUpdate`), Novedades del día, Curva de potencia (`drawChart`), KPIs (`kpi`) | ✅ (fase 1; FV/BESS/red simulados) | Vista nueva; flujo de potencia y curva salen del módulo Energía (W7) y de sesiones EV; novedades desde auditoría + notificaciones |
 | W2 | Copropietarios | Copropietarios y unidades, Estado de cuenta (`openStatement`) | 🟡 | Tabla y modal idénticos; alta/edición de copropietarios como en el prototipo |
 | W3 | Expensas y pagos | Selector de período, Emitir expensas, **Cuota extraordinaria**, Cargos por concepto, Últimos movimientos, cobranza (`cobranza`, `inMora`) | 🟡 | API: `POST /finance/charges/extraordinary` prorrateada por coeficiente; agregados por concepto y período; mora por unidad; interfaz idéntica |
 | W4 | Áreas comunes | Nueva reserva (desde administración), **Reglamento por área**, Próximas reservas | 🟡 | Campo `rules` (texto) y fotos en `CommonArea`; reserva a nombre de una unidad; interfaz idéntica |
@@ -58,7 +58,7 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | Fase | Alcance | Criterio de aceptación |
 |---|---|---|
 | 0 ✅ | Tokens, fuentes, componentes base web y móvil, script `scripts/compare-screens.mjs` | Capturas del marco iguales en claro/oscuro |
-| 1 | W0 + W1 (Control Room con datos EV; energía simulada) | Captura igual; datos reales |
+| 1 ✅ | W0 + W1 (Control Room con datos EV; energía simulada) | Captura igual; datos reales |
 | 2 | W2 + W3 + W4 + W5 | Flujos de cobro, reservas y accesos completos contra la API |
 | 3 | W6 + W8 | Políticas EV y activos funcionando; OT por falla ligada a activo |
 | 4 | W7 (SMART ENERGY simulado) + W9 + W10 | EMS con curva, balance y reglas; comparación corporativa |
@@ -84,3 +84,19 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 - Pendiente para W0/fase 1+: vistas Energía · EMS e Indicadores; Publicaciones y Configuración siguen en
   el menú hasta reubicarse; Paquetería se muestra dentro de «Accesos y paquetería» (unificación W5 en fase 2).
   `src/compat.css` y los alias del tema móvil son de transición: cada fase borra lo que deje de usar.
+
+### Fase 1 ✅ — Marco del panel y Control Room (rama `feat/fase-1-control-room`)
+- Control Room (`apps/web-admin/src/pages/ControlRoom.tsx`) con `kpi`, `flowBuild/flowUpdate` (`PowerFlow`),
+  `drawChart` + leyenda (`PowerChart`) y «Novedades del día», mismos textos y orden que `V.control`.
+- API: `GET /energy/live` con interfaz `EnergyProvider` y `SimulatedEnergyProvider` (port de `step()`,
+  determinístico por condominio y día). **Simulado:** FV, BESS, red y consumo, con los parámetros de ejemplo de
+  Toborochi (60 kWp, BESS 100 kWh/50 kW, red 80 kW) en `DEFAULT_SITE`. **Real:** potencia y curva EV desde
+  sesiones y MeterValues. La fase 4 agrega EnergySite, reglas, modos y el proveedor Huawei.
+- API: `GET /dashboard/feed` (auditoría redactada + avisos al personal agrupados + inicio/fin de cargas) y
+  `chargersFaulted` en `/dashboard/summary`.
+- Perfil corporativo: el selector «Perfil» aparece sólo para ORG_ADMIN/SUPER_ADMIN; en vista local se bloquea el
+  selector de condominio. `/auth/me` devuelve todos los condominios al superadministrador y los de su
+  organización al ORG_ADMIN, y `AccessGuard` reconoce al ORG_ADMIN en toda su organización.
+- Paquete del subtítulo (`packageLabel`): se deriva de los módulos hasta que exista el plan contratado (W10).
+- Seed: Toborochi con SMART ENERGY activo (en el prototipo es «SMART COMPLETE»).
+- Sin cambios respecto de la fase 0: no hay selector de velocidad ni etiqueta «Datos simulados»; el reloj es real.

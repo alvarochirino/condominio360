@@ -276,7 +276,63 @@ export interface DashboardSummary {
     activeSessions: number;
     monthEnergyWh: number;
     monthRevenueCents: number;
+    /** Cargadores en falla o sin conexión. */
+    chargersFaulted: number;
   };
+}
+
+/** Tipo de novedad: mismo código de color que el prototipo (.d-ev, .d-fail, .d-pay, .d-acc, .d-en). */
+export type FeedType = 'ev' | 'fail' | 'pay' | 'acc' | 'en' | 'ok' | 'info';
+
+/** Ítem de "Novedades del día" (Control Room). */
+export interface FeedItem {
+  at: string;
+  type: FeedType;
+  msg: string;
+}
+
+// ---------- Energía (SMART ENERGY) ----------
+
+export type EnergyMode = 'solar' | 'tarifa' | 'respaldo';
+
+/** Muestra de la curva de potencia (cada 15 min). Potencias en W; h = hora del día (0–24). */
+export interface EnergyPoint {
+  h: number;
+  pvW: number;
+  loadW: number;
+  evW: number;
+  gridW: number;
+  /** Estado de carga del BESS 0–100, o null si no hay BESS. */
+  socPct: number | null;
+}
+
+/**
+ * Estado energético del condominio. `source` indica de dónde salen FV, BESS, red y consumo:
+ * 'simulado' mientras no estén integrados los equipos (Huawei FusionSolar, fase 4).
+ * La carga EV siempre sale de las sesiones reales de SMART CHARGE.
+ */
+export interface EnergyLive {
+  source: 'simulado' | 'huawei';
+  date: string;
+  hasSolar: boolean;
+  hasBess: boolean;
+  hasEv: boolean;
+  mode: EnergyMode;
+  outage: boolean;
+  gridLimitW: number;
+  now: {
+    pvW: number;
+    loadW: number;
+    evW: number;
+    gridW: number;
+    exportW: number;
+    bessChargeW: number;
+    bessDischargeW: number;
+    socPct: number | null;
+    evSessions: number;
+  };
+  day: { pvWh: number; loadWh: number; evWh: number; gridWh: number };
+  hist: EnergyPoint[];
 }
 
 // ---------- SMART CHARGE ----------

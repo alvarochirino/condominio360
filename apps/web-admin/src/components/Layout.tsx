@@ -26,6 +26,7 @@ const NAV: NavItem[] = [
 
 const CORP_ROLES: Role[] = ['SUPER_ADMIN', 'ORG_ADMIN'];
 const TZ = 'America/La_Paz';
+const PROFILE_KEY = 'c360.profile';
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -43,6 +44,13 @@ export function Layout() {
   useRealtime(!!me);
   const { hhmm, date } = useClock();
   const isCorp = !!membership && CORP_ROLES.includes(membership.role);
+  // Perfil del prototipo (#rsel): un usuario corporativo puede ver el panel como administrador local.
+  const [profile, setProfile] = useState<'corp' | 'local'>(() => (localStorage.getItem(PROFILE_KEY) === 'local' ? 'local' : 'corp'));
+  const corpView = isCorp && profile === 'corp';
+  const changeProfile = (v: 'corp' | 'local') => {
+    localStorage.setItem(PROFILE_KEY, v);
+    setProfile(v);
+  };
 
   return (
     <div className="app">
@@ -58,7 +66,7 @@ export function Layout() {
           </div>
         </div>
         <nav>
-          {NAV.filter((n) => (!n.module || hasModule(n.module)) && (!n.corp || isCorp)).map((n) => (
+          {NAV.filter((n) => (!n.module || hasModule(n.module)) && (!n.corp || corpView)).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'on' : '')}>
               <Icon name={n.icon} />
               {n.label}
@@ -82,7 +90,7 @@ export function Layout() {
             <select
               id="tsel"
               value={membership?.condominiumId ?? ''}
-              disabled={!me || me.memberships.length < 2}
+              disabled={!me || me.memberships.length < 2 || (isCorp && !corpView)}
               onChange={(e) => selectCondominium(e.target.value)}
             >
               {me?.memberships.map((m) => (
@@ -92,13 +100,15 @@ export function Layout() {
               ))}
             </select>
           </label>
-          <label htmlFor="rsel">
-            Perfil
-            <select id="rsel" value={isCorp ? 'corp' : 'local'} disabled>
-              <option value="corp">Administrador corporativo</option>
-              <option value="local">Administrador local</option>
-            </select>
-          </label>
+          {isCorp && (
+            <label htmlFor="rsel">
+              Perfil
+              <select id="rsel" value={profile} onChange={(e) => changeProfile(e.target.value as 'corp' | 'local')}>
+                <option value="corp">Administrador corporativo</option>
+                <option value="local">Administrador local</option>
+              </select>
+            </label>
+          )}
           <div className="clock">
             <div>
               <b>{hhmm}</b>

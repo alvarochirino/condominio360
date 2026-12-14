@@ -13,6 +13,7 @@ import { AnnouncementsModule } from './modules/announcements/announcements.contr
 import { AuthModule } from './modules/auth/auth.module';
 import { CondominiumsController } from './modules/condominiums/condominiums.controller';
 import { DashboardModule } from './modules/dashboard/dashboard.controller';
+import { EnergyModule } from './modules/energy/energy.controller';
 import { FilesModule } from './modules/files/files.controller';
 import { FinanceModule } from './modules/finance/finance.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.controller';
@@ -62,6 +63,7 @@ class HealthController {
     AnnouncementsModule,
     FilesModule,
     DashboardModule,
+    EnergyModule,
     SmartChargeModule,
   ],
   controllers: [HealthController, CondominiumsController, UsersController],

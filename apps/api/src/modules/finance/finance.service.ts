@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { ChargeType, PaymentMethod, Prisma } from '@prisma/client';
-import { formatBs, RealtimeEvent, type Charge, type Payment } from '@condominio360/shared';
+import { formatBs, LABELS, RealtimeEvent, type Charge, type Payment } from '@condominio360/shared';
 import { AuditService, type AuditActor } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -209,7 +209,7 @@ export class FinanceService {
     }
     await this.notifications.toRoles(ctx.condominiumId, ['CONTADOR', 'ADMINISTRADOR'], {
       title: 'Pago por confirmar',
-      body: `Unidad ${payment.unit.code}: ${formatBs(dto.amountCents)} (${dto.method})`,
+      body: `Unidad ${payment.unit.code}: ${formatBs(dto.amountCents)} (${LABELS.paymentMethod[dto.method]})`,
       data: { screen: 'finance', paymentId: payment.id },
     });
     return toPayment(payment, process.env.PUBLIC_URL ?? '');

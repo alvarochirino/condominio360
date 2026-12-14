@@ -56,13 +56,19 @@ async function main() {
           create: [
             { key: 'CORE', enabled: true },
             { key: 'SMART_CHARGE', enabled: true },
-            { key: 'SMART_ENERGY', enabled: false },
+            { key: 'SMART_ENERGY', enabled: true },
           ],
         },
       },
     });
   }
   const cid = condo.id;
+  // Toborochi es "SMART COMPLETE" en el prototipo admin: también tiene SMART ENERGY (FV + BESS, datos simulados).
+  await prisma.condominiumModule.upsert({
+    where: { condominiumId_key: { condominiumId: cid, key: 'SMART_ENERGY' } },
+    create: { condominiumId: cid, key: 'SMART_ENERGY', enabled: true },
+    update: { enabled: true },
+  });
 
   const superadmin = await user('superadmin@condominio360.bo', 'Superadministración CONDOMINIO 360', undefined, true);
   const admin = await user('admin@toborochi.bo', 'Lucía Áñez (Administración)', '+591 70000001');

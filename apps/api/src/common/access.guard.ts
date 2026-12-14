@@ -81,6 +81,14 @@ export class AccessGuard implements CanActivate {
       else throw new ForbiddenException('Indicá el condominio en la cabecera X-Condominium-Id');
     }
     const roles = memberships.filter((m) => m.condominiumId === condominiumId).map((m) => m.role) as Role[];
+    // Administrador corporativo (ORG_ADMIN): actúa en todos los condominios de su organización.
+    if (roles.length === 0 && !user.isSuperAdmin) {
+      const corp = await this.prisma.membership.findFirst({
+        where: { userId: user.id, active: true, role: 'ORG_ADMIN', condominium: { organization: { condominiums: { some: { id: condominiumId } } } } },
+        select: { id: true },
+      });
+      if (corp) roles.push('ORG_ADMIN');
+    }
     if (roles.length === 0 && !user.isSuperAdmin) {
       throw new ForbiddenException('No pertenecés a este condominio');
     }

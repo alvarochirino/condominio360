@@ -200,4 +200,11 @@ export const LABELS = {
     CONFIRMED: 'Confirmado',
     REJECTED: 'Rechazado',
   } satisfies Record<PaymentStatus, string>,
+  /** Nombres de los métodos de pago tal como los muestra el prototipo (METH). */
+  paymentMethod: {
+    QR: 'QR interoperable',
+    TRANSFER: 'Transferencia',
+    CARD: 'Tarjeta (proveedor)',
+    CASH: 'Efectivo',
+  } satisfies Record<PaymentMethod, string>,
 } as const;

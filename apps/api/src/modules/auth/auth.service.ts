@@ -87,14 +87,7 @@ export class AuthService {
       const prev = byCondo.get(m.condominiumId);
       if (!prev || rank.indexOf(m.role) < rank.indexOf(prev.role)) byCondo.set(m.condominiumId, m);
     }
-    return {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      phone: user.phone,
-      avatarUrl: user.avatarUrl,
-      isSuperAdmin: user.isSuperAdmin,
-      memberships: [...byCondo.values()].map((m) => ({
+    const memberships = [...byCondo.values()].map((m) => ({
         condominiumId: m.condominiumId,
         condominiumName: m.condominium.name,
         organizationName: m.condominium.organization.name,
@@ -103,7 +96,37 @@ export class AuthService {
         units: user.unitResidencies
           .filter((r) => r.unit.condominiumId === m.condominiumId)
           .map((r) => ({ id: r.unit.id, code: r.unit.code })),
-      })),
+    }));
+
+    // Perfil corporativo del prototipo: el superadministrador ve todos los condominios y el ORG_ADMIN,
+    // todos los de su organización (mismo criterio que AccessGuard).
+    const corpOrgs = [...new Set(user.memberships.filter((m) => m.role === 'ORG_ADMIN').map((m) => m.condominium.organizationId))];
+    if (user.isSuperAdmin || corpOrgs.length) {
+      const extra = await this.prisma.condominium.findMany({
+        where: { id: { notIn: [...byCondo.keys()] }, ...(user.isSuperAdmin ? {} : { organizationId: { in: corpOrgs } }) },
+        include: { organization: true, modules: { where: { enabled: true } } },
+        orderBy: { name: 'asc' },
+      });
+      for (const c of extra) {
+        memberships.push({
+          condominiumId: c.id,
+          condominiumName: c.name,
+          organizationName: c.organization.name,
+          role: user.isSuperAdmin ? 'SUPER_ADMIN' : 'ORG_ADMIN',
+          modules: c.modules.map((x) => x.key),
+          units: [],
+        });
+      }
+    }
+
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      phone: user.phone,
+      avatarUrl: user.avatarUrl,
+      isSuperAdmin: user.isSuperAdmin,
+      memberships,
     };
   }
 

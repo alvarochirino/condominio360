@@ -3,7 +3,7 @@ import { useAuth } from './auth';
 import { Layout } from './components/Layout';
 import { AccessPage } from './pages/Access';
 import { AnnouncementsPage } from './pages/Announcements';
-import { DashboardPage } from './pages/Dashboard';
+import { ControlRoomPage } from './pages/ControlRoom';
 import { FinancePage } from './pages/Finance';
 import { LoginPage } from './pages/Login';
 import { MaintenancePage } from './pages/Maintenance';
@@ -27,7 +27,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={<Navigate to="/" replace />} />
       <Route element={<Layout />}>
-        <Route index element={<DashboardPage />} />
+        <Route index element={<ControlRoomPage />} />
         <Route path="unidades" element={<UnitsPage />} />
         <Route path="finanzas" element={<FinancePage />} />
         <Route path="reservas" element={<ReservationsPage />} />

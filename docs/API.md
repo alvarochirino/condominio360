@@ -31,7 +31,9 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | GET/POST/PATCH/DELETE | `/announcements` · POST `/:id/interest` | administración / residente | Carrusel |
 | GET | `/notifications` · POST `/:id/read` · POST `/devices` | autenticado | Bandeja y token push |
 | POST · GET | `/files` · `/files/:id` | autenticado / público por id | Imágenes y comprobantes |
-| GET | `/dashboard/summary` · `/audit` | personal | Indicadores y auditoría |
+| GET | `/dashboard/summary` · `/audit` | personal | Indicadores (incluye cargadores en falla) y auditoría |
+| GET | `/dashboard/feed` | personal | Novedades del día: auditoría + avisos al personal + sesiones EV |
+| GET | `/energy/live` | personal | Energía del día (curva cada 15 min, ahora y acumulados). EV real; FV, BESS, red y consumo de un proveedor **simulado** hasta la fase 4 |
 
 ## SMART CHARGE (requiere el módulo activo)
 
