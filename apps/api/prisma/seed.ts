@@ -10,9 +10,12 @@
  *   guardia@toborochi.bo          Guardia de portería
  *   tecnico@toborochi.bo          Técnico de mantenimiento
  *   residente@toborochi.bo        Copropietaria Casa C-07 (RFID: RFID-C07-0001)
+ *   vecino@toborochi.bo           Inquilino Casa C-12
+ *   propietario.cNN@toborochi.bo  Propietarios de las 36 casas C-01 … C-36
  */
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { prorate } from '../src/modules/finance/ledger';
 
 const prisma = new PrismaClient();
 const PASSWORD = 'Demo2026!';
@@ -48,7 +51,7 @@ async function main() {
         organizationId: org.id,
         name: 'Condominio Toborochi',
         address: 'Urubó, Santa Cruz de la Sierra',
-        monthlyBudgetCents: 4_800_000, // Bs 48.000 / mes (ejemplo)
+        monthlyBudgetCents: 5_400_000, // Bs 54.000 / mes (ejemplo del prototipo)
         dueDay: 10,
         lateFeePercent: 0, // definir según reglamento interno
         graceDays: 5,
@@ -95,86 +98,238 @@ async function main() {
     });
   }
 
-  // 24 casas, coeficientes iguales
-  const codes = ['A', 'B', 'C'].flatMap((b) => Array.from({ length: 8 }, (_, i) => `${b}-${String(i + 1).padStart(2, '0')}`));
-  for (const code of codes) {
-    await prisma.unit.upsert({
-      where: { condominiumId_code: { condominiumId: cid, code } },
-      create: {
-        condominiumId: cid,
-        code,
-        block: `Manzano ${code[0]}`,
-        areaM2: 220,
-        coefficient: (1 / codes.length).toFixed(6),
-        parkingSpots: [`P-${code}`],
-      },
+  // ---------- Copropietarios y unidades: 36 casas del prototipo admin (mkTenant, utype 'Casa') ----------
+  // Generador determinístico: el mismo seed produce siempre las mismas superficies, nombres y pagos.
+  let s = 20261127;
+  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  const FIRST = ['Mariana', 'Carlos', 'Lucía', 'Jorge', 'Valeria', 'Rodrigo', 'Daniela', 'Fernando', 'Paola', 'Ricardo', 'Gabriela', 'Andrés', 'Camila', 'Marcelo', 'Natalia', 'Sergio', 'Carla', 'Diego', 'Verónica', 'Hugo', 'Sofía', 'Mauricio'];
+  const LAST = ['Suárez', 'Rojas', 'Vaca', 'Gutiérrez', 'Justiniano', 'Áñez', 'Saucedo', 'Roca', 'Melgar', 'Paz', 'Antelo', 'Ribera', 'Moreno', 'Chávez', 'Hurtado', 'Egüez', 'Parada', 'Salvatierra', 'Landívar', 'Cuéllar'];
+  const plain = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const houses = Array.from({ length: 36 }, (_, i) => {
+    const code = `C-${String(i + 1).padStart(2, '0')}`;
+    const areaM2 = 180 + Math.round(rnd() * 140);
+    const owner = `${pick(FIRST)} ${pick(LAST)} ${pick(LAST)}`;
+    const tenant = rnd() < 0.24;
+    return { code, areaM2, owner, tenant };
+  });
+  const totalArea = houses.reduce((a, h) => a + h.areaM2, 0);
+  const unitByCode = new Map<string, { id: string; coefficient: number }>();
+  for (const h of houses) {
+    const coefficient = Number((h.areaM2 / totalArea).toFixed(6));
+    const u = await prisma.unit.upsert({
+      where: { condominiumId_code: { condominiumId: cid, code: h.code } },
+      create: { condominiumId: cid, code: h.code, areaM2: h.areaM2, coefficient, parkingSpots: [`P-${h.code}-1`, `P-${h.code}-2`] },
       update: {},
     });
+    unitByCode.set(h.code, { id: u.id, coefficient: Number(u.coefficient) });
   }
   const c07 = await prisma.unit.findUniqueOrThrow({ where: { condominiumId_code: { condominiumId: cid, code: 'C-07' } } });
-  const a03 = await prisma.unit.findUniqueOrThrow({ where: { condominiumId_code: { condominiumId: cid, code: 'A-03' } } });
-  await prisma.unitResident.upsert({
-    where: { unitId_userId: { unitId: c07.id, userId: residente.id } },
-    create: { unitId: c07.id, userId: residente.id, type: 'OWNER', isPrimary: true, rfidTag: 'RFID-C07-0001' },
-    update: {},
-  });
-  await prisma.unitResident.upsert({
-    where: { unitId_userId: { unitId: a03.id, userId: vecino.id } },
-    create: { unitId: a03.id, userId: vecino.id, type: 'TENANT', isPrimary: true },
-    update: {},
-  });
+  const c12 = await prisma.unit.findUniqueOrThrow({ where: { condominiumId_code: { condominiumId: cid, code: 'C-12' } } });
 
-  // Expensas del mes anterior (pagada) y del mes actual (pendiente) para C-07
-  const prev = period(-1);
-  const curr = period(0);
-  const amount = Math.round(4_800_000 / codes.length);
-  for (const [p, paid] of [
-    [prev, true],
-    [curr, false],
-  ] as const) {
-    const existing = await prisma.charge.findFirst({ where: { unitId: c07.id, type: 'EXPENSA', period: p } });
-    if (existing) continue;
-    const [y, m] = p.split('-').map(Number);
-    const charge = await prisma.charge.create({
-      data: {
-        condominiumId: cid,
-        unitId: c07.id,
-        type: 'EXPENSA',
-        period: p,
-        description: `Expensa ${p}`,
-        amountCents: amount,
-        dueDate: new Date(Date.UTC(y, m - 1, 10, 23, 59)),
-        paidCents: paid ? amount : 0,
-        status: paid ? 'PAID' : 'PENDING',
-      },
+  // Propietarios (C-07 es la cuenta de demostración residente@) e inquilinos.
+  const linkResident = async (unitId: string, userId: string, type: 'OWNER' | 'TENANT', rfidTag?: string) => {
+    await prisma.unitResident.upsert({
+      where: { unitId_userId: { unitId, userId } },
+      create: { unitId, userId, type, isPrimary: true, rfidTag },
+      update: {},
     });
-    if (paid) {
+    await prisma.membership.upsert({
+      where: { userId_condominiumId_role: { userId, condominiumId: cid, role: 'RESIDENTE' } },
+      create: { userId, condominiumId: cid, role: 'RESIDENTE' },
+      update: {},
+    });
+  };
+  for (const h of houses) {
+    const unitId = unitByCode.get(h.code)!.id;
+    if (h.code === 'C-07') {
+      await linkResident(unitId, residente.id, 'OWNER', 'RFID-C07-0001');
+      continue;
+    }
+    const slug = h.code.toLowerCase().replace('-', '');
+    const owner = await user(`propietario.${slug}@toborochi.bo`, h.owner);
+    await linkResident(unitId, owner.id, 'OWNER');
+    if (h.tenant && h.code !== 'C-12') {
+      const [n, l] = [pick(FIRST), pick(LAST)];
+      const t = await user(`inquilino.${slug}.${plain(l)}@toborochi.bo`, `${n} ${l}`);
+      await linkResident(unitId, t.id, 'TENANT');
+    }
+  }
+  await linkResident(c12.id, vecino.id, 'TENANT'); // Diego Paz, inquilino de C-12
+
+  // Libro de expensas: dos períodos (ordinaria emitida el 5; pagos del 8 al 25), como `mkTenant`.
+  const METHODS = ['QR', 'TRANSFER', 'CARD', 'EWALLET'] as const;
+  const MES = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sep.', 'oct.', 'nov.', 'dic.'];
+  const perLabel = (p: string) => `${MES[Number(p.slice(5)) - 1]} ${p.slice(0, 4)}`;
+  const budget = condo.monthlyBudgetCents;
+  const expensa = new Map(
+    prorate(budget, houses.map((h) => ({ id: h.code, coefficient: unitByCode.get(h.code)!.coefficient }))).map((s) => [s.unitId, s.amountCents]),
+  );
+  for (const [p, payRate, confirmRate] of [
+    [period(-2), 0.88, 1],
+    [period(-1), 0.64, 0.7],
+  ] as const) {
+    const [y, m] = p.split('-').map(Number);
+    for (const h of houses) {
+      const u = unitByCode.get(h.code)!;
+      const amount = expensa.get(h.code)!;
+      const paidDay = 8 + Math.floor(rnd() * 18);
+      const roll = rnd();
+      const method = pick([...METHODS]);
+      const confirmed = rnd() < confirmRate || method === 'CARD';
+      // C-07: período anterior pagado y el activo pendiente (flujo de pago de la app residente).
+      const pays = h.code === 'C-07' ? p === period(-2) : roll < payRate;
+      if (await prisma.charge.findFirst({ where: { unitId: u.id, type: 'EXPENSA', period: p } })) continue;
+      const charge = await prisma.charge.create({
+        data: {
+          condominiumId: cid,
+          unitId: u.id,
+          type: 'EXPENSA',
+          period: p,
+          description: `Expensa ordinaria ${perLabel(p)}`,
+          amountCents: amount,
+          dueDate: new Date(Date.UTC(y, m - 1, condo.dueDay, 27, 59)),
+          createdAt: new Date(`${p}-05T12:00:00-04:00`),
+          paidCents: pays && confirmed ? amount : 0,
+          status: pays && confirmed ? 'PAID' : 'PENDING',
+        },
+      });
+      if (!pays) continue;
+      const paidAt = new Date(`${p}-${String(paidDay).padStart(2, '0')}T${String(9 + (paidDay % 9)).padStart(2, '0')}:30:00-04:00`);
       await prisma.payment.create({
         data: {
           condominiumId: cid,
-          unitId: c07.id,
+          unitId: u.id,
           amountCents: amount,
-          method: 'TRANSFER',
-          status: 'CONFIRMED',
-          reference: `TRF-${p}`,
-          confirmedAt: new Date(),
-          confirmedById: contador.id,
-          createdById: residente.id,
-          allocations: { create: { chargeId: charge.id, amountCents: amount } },
+          method: h.code === 'C-07' ? 'TRANSFER' : method,
+          status: confirmed ? 'CONFIRMED' : 'PENDING',
+          reference: `Pago expensa ${perLabel(p)}`,
+          paidAt,
+          confirmedAt: confirmed ? paidAt : null,
+          confirmedById: confirmed ? contador.id : null,
+          createdById: h.code === 'C-07' ? residente.id : admin.id,
+          ...(confirmed ? { allocations: { create: { chargeId: charge.id, amountCents: amount } } } : {}),
         },
       });
     }
   }
 
-  // Áreas comunes
+  // ---------- Áreas comunes y reglamento por área (AREAS del prototipo) ----------
   const areas = [
-    { name: 'Salón de eventos', description: 'Capacidad 80 personas, cocina equipada.', capacity: 80, priceCents: 50000, requiresApproval: true, openTime: '09:00', closeTime: '23:59' },
-    { name: 'Churrasquera 1', description: 'Junto a la piscina.', capacity: 20, priceCents: 10000, requiresApproval: false, openTime: '10:00', closeTime: '22:00' },
-    { name: 'Cancha de pádel', description: 'Turnos de 1 hora.', capacity: 4, priceCents: 0, requiresApproval: false, openTime: '07:00', closeTime: '22:00' },
+    { name: 'Piscina', maxPerSlot: 6, priceCents: 0, depositCents: 0, slots: ['08:00–12:00', '12:00–16:00', '16:00–20:00'], rules: 'Cupo de 6 reservas por turno; menores con adulto.' },
+    { name: 'Churrasquera', maxPerSlot: 1, priceCents: 15_000, depositCents: 20_000, slots: ['11:00–16:00', '18:00–23:00'], rules: 'Garantía devuelta tras inspección; ruido hasta 23:00.' },
+    { name: 'Salón de eventos', maxPerSlot: 1, priceCents: 45_000, depositCents: 50_000, slots: ['10:00–15:00', '18:00–00:00'], rules: 'Máximo 60 personas; limpieza incluida.', capacity: 60 },
+    { name: 'Cancha polifuncional', maxPerSlot: 1, priceCents: 4_000, depositCents: 0, slots: ['07:00–09:00', '17:00–19:00', '19:00–21:00'], rules: 'Iluminación nocturna incluida en la tarifa.' },
+    { name: 'Gimnasio', maxPerSlot: 4, priceCents: 0, depositCents: 0, slots: ['06:00–09:00', '17:00–20:00', '20:00–22:00'], rules: 'Cupo de 4 por turno.' },
   ];
+  const areaIds = new Map<string, string>();
   for (const a of areas) {
+    const openTime = a.slots.map((x) => x.slice(0, 5)).sort()[0];
+    const ends = a.slots.map((x) => x.slice(6));
+    const closeTime = ends.includes('00:00') ? '23:59' : ends.sort().at(-1)!;
+    const data = { ...a, requiresApproval: false, openTime, closeTime, active: true };
     const exists = await prisma.commonArea.findFirst({ where: { condominiumId: cid, name: a.name } });
-    if (!exists) await prisma.commonArea.create({ data: { ...a, condominiumId: cid, photos: [] } });
+    const row = exists
+      ? await prisma.commonArea.update({ where: { id: exists.id }, data })
+      : await prisma.commonArea.create({ data: { ...data, condominiumId: cid, photos: [] } });
+    areaIds.set(a.name, row.id);
+  }
+  // Áreas de versiones anteriores del seed que no están en el prototipo.
+  await prisma.commonArea.updateMany({
+    where: { condominiumId: cid, name: { notIn: areas.map((a) => a.name) } },
+    data: { active: false },
+  });
+
+  // Próximas reservas (4, días +1 a +4) y su cargo cuando el área tiene tarifa.
+  if ((await prisma.reservation.count({ where: { condominiumId: cid } })) === 0) {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/La_Paz' });
+    for (let i = 0; i < 4; i++) {
+      const a = pick(areas.slice(0, 4));
+      const h = pick(houses);
+      const slot = pick(a.slots);
+      const day = new Date(new Date(`${today}T12:00:00-04:00`).getTime() + (i + 1) * 86_400_000).toISOString().slice(0, 10);
+      const startsAt = new Date(`${day}T${slot.slice(0, 5)}:00-04:00`);
+      let endsAt = new Date(`${day}T${slot.slice(6)}:00-04:00`);
+      if (endsAt <= startsAt) endsAt = new Date(endsAt.getTime() + 86_400_000);
+      const unitId = unitByCode.get(h.code)!.id;
+      const r = await prisma.reservation.create({
+        data: { condominiumId: cid, commonAreaId: areaIds.get(a.name)!, unitId, userId: admin.id, startsAt, endsAt, status: 'APPROVED' },
+      });
+      if (a.priceCents > 0) {
+        await prisma.charge.create({
+          data: {
+            condominiumId: cid,
+            unitId,
+            type: 'RESERVA',
+            period: `RES-${r.id}`,
+            description: `Reserva ${a.name} ${day}`,
+            amountCents: a.priceCents,
+            dueDate: startsAt,
+          },
+        });
+      }
+    }
+  }
+
+  // ---------- Accesos y paquetería del día (visits/pkgs del prototipo) ----------
+  const nowMs = Date.now();
+  const todayLP = new Date(nowMs - 4 * 3_600_000).toISOString().slice(0, 10);
+  const atToday = (min: number, back: number) => {
+    const t = new Date(`${todayLP}T${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}:00-04:00`);
+    return t.getTime() < nowMs ? t : new Date(nowMs - back * 60_000);
+  };
+  const code = () => 'C360-' + Array.from({ length: 10 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(rnd() * 32)]).join('');
+  if ((await prisma.accessPass.count({ where: { condominiumId: cid } })) === 0) {
+    const visits = [
+      ['Rosa Cuéllar', 'VISIT', true],
+      ['Courier Express', 'DELIVERY', true],
+      ['Hidrotec Oriente', 'PROVIDER', false],
+      ['Mudanzas Oriente', 'MOVING', false],
+    ] as const;
+    for (const [i, [visitorName, kind, inside]] of visits.entries()) {
+      const h = pick(houses);
+      const from = atToday(8 * 60 + i * 70, 40 - i * 10);
+      const plate = kind === 'DELIVERY' ? null : `${3000 + Math.floor(rnd() * 6999)}${pick(['ABC', 'KTR', 'PLM', 'GHD'])}`;
+      const pass = await prisma.accessPass.create({
+        data: {
+          condominiumId: cid,
+          unitId: unitByCode.get(h.code)!.id,
+          createdById: admin.id,
+          code: code(),
+          kind,
+          visitorName,
+          vehiclePlate: plate,
+          // El registro del prototipo lista en orden de carga: la primera visita del día queda arriba.
+          createdAt: new Date(nowMs - i * 1000),
+          validFrom: from,
+          validUntil: new Date(Math.max(from.getTime(), nowMs) + 6 * 3_600_000),
+          uses: inside ? 1 : 0,
+          status: inside ? 'USED' : 'ACTIVE',
+        },
+      });
+      if (inside) {
+        await prisma.accessLog.create({
+          data: { condominiumId: cid, accessPassId: pass.id, direction: 'IN', visitorName, vehiclePlate: plate, guardId: guardia.id, createdAt: from },
+        });
+      }
+    }
+  }
+  if ((await prisma.parcel.count({ where: { condominiumId: cid } })) === 0) {
+    const pkgs = ['Caja mediana · Courier Express', 'Sobre · DHL', 'Bolsa · Delivery farmacia'];
+    for (const [i, description] of pkgs.entries()) {
+      const h = pick(houses);
+      const receivedAt = atToday(9 * 60 + i * 55, 30 - i * 10);
+      await prisma.parcel.create({
+        data: {
+          condominiumId: cid,
+          unitId: unitByCode.get(h.code)!.id,
+          description,
+          receivedById: guardia.id,
+          receivedAt,
+          ...(i === 0 ? { status: 'DELIVERED' as const, deliveredAt: new Date(Math.min(nowMs, receivedAt.getTime() + 20 * 60_000)) } : {}),
+        },
+      });
+    }
   }
 
   // Publicaciones del carrusel

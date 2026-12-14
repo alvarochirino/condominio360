@@ -117,6 +117,44 @@ const SCREENS = {
       await page.locator('#ch text').first().waitFor({ timeout: 15000 }); // curva dibujada
     },
   },
+  ...Object.fromEntries(
+    [
+      ['copropietarios', 'comunidad', '/unidades', 'Copropietarios y unidades', '#uTab tr'],
+      ['finanzas', 'finanzas', '/finanzas', 'Expensas y pagos', '.bars .bar'],
+      ['reservas', 'reservas', '/reservas', 'Áreas comunes y reservas', '#rS option'],
+      ['accesos', 'accesos', '/accesos', 'Accesos, visitas y paquetería', 'table.stack tbody tr'],
+    ].map(([name, hash, path, title, ready]) => [
+      name,
+      {
+        title: `${title} (administrador local)`,
+        proto: async (page) => {
+          await page.goto(protoUrl('admin-v0.1.html', `#${hash}`));
+          await page.selectOption('#rsel', 'local');
+          await page.waitForTimeout(300);
+        },
+        impl: async (page) => {
+          await loginWeb(page, ADMIN_EMAIL);
+          await page.goto(WEB_URL + path);
+          await page.locator(ready).first().waitFor({ state: 'attached', timeout: 15000 });
+        },
+      },
+    ]),
+  ),
+  'estado-cuenta': {
+    title: 'Estado de cuenta (openStatement) desde Copropietarios',
+    proto: async (page) => {
+      await page.goto(protoUrl('admin-v0.1.html', '#comunidad'));
+      await page.selectOption('#rsel', 'local');
+      await page.locator('#uTab tr', { hasText: 'C-07' }).click();
+      await page.locator('#fPay').waitFor();
+    },
+    impl: async (page) => {
+      await loginWeb(page, ADMIN_EMAIL);
+      await page.goto(WEB_URL + '/unidades');
+      await page.locator('#uTab tr', { hasText: 'C-07' }).first().click();
+      await page.locator('#fPay').waitFor({ timeout: 15000 });
+    },
+  },
   'marco-app': {
     title: 'App residente · marco e Inicio',
     viewports: ['movil'],

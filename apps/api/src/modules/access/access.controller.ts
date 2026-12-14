@@ -1,9 +1,9 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Module, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { AccessDirection, AccessPassStatus, Prisma } from '@prisma/client';
+import { AccessDirection, AccessPassKind, AccessPassStatus, Prisma } from '@prisma/client';
 import { IsDateString, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { randomBytes } from 'crypto';
-import { RealtimeEvent, type AccessPass, type AccessValidation } from '@condominio360/shared';
+import { RealtimeEvent, type AccessPass, type AccessValidation, type AccessVisit } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
 import { Ctx, Roles } from '../../common/decorators';
@@ -18,6 +18,7 @@ function toPass(p: Prisma.AccessPassGetPayload<{ include: typeof include }>): Ac
     code: p.code,
     unitId: p.unitId,
     unitCode: p.unit.code,
+    kind: p.kind,
     visitorName: p.visitorName,
     visitorDocument: p.visitorDocument,
     vehiclePlate: p.vehiclePlate,
@@ -38,6 +39,7 @@ function newCode() {
 
 class CreatePassDto {
   @IsOptional() @IsString() unitId?: string;
+  @IsOptional() @IsEnum(AccessPassKind) kind?: AccessPassKind;
   @IsString() @MinLength(2) @MaxLength(80) visitorName: string;
   @IsOptional() @IsString() @MaxLength(30) visitorDocument?: string;
   @IsOptional() @IsString() @MaxLength(15) vehiclePlate?: string;
@@ -81,6 +83,8 @@ export class AccessController {
   @Post('passes')
   async create(@Ctx() ctx: RequestContext, @Body() dto: CreatePassDto) {
     const unitId = ctx.resolveUnit(dto.unitId);
+    const unit = await this.prisma.unit.findFirst({ where: { id: unitId, condominiumId: ctx.condominiumId } });
+    if (!unit) throw new NotFoundException('Unidad no encontrada');
     const validFrom = new Date(dto.validFrom);
     const validUntil = new Date(dto.validUntil);
     if (validUntil <= validFrom) throw new BadRequestException('La vigencia es inválida');
@@ -93,6 +97,7 @@ export class AccessController {
         unitId,
         createdById: ctx.userId,
         code: newCode(),
+        kind: dto.kind ?? 'VISIT',
         visitorName: dto.visitorName,
         visitorDocument: dto.visitorDocument,
         vehiclePlate: dto.vehiclePlate?.toUpperCase(),
@@ -128,17 +133,30 @@ export class AccessController {
     });
     if (!p) return { valid: false, message: 'Código no reconocido en este condominio' };
     const now = new Date();
+    // La salida de alguien que ingresó se registra siempre, aunque el pase ya haya vencido o se haya usado.
+    if (direction === 'OUT') {
+      const lastLog = await this.prisma.accessLog.findFirst({ where: { accessPassId: p.id }, orderBy: { createdAt: 'desc' } });
+      if (lastLog?.direction !== 'IN') return { valid: false, message: 'No hay un ingreso registrado con este pase', pass: toPass(p) };
+      return this.register(ctx, p, 'OUT', p.uses);
+    }
     if (p.status === 'REVOKED') return { valid: false, message: 'Pase anulado por el residente', pass: toPass(p) };
     if (now < p.validFrom) return { valid: false, message: 'El pase todavía no está vigente', pass: toPass(p) };
     if (now > p.validUntil || p.status === 'EXPIRED') {
       if (p.status === 'ACTIVE') await this.prisma.accessPass.update({ where: { id: p.id }, data: { status: 'EXPIRED' } });
       return { valid: false, message: 'Pase vencido', pass: toPass(p) };
     }
-    if (direction === 'IN' && (p.status === 'USED' || p.uses >= p.maxUses)) {
+    if (p.status === 'USED' || p.uses >= p.maxUses) {
       return { valid: false, message: 'El pase ya fue utilizado', pass: toPass(p) };
     }
+    return this.register(ctx, p, 'IN', p.uses + 1);
+  }
 
-    const uses = direction === 'IN' ? p.uses + 1 : p.uses;
+  private async register(
+    ctx: RequestContext,
+    p: Prisma.AccessPassGetPayload<{ include: typeof include }>,
+    direction: AccessDirection,
+    uses: number,
+  ): Promise<AccessValidation> {
     const [updated] = await this.prisma.$transaction([
       this.prisma.accessPass.update({
         where: { id: p.id },
@@ -171,6 +189,35 @@ export class AccessController {
       });
     }
     return result;
+  }
+
+  /**
+   * Registro de visitas (prototipo `V.accesos`): pases vigentes y los que tuvieron movimiento en las últimas 24 h,
+   * con su estado según la bitácora: autorizada (sin ingreso), dentro (último movimiento = ingreso) o salió.
+   */
+  @Roles('GUARDIA', 'ADMINISTRADOR', 'ORG_ADMIN')
+  @Get('visits')
+  async visits(@Ctx() ctx: RequestContext): Promise<AccessVisit[]> {
+    const now = new Date();
+    const since = new Date(now.getTime() - 86_400_000);
+    const rows = await this.prisma.accessPass.findMany({
+      where: {
+        condominiumId: ctx.condominiumId,
+        OR: [{ status: 'ACTIVE', validUntil: { gt: now } }, { logs: { some: { createdAt: { gte: since } } } }],
+      },
+      include: { ...include, logs: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      // Como el prototipo: el último QR emitido arriba.
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return rows.map(({ logs, ...p }) => {
+      const last = logs[0];
+      return {
+        ...toPass(p),
+        state: !last ? 'autorizada' : last.direction === 'IN' ? 'dentro' : 'salio',
+        since: (last?.createdAt ?? p.validFrom).toISOString(),
+      };
+    });
   }
 
   /** Bitácora de portería. date = AAAA-MM-DD (hora de Bolivia). */

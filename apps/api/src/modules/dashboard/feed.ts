@@ -1,4 +1,5 @@
 import { formatBs, type FeedItem, type FeedType } from '@condominio360/shared';
+import { periodLabel } from '../../common/time';
 
 /**
  * "Novedades del día" del Control Room (prototipo admin: `ev(t,type,msg)` + `#cFeed`).
@@ -6,9 +7,6 @@ import { formatBs, type FeedItem, type FeedType } from '@condominio360/shared';
  * Funciones puras: el controlador junta los datos y acá sólo se redactan los mensajes.
  */
 
-const MES = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sep.', 'oct.', 'nov.', 'dic.'];
-/** "2026-12" → "dic. 2026" (perLabel del prototipo). */
-const periodLabel = (p: string) => (/^\d{4}-\d{2}$/.test(p) ? `${MES[Number(p.slice(5)) - 1]} ${p.slice(0, 4)}` : p);
 const kwh = (wh: number) => (wh / 1000).toLocaleString('es-BO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export interface AuditRow {

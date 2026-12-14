@@ -27,6 +27,7 @@ export const chargerReservationSchema = z.object({
 export type ChargerReservationInput = z.infer<typeof chargerReservationSchema>;
 
 export const accessPassSchema = z.object({
+  kind: z.enum(['VISIT', 'DELIVERY', 'PROVIDER', 'MOVING']).optional(),
   visitorName: z.string().min(2),
   visitorDocument: z.string().optional(),
   vehiclePlate: z.string().optional(),

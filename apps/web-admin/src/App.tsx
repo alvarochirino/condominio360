@@ -7,7 +7,6 @@ import { ControlRoomPage } from './pages/ControlRoom';
 import { FinancePage } from './pages/Finance';
 import { LoginPage } from './pages/Login';
 import { MaintenancePage } from './pages/Maintenance';
-import { ParcelsPage } from './pages/Parcels';
 import { ReservationsPage } from './pages/Reservations';
 import { SettingsPage } from './pages/Settings';
 import { SmartChargePage } from './pages/SmartCharge';
@@ -31,7 +30,7 @@ export function App() {
         <Route path="unidades" element={<UnitsPage />} />
         <Route path="finanzas" element={<FinancePage />} />
         <Route path="reservas" element={<ReservationsPage />} />
-        <Route path="accesos" element={<div className="vgrid"><AccessPage /><ParcelsPage /></div>} />
+        <Route path="accesos" element={<AccessPage />} />
         <Route path="paqueteria" element={<Navigate to="/accesos" replace />} />
         <Route path="mantenimiento" element={<MaintenancePage />} />
         <Route path="publicaciones" element={<AnnouncementsPage />} />

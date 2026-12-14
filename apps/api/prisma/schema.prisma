@@ -58,6 +58,8 @@ enum PaymentMethod {
   TRANSFER
   CASH
   CARD
+  /// Billetera electrónica (prototipo admin, METH).
+  EWALLET
 }
 
 enum PaymentStatus {
@@ -78,6 +80,14 @@ enum AccessPassStatus {
   USED
   EXPIRED
   REVOKED
+}
+
+/// Tipo de ingreso autorizado (prototipo admin: Visita, Delivery, Proveedor, Mudanza).
+enum AccessPassKind {
+  VISIT
+  DELIVERY
+  PROVIDER
+  MOVING
 }
 
 enum AccessDirection {
@@ -459,6 +469,14 @@ model CommonArea {
   openTime         String   @default("08:00")
   closeTime        String   @default("23:00")
   photos           String[]
+  /// Reglamento del área (texto que se muestra al reservar).
+  rules            String?
+  /// Garantía en centavos de Bs (se informa; no se carga al estado de cuenta).
+  depositCents     Int      @default(0)
+  /// Turnos fijos "HH:MM–HH:MM" (hora local). Vacío = horario libre entre openTime y closeTime.
+  slots            String[] @default([])
+  /// Reservas simultáneas admitidas por turno (cupo).
+  maxPerSlot       Int      @default(1)
   active           Boolean  @default(true)
   createdAt        DateTime @default(now())
 
@@ -494,6 +512,7 @@ model AccessPass {
   createdById     String
   /// Código que se codifica en el QR.
   code            String           @unique
+  kind            AccessPassKind   @default(VISIT)
   visitorName     String
   visitorDocument String?
   vehiclePlate    String?

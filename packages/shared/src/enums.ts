@@ -49,6 +49,7 @@ export const PaymentMethod = {
   TRANSFER: 'TRANSFER',
   CASH: 'CASH',
   CARD: 'CARD',
+  EWALLET: 'EWALLET',
 } as const;
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
 
@@ -69,6 +70,9 @@ export type ReservationStatus = (typeof ReservationStatus)[keyof typeof Reservat
 
 export const AccessPassStatus = { ACTIVE: 'ACTIVE', USED: 'USED', EXPIRED: 'EXPIRED', REVOKED: 'REVOKED' } as const;
 export type AccessPassStatus = (typeof AccessPassStatus)[keyof typeof AccessPassStatus];
+
+export const AccessPassKind = { VISIT: 'VISIT', DELIVERY: 'DELIVERY', PROVIDER: 'PROVIDER', MOVING: 'MOVING' } as const;
+export type AccessPassKind = (typeof AccessPassKind)[keyof typeof AccessPassKind];
 
 export const AccessDirection = { IN: 'IN', OUT: 'OUT' } as const;
 export type AccessDirection = (typeof AccessDirection)[keyof typeof AccessDirection];
@@ -206,5 +210,13 @@ export const LABELS = {
     TRANSFER: 'Transferencia',
     CARD: 'Tarjeta (proveedor)',
     CASH: 'Efectivo',
+    EWALLET: 'Billetera electrónica',
   } satisfies Record<PaymentMethod, string>,
+  /** Tipos de ingreso del prototipo admin (`TY` en V.accesos). */
+  accessPassKind: {
+    VISIT: 'Visita',
+    DELIVERY: 'Delivery',
+    PROVIDER: 'Proveedor',
+    MOVING: 'Mudanza',
+  } satisfies Record<AccessPassKind, string>,
 } as const;

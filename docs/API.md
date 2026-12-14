@@ -14,19 +14,23 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | PATCH | `/condominiums/current/modules` | administración | Activa o desactiva SMART_CHARGE / SMART_ENERGY |
 | PATCH | `/condominiums/current/settings` | administración | Presupuesto, vencimiento, mora, emisión automática |
 | GET/POST | `/users` | administración | Personal del condominio y alta con contraseña temporal |
-| GET | `/units` · `/units/mine` · `/units/:id` | personal / residente | Unidades con saldo |
+| GET | `/units` · `/units/mine` · `/units/:id` | personal / residente | Unidades con saldo; `GET /units` agrega `inMora` (debe períodos anteriores al activo) |
 | POST | `/units` · `/units/:id/residents` | administración | Alta de unidad y vinculación de residentes |
 | GET | `/finance/charges` · `/finance/payments` | todos (filtrado) | Cargos y pagos |
-| POST | `/finance/charges` · `/finance/charges/emit-monthly` | finanzas | Cargo manual / emisión de expensas |
+| POST | `/finance/charges` · `/finance/charges/emit-monthly` | finanzas | Cargo manual / emisión de expensas (`budgetCents` opcional actualiza el presupuesto; prorrateo exacto por coeficiente) |
+| POST | `/finance/charges/extraordinary` | finanzas | Cuota extraordinaria `{concept, totalCents}` prorrateada por coeficiente entre todas las unidades (suma exacta) |
+| GET | `/finance/summary` | finanzas | Período activo (último emitido): emitido, cobrado, por cobrar, mora, pagos por conciliar, cargos por concepto y últimos 14 movimientos |
+| POST | `/finance/payments/reconcile` | finanzas | Concilia (confirma) los pagos pendientes indicados `{ids}` |
 | GET | `/finance/statement/:unitId` | dueño de la unidad / personal | Estado de cuenta |
-| POST | `/finance/payments` | residente / finanzas | Informar pago (efectivo/tarjeta sólo personal) |
+| POST | `/finance/payments` | residente / finanzas | Informar pago: QR, transferencia, billetera electrónica (`EWALLET`); efectivo/tarjeta sólo personal |
 | POST | `/finance/payments/:id/confirm` · `/reject` | finanzas | Confirmación con imputación automática |
 | POST | `/finance/webhooks/:provider` | firma HMAC | Confirmación automática de pagos QR |
-| GET/POST | `/common-areas` | todos / administración | Áreas comunes |
-| GET/POST | `/reservations` · PATCH `/reservations/:id/status` · POST `/:id/cancel` | — | Reservas |
-| GET/POST | `/access/passes` · POST `/access/passes/:id/revoke` | residente | Pases QR |
-| POST | `/access/validate` · GET `/access/logs` | guardia | Validación en portería y bitácora |
-| GET/POST | `/parcels` · POST `/parcels/:id/deliver` | guardia / residente | Paquetería |
+| GET/POST | `/common-areas` | todos / administración | Áreas comunes con reglamento (`rules`), garantía (`depositCents`), turnos (`slots`) y cupo por turno (`maxPerSlot`) |
+| GET/POST | `/reservations` · PATCH `/reservations/:id/status` · POST `/:id/cancel` | — | Reservas. La administración reserva a nombre de una unidad (`unitId`) y queda aprobada. Cancelar con menos de 24 h aplica 50 % de penalización (`penaltyCents`) |
+| GET/POST | `/access/passes` · POST `/access/passes/:id/revoke` | residente / administración | Pases QR con tipo (`kind`: VISIT, DELIVERY, PROVIDER, MOVING) |
+| POST | `/access/validate` · GET `/access/logs` | guardia / administración | Validación en portería (ingreso y salida) y bitácora |
+| GET | `/access/visits` | guardia / administración | Registro de visitas: estado autorizada / dentro / salió según la bitácora |
+| GET/POST | `/parcels` · POST `/parcels/:id/deliver` | guardia / residente | Paquetería (`deliveredTo` opcional al entregar) |
 | GET/POST/PATCH | `/maintenance/tickets` | todos | Tickets y órdenes de trabajo |
 | GET/POST/PATCH/DELETE | `/announcements` · POST `/:id/interest` | administración / residente | Carrusel |
 | GET | `/notifications` · POST `/:id/read` · POST `/devices` | autenticado | Bandeja y token push |

@@ -1,4 +1,5 @@
 import type {
+  AccessPassKind,
   AccessPassStatus,
   AnnouncementType,
   ChargeBilling,
@@ -108,6 +109,8 @@ export interface Unit {
   parkingSpots: string[];
   residents: UnitResident[];
   balanceCents?: number;
+  /** Debe períodos anteriores al activo (`inMora` del prototipo). Sólo en GET /units. */
+  inMora?: boolean;
 }
 
 // ---------- Finanzas ----------
@@ -149,6 +152,35 @@ export interface AccountStatement {
   payments: Payment[];
 }
 
+/** Movimiento del libro: cargo (monto positivo) o pago (negativo). */
+export interface LedgerMove {
+  id: string;
+  kind: 'charge' | 'payment';
+  date: ISODate;
+  unitCode: string;
+  description: string;
+  method: PaymentMethod | null;
+  amountCents: number;
+  /** Pagos: CONFIRMED = conciliado, PENDING = por conciliar. */
+  paymentStatus: PaymentStatus | null;
+}
+
+/** Agregados de `V.finanzas` para el período activo (último período de expensas emitido). */
+export interface FinanceSummary {
+  period: string;
+  nextPeriod: string;
+  budgetCents: number;
+  units: number;
+  emittedCents: number;
+  collectedCents: number;
+  receivableCents: number;
+  unitsWithBalance: number;
+  unitsInMora: number;
+  pendingPayments: number;
+  byConcept: { expensa: number; extra: number; ev: number; reserva: number };
+  movements: LedgerMove[];
+}
+
 // ---------- Convivencia ----------
 
 export interface CommonArea {
@@ -161,6 +193,10 @@ export interface CommonArea {
   openTime: string;
   closeTime: string;
   photos: string[];
+  rules: string | null;
+  depositCents: number;
+  slots: string[];
+  maxPerSlot: number;
   active: boolean;
 }
 
@@ -174,6 +210,8 @@ export interface Reservation {
   endsAt: ISODate;
   status: ReservationStatus;
   notes: string | null;
+  /** Sólo en la respuesta de cancelación: penalización aplicada (cancelación con menos de 24 h). */
+  penaltyCents?: number;
 }
 
 export interface AccessPass {
@@ -181,6 +219,7 @@ export interface AccessPass {
   code: string;
   unitId: string;
   unitCode?: string;
+  kind: AccessPassKind;
   visitorName: string;
   visitorDocument: string | null;
   vehiclePlate: string | null;
@@ -189,6 +228,13 @@ export interface AccessPass {
   maxUses: number;
   uses: number;
   status: AccessPassStatus;
+}
+
+/** Fila del "Registro de visitas": pase + estado derivado de la bitácora de portería. */
+export interface AccessVisit extends AccessPass {
+  state: 'autorizada' | 'dentro' | 'salio';
+  /** Hora del último movimiento (ingreso o salida) o, si no hubo, inicio de la vigencia. */
+  since: ISODate;
 }
 
 export interface AccessValidation {

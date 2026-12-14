@@ -102,8 +102,8 @@ export class UnitsController {
       include: unitInclude,
       orderBy: { code: 'asc' },
     });
-    const bal = await this.balances(ctx.condominiumId);
-    return units.map((u) => toUnit(u, bal.get(u.id) ?? 0));
+    const [bal, mora] = await Promise.all([this.balances(ctx.condominiumId), this.finance.moraUnits(ctx.condominiumId)]);
+    return units.map((u) => ({ ...toUnit(u, bal.get(u.id) ?? 0), inMora: mora.has(u.id) }));
   }
 
   /** Unidades del usuario autenticado. */

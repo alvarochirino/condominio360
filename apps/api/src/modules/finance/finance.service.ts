@@ -1,12 +1,14 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { ChargeType, PaymentMethod, Prisma } from '@prisma/client';
-import { formatBs, LABELS, RealtimeEvent, type Charge, type Payment } from '@condominio360/shared';
+import { formatBs, LABELS, RealtimeEvent, type Charge, type FinanceSummary, type LedgerMove, type Payment } from '@condominio360/shared';
+import { laPazPeriod, nextPeriod, periodLabel } from '../../common/time';
 import { AuditService, type AuditActor } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { extraordinaryPeriod, inMora, periodTotals, prorate, TOLERANCE_CENTS } from './ledger';
 
 type Tx = Prisma.TransactionClient;
 
@@ -110,9 +112,14 @@ export class FinanceService {
   }
 
   /** Emite la expensa del periodo (AAAA-MM) a cada unidad según su coeficiente. */
-  async emitMonthly(condominiumId: string, period: string, actor: AuditActor | null) {
+  async emitMonthly(condominiumId: string, period: string, actor: AuditActor | null, budgetCents?: number) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new BadRequestException('Periodo inválido, usar AAAA-MM');
-    const condo = await this.prisma.condominium.findUniqueOrThrow({ where: { id: condominiumId } });
+    let condo = await this.prisma.condominium.findUniqueOrThrow({ where: { id: condominiumId } });
+    if (budgetCents !== undefined && budgetCents !== condo.monthlyBudgetCents) {
+      if (!Number.isInteger(budgetCents) || budgetCents <= 0) throw new BadRequestException('El presupuesto debe ser mayor a cero');
+      condo = await this.prisma.condominium.update({ where: { id: condominiumId }, data: { monthlyBudgetCents: budgetCents } });
+      await this.audit.log(actor ?? { condominiumId }, 'BUDGET_UPDATED', 'Condominium', condominiumId, { budgetCents });
+    }
     if (condo.monthlyBudgetCents <= 0) {
       throw new BadRequestException('Configurá el presupuesto mensual antes de emitir expensas');
     }
@@ -120,8 +127,12 @@ export class FinanceService {
     const dueDate = dueDateFor(period, condo.dueDay);
     let created = 0;
     let skipped = 0;
+    // Prorrateo exacto: la suma de las expensas es igual al presupuesto (sin centavos de más o de menos).
+    const shares = new Map(
+      prorate(condo.monthlyBudgetCents, units.map((u) => ({ id: u.id, coefficient: Number(u.coefficient) }))).map((s) => [s.unitId, s.amountCents]),
+    );
     for (const u of units) {
-      const amount = Math.round(condo.monthlyBudgetCents * Number(u.coefficient));
+      const amount = Number(u.coefficient) > 0 ? (shares.get(u.id) ?? 0) : 0;
       if (amount <= 0) {
         skipped++;
         continue;
@@ -133,7 +144,7 @@ export class FinanceService {
             unitId: u.id,
             type: 'EXPENSA',
             period,
-            description: `Expensa ${period}`,
+            description: `Expensa ordinaria ${periodLabel(period)}`,
             amountCents: amount,
             dueDate,
           },
@@ -143,7 +154,7 @@ export class FinanceService {
         await this.notifications.toUnit(u.id, {
           condominiumId,
           title: 'Nueva expensa emitida',
-          body: `Expensa ${period}: ${formatBs(amount)}. Vence el ${dueDate.toISOString().slice(0, 10)}.`,
+          body: `Expensa ${periodLabel(period)}: ${formatBs(amount)}. Vence el ${dueDate.toISOString().slice(0, 10)}.`,
           data: { screen: 'payments' },
         });
       } catch (e) {
@@ -254,6 +265,172 @@ export class FinanceService {
       data: { screen: 'payments' },
     });
     return toPayment(updated, process.env.PUBLIC_URL ?? '');
+  }
+
+  // ---------------- Período activo, mora y agregados (V.finanzas / V.comunidad) ----------------
+
+  /** Período activo = último período de expensas emitido; si no hay ninguno, el mes en curso (La Paz). */
+  async activePeriod(condominiumId: string) {
+    const last = await this.prisma.charge.findFirst({
+      where: { condominiumId, type: 'EXPENSA', period: { not: null } },
+      orderBy: { period: 'desc' },
+      select: { period: true },
+    });
+    return last?.period && /^\d{4}-\d{2}$/.test(last.period) ? last.period : laPazPeriod();
+  }
+
+  /** Cargos vigentes que pueden pertenecer al período (los filtra `periodTotals`). */
+  private periodCandidates(condominiumId: string, period: string) {
+    const from = new Date(`${period}-01T00:00:00-04:00`);
+    return this.prisma.charge.findMany({
+      where: {
+        condominiumId,
+        status: { not: 'VOID' },
+        OR: [
+          { type: 'EXPENSA', period },
+          { type: 'EXTRAORDINARIA', period: { startsWith: `${period}-X` } },
+          { type: { notIn: ['EXPENSA', 'EXTRAORDINARIA'] }, createdAt: { gte: from } },
+        ],
+      },
+      select: { unitId: true, type: true, period: true, amountCents: true, paidCents: true, createdAt: true },
+    });
+  }
+
+  /** Unidades en mora: deben períodos anteriores al activo (`inMora` del prototipo). */
+  async moraUnits(condominiumId: string) {
+    const period = await this.activePeriod(condominiumId);
+    const [bal, charges] = await Promise.all([this.balances(condominiumId), this.periodCandidates(condominiumId, period)]);
+    const { perUnit } = periodTotals(charges, period);
+    const set = new Set<string>();
+    for (const [unitId, b] of bal) if (inMora(b, perUnit.get(unitId) ?? 0)) set.add(unitId);
+    return set;
+  }
+
+  async summary(condominiumId: string): Promise<FinanceSummary> {
+    const period = await this.activePeriod(condominiumId);
+    const [condo, units, bal, charges, pendingPayments, lastCharges, lastPayments] = await Promise.all([
+      this.prisma.condominium.findUniqueOrThrow({ where: { id: condominiumId } }),
+      this.prisma.unit.count({ where: { condominiumId } }),
+      this.balances(condominiumId),
+      this.periodCandidates(condominiumId, period),
+      this.prisma.payment.count({ where: { condominiumId, status: 'PENDING' } }),
+      this.prisma.charge.findMany({
+        where: { condominiumId, status: { not: 'VOID' } },
+        include: chargeInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 14,
+      }),
+      this.prisma.payment.findMany({
+        where: { condominiumId, status: { not: 'REJECTED' } },
+        include: paymentInclude,
+        orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
+        take: 14,
+      }),
+    ]);
+    const t = periodTotals(charges, period);
+    let receivable = 0;
+    let withBalance = 0;
+    let mora = 0;
+    for (const [unitId, b] of bal) {
+      if (b > 0) receivable += b;
+      if (b > TOLERANCE_CENTS) withBalance++;
+      if (inMora(b, t.perUnit.get(unitId) ?? 0)) mora++;
+    }
+    const movements: LedgerMove[] = [
+      ...lastCharges.map((c) => ({
+        id: c.id,
+        kind: 'charge' as const,
+        date: c.createdAt.toISOString(),
+        unitCode: c.unit.code,
+        description: c.description,
+        method: null,
+        amountCents: c.amountCents,
+        paymentStatus: null,
+      })),
+      ...lastPayments.map((p) => ({
+        id: p.id,
+        kind: 'payment' as const,
+        date: p.paidAt.toISOString(),
+        unitCode: p.unit.code,
+        description: p.reference ?? 'Pago registrado',
+        method: p.method,
+        amountCents: -p.amountCents,
+        paymentStatus: p.status,
+      })),
+    ]
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+      .slice(0, 14);
+    return {
+      period,
+      nextPeriod: nextPeriod(period),
+      budgetCents: condo.monthlyBudgetCents,
+      units,
+      emittedCents: t.emitted,
+      collectedCents: t.collected,
+      receivableCents: receivable,
+      unitsWithBalance: withBalance,
+      unitsInMora: mora,
+      pendingPayments,
+      byConcept: t.byConcept,
+      movements,
+    };
+  }
+
+  /** Cuota extraordinaria: prorratea el total entre todas las unidades por coeficiente (`fExtra`). */
+  async extraordinary(ctx: RequestContext, concept: string, totalCents: number) {
+    const units = await this.prisma.unit.findMany({ where: { condominiumId: ctx.condominiumId }, orderBy: { code: 'asc' } });
+    if (units.length === 0) throw new BadRequestException('El condominio no tiene unidades');
+    const period = await this.activePeriod(ctx.condominiumId);
+    const batches = await this.prisma.charge.findMany({
+      where: { condominiumId: ctx.condominiumId, type: 'EXTRAORDINARIA', period: { startsWith: `${period}-X` } },
+      distinct: ['period'],
+      select: { period: true },
+    });
+    const code = extraordinaryPeriod(period, batches.length + 1);
+    const shares = prorate(
+      totalCents,
+      units.map((u) => ({ id: u.id, coefficient: Number(u.coefficient) })),
+    );
+    const condo = await this.prisma.condominium.findUniqueOrThrow({ where: { id: ctx.condominiumId } });
+    const dueDate = dueDateFor(nextPeriod(laPazPeriod()), condo.dueDay);
+    const description = `Cuota extraordinaria · ${concept}`;
+    await this.prisma.charge.createMany({
+      data: shares
+        .filter((s) => s.amountCents > 0)
+        .map((s) => ({
+          condominiumId: ctx.condominiumId,
+          unitId: s.unitId,
+          type: 'EXTRAORDINARIA' as const,
+          period: code,
+          description,
+          amountCents: s.amountCents,
+          dueDate,
+        })),
+    });
+    for (const s of shares) {
+      if (s.amountCents <= 0) continue;
+      await this.applyCredit(s.unitId);
+      await this.notifications.toUnit(s.unitId, {
+        condominiumId: ctx.condominiumId,
+        title: 'Cuota extraordinaria',
+        body: `${concept}: ${formatBs(s.amountCents)}. Vence el ${dueDate.toISOString().slice(0, 10)}.`,
+        data: { screen: 'payments' },
+      });
+    }
+    const created = shares.filter((s) => s.amountCents > 0).length;
+    await this.audit.log(ctx, 'EXTRAORDINARY_CHARGED', 'Condominium', ctx.condominiumId, { concept, totalCents, period: code, created });
+    return { created, totalCents };
+  }
+
+  /** Concilia los pagos pendientes indicados contra el extracto: los confirma uno por uno. */
+  async reconcile(ctx: RequestContext, ids: string[]) {
+    const pending = await this.prisma.payment.findMany({
+      where: { id: { in: ids }, condominiumId: ctx.condominiumId, status: 'PENDING' },
+      select: { id: true },
+    });
+    for (const p of pending) await this.confirmPayment(ctx, p.id);
+    await this.audit.log(ctx, 'PAYMENTS_RECONCILED', 'Condominium', ctx.condominiumId, { count: pending.length });
+    return { reconciled: pending.length };
   }
 
   /**

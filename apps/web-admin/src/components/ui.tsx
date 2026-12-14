@@ -26,7 +26,8 @@ export type ChipKind =
   | 'libre' | 'ok' | 'cerrada' | 'dentro'
   | 'cargando' | 'encurso' | 'autorizada'
   | 'falla' | 'mora' | 'vencido' | 'alta'
-  | 'reservado' | 'abierta' | 'proximo' | 'pendiente';
+  | 'reservado' | 'abierta' | 'proximo' | 'pendiente'
+  | 'salio';
 
 export function Chip({ kind, children }: { kind?: ChipKind; children: ReactNode }) {
   return <span className={`chip${kind ? ` ${kind}` : ''}`}>{children}</span>;
@@ -39,7 +40,7 @@ export function Badge({ tone, children }: { tone?: 'ok' | 'warn' | 'err' | 'info
 }
 
 /** `modal(html)` del prototipo: fondo .modal, hoja .sheet, cabecera .ph con botón "Cerrar". Escape y clic afuera cierran. */
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, sub, onClose, children }: { title: string; sub?: ReactNode; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
@@ -49,7 +50,14 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     <div className="modal" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="ph">
-          <h2>{title}</h2>
+          {sub ? (
+            <div>
+              <h2>{title}</h2>
+              <p className="sub">{sub}</p>
+            </div>
+          ) : (
+            <h2>{title}</h2>
+          )}
           <button className="btn sm" onClick={onClose}>
             Cerrar
           </button>

@@ -15,6 +15,8 @@ import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ChargeStatus, ChargeType, PaymentMethod, PaymentStatus } from '@prisma/client';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsEnum,
   IsInt,
@@ -42,6 +44,17 @@ class CreateChargeDto {
 
 class EmitDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) period: string;
+  /** Presupuesto mensual en centavos; si cambia, se actualiza el del condominio antes de emitir. */
+  @IsOptional() @IsInt() @Min(1) budgetCents?: number;
+}
+
+class ExtraordinaryDto {
+  @IsString() @MinLength(3) @MaxLength(120) concept: string;
+  @IsInt() @Min(1) totalCents: number;
+}
+
+class ReconcileDto {
+  @IsArray() @ArrayMaxSize(500) @IsString({ each: true }) ids: string[];
 }
 
 class CreatePaymentDto {
@@ -104,7 +117,20 @@ export class FinanceController {
   @Post('charges/emit-monthly')
   @HttpCode(200)
   emit(@Ctx() ctx: RequestContext, @Body() dto: EmitDto) {
-    return this.finance.emitMonthly(ctx.condominiumId, dto.period, ctx);
+    return this.finance.emitMonthly(ctx.condominiumId, dto.period, ctx, dto.budgetCents);
+  }
+
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'CONTADOR')
+  @Post('charges/extraordinary')
+  extraordinary(@Ctx() ctx: RequestContext, @Body() dto: ExtraordinaryDto) {
+    return this.finance.extraordinary(ctx, dto.concept.trim(), dto.totalCents);
+  }
+
+  /** Agregados del período activo: KPI, cargos por concepto y últimos movimientos. */
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'CONTADOR')
+  @Get('summary')
+  summary(@Ctx() ctx: RequestContext) {
+    return this.finance.summary(ctx.condominiumId);
   }
 
   @Get('statement/:unitId')
@@ -131,6 +157,13 @@ export class FinanceController {
   @Post('payments')
   createPayment(@Ctx() ctx: RequestContext, @Body() dto: CreatePaymentDto) {
     return this.finance.createPayment(ctx, dto);
+  }
+
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'CONTADOR')
+  @Post('payments/reconcile')
+  @HttpCode(200)
+  reconcile(@Ctx() ctx: RequestContext, @Body() dto: ReconcileDto) {
+    return this.finance.reconcile(ctx, dto.ids);
   }
 
   @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'CONTADOR')

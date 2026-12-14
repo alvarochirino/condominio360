@@ -82,22 +82,26 @@ async function main() {
   check('contador confirma el pago', conf.status === 200 && conf.data.status === 'CONFIRMED', conf.data);
   const st1 = (await R('GET', `/finance/statement/${unitId}`)).data;
   check('saldo queda en cero y cargos pagados', st1.balanceCents === 0 && st1.charges.every((c) => c.status === 'PAID'), st1.balanceCents);
-  const period = new Date(Date.now() + 62 * 86_400_000).toISOString().slice(0, 7);
-  const emit = await A('POST', '/finance/charges/emit-monthly', { period });
-  check('emisión mensual a 24 unidades', emit.data.created === 24, emit.data);
+  const sum0 = (await A('GET', '/finance/summary')).data;
+  check('resumen del período activo (último emitido)', /^\d{4}-\d{2}$/.test(sum0.period) && sum0.units === 36 && sum0.emittedCents > 0, sum0 && { period: sum0.period, units: sum0.units });
+  const period = sum0.nextPeriod;
+  const emit = await A('POST', '/finance/charges/emit-monthly', { period, budgetCents: sum0.budgetCents });
+  check('emisión mensual a 36 unidades', emit.data.created === 36, emit.data);
   const emit2 = await A('POST', '/finance/charges/emit-monthly', { period });
-  check('emisión es idempotente', emit2.data.created === 0 && emit2.data.skipped === 24, emit2.data);
+  check('emisión es idempotente', emit2.data.created === 0 && emit2.data.skipped === 36, emit2.data);
+  const sum1 = (await A('GET', '/finance/summary')).data;
+  check('al emitir, el período activo pasa al siguiente', sum1.period === period && sum1.byConcept.expensa > 0, sum1.period);
 
   console.log('\nReservas');
   const areas = (await R('GET', '/common-areas')).data;
-  const padel = areas.find((a) => a.name.includes('pádel'));
+  const cancha = areas.find((a) => a.name === 'Cancha polifuncional');
   const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-  const r1 = await R('POST', '/reservations', { commonAreaId: padel.id, startsAt: `${day}T10:00:00-04:00`, endsAt: `${day}T11:00:00-04:00` });
+  const r1 = await R('POST', '/reservations', { commonAreaId: cancha.id, startsAt: `${day}T17:00:00-04:00`, endsAt: `${day}T19:00:00-04:00` });
   check('reserva directa aprobada', r1.status === 201 && r1.data.status === 'APPROVED', r1.data);
-  const r2 = await R('POST', '/reservations', { commonAreaId: padel.id, startsAt: `${day}T10:30:00-04:00`, endsAt: `${day}T11:30:00-04:00` });
-  check('reserva superpuesta rechazada (409)', r2.status === 409);
-  const r3 = await R('POST', '/reservations', { commonAreaId: padel.id, startsAt: `${day}T05:00:00-04:00`, endsAt: `${day}T06:00:00-04:00` });
-  check('fuera de horario rechazada (400)', r3.status === 400);
+  const r2 = await R('POST', '/reservations', { commonAreaId: cancha.id, startsAt: `${day}T17:00:00-04:00`, endsAt: `${day}T19:00:00-04:00` });
+  check('turno sin cupo rechazado (409)', r2.status === 409, r2.data);
+  const r3 = await R('POST', '/reservations', { commonAreaId: cancha.id, startsAt: `${day}T05:00:00-04:00`, endsAt: `${day}T06:00:00-04:00` });
+  check('fuera de los turnos rechazada (400)', r3.status === 400);
 
   console.log('\nAccesos y portería');
   const now = Date.now();
@@ -114,6 +118,8 @@ async function main() {
   check('guardia registra paquete', parcel.status === 201);
   const myParcels = (await R('GET', '/parcels?mine=true')).data;
   check('residente ve su paquete', myParcels.some((p) => p.id === parcel.data.id));
+
+  await fase2(A, R, unitId);
 
   console.log('\nMantenimiento y publicaciones');
   const tk = await R('POST', '/maintenance/tickets', { title: 'Luz del pasillo', description: 'Foco quemado', priority: 'LOW' });
@@ -181,6 +187,95 @@ async function main() {
 
   console.log(failures ? `\n${failures} verificación(es) fallaron` : '\nTodas las verificaciones pasaron');
   process.exit(failures ? 1 : 0);
+}
+
+/** Fase 2: copropietarios, expensas y pagos, áreas comunes y accesos (W2–W5 del prototipo admin). */
+async function fase2(A, R, residentUnitId) {
+  console.log('\nCopropietarios y unidades');
+  const units = (await A('GET', '/units')).data;
+  const code = (c) => units.find((u) => u.code === c);
+  check('36 casas del prototipo con superficie y coeficiente', units.length === 36 && units.every((u) => u.areaM2 > 0 && u.coefficient > 0), units.length);
+  const coefSum = units.reduce((s, u) => s + u.coefficient, 0);
+  check('coeficientes por superficie suman 1', Math.abs(coefSum - 1) < 0.001, coefSum);
+  check('cada unidad tiene propietario', units.every((u) => u.residents.some((r) => r.type === 'OWNER')));
+  check('hay unidades con inquilino', units.some((u) => u.residents.some((r) => r.type === 'TENANT')));
+  check('mora informada por unidad', units.every((u) => typeof u.inMora === 'boolean'));
+  check('residente no ve el resumen financiero', (await R('GET', '/finance/summary')).status === 403);
+
+  console.log('\nExpensas y pagos');
+  const before = (await A('GET', '/finance/summary')).data;
+  check('residente no puede emitir cuotas extraordinarias', (await R('POST', '/finance/charges/extraordinary', { concept: 'Prueba', totalCents: 100 })).status === 403);
+  const ex = await A('POST', '/finance/charges/extraordinary', { concept: 'Impermeabilización de cubierta del salón', totalCents: 1_800_000 });
+  check('cuota extraordinaria prorrateada a 36 unidades', ex.status === 201 && ex.data.created === 36, ex.data);
+  const after = (await A('GET', '/finance/summary')).data;
+  check('el prorrateo suma exactamente el total', after.byConcept.extra - before.byConcept.extra === 1_800_000, after.byConcept);
+  check('emitido del período incluye la cuota', after.emittedCents - before.emittedCents === 1_800_000);
+  const c07 = code('C-07');
+  const st = (await A('GET', `/finance/statement/${c07.id}`)).data;
+  const share = st.charges.find((c) => c.type === 'EXTRAORDINARIA');
+  check('cuota de C-07 según su coeficiente', share && Math.abs(share.amountCents - 1_800_000 * c07.coefficient) <= 2, share?.amountCents);
+  check('últimos movimientos (14) con la cuota', after.movements.length === 14 && after.movements.some((m) => m.description.startsWith('Cuota extraordinaria')));
+  const c12 = code('C-12');
+  const pay = await A('POST', '/finance/payments', { unitId: c12.id, amountCents: 10_000, method: 'EWALLET' });
+  check('administración registra pago con billetera (por conciliar)', pay.status === 201 && pay.data.status === 'PENDING', pay.data);
+  const pend = (await A('GET', '/finance/payments?status=PENDING')).data;
+  const rec = await A('POST', '/finance/payments/reconcile', { ids: pend.map((p) => p.id) });
+  check('conciliación de pagos pendientes', rec.status === 200 && rec.data.reconciled === pend.length && pend.length > 0, rec.data);
+  check('sin pagos por conciliar', (await A('GET', '/finance/summary')).data.pendingPayments === 0);
+
+  console.log('\nÁreas comunes (reglamento y reservas de administración)');
+  const areas = (await A('GET', '/common-areas')).data.filter((a) => a.active);
+  check('5 áreas con turnos y reglamento', areas.length === 5 && areas.every((a) => a.slots.length > 0 && a.rules), areas.map((a) => a.name));
+  const churr = areas.find((a) => a.name === 'Churrasquera');
+  const pool = areas.find((a) => a.name === 'Piscina');
+  check('garantía y cupo por área', churr.depositCents === 20_000 && churr.maxPerSlot === 1 && pool.maxPerSlot === 6);
+  const d5 = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  const slot = (d, s) => ({ startsAt: `${d}T${s.slice(0, 5)}:00-04:00`, endsAt: `${d}T${s.slice(6)}:00-04:00` });
+  const ra = await A('POST', '/reservations', { commonAreaId: churr.id, unitId: c12.id, ...slot(d5, '18:00–23:00') });
+  check('administración reserva a nombre de C-12', ra.status === 201 && ra.data.status === 'APPROVED' && ra.data.unitCode === 'C-12', ra.data);
+  const st12 = (await A('GET', `/finance/statement/${c12.id}`)).data;
+  check('tarifa cargada al estado de cuenta de la unidad', st12.charges.some((c) => c.type === 'RESERVA' && c.amountCents === 15_000 && c.status !== 'VOID'));
+  const rb = await A('POST', '/reservations', { commonAreaId: churr.id, unitId: c07.id, ...slot(d5, '18:00–23:00') });
+  check('churrasquera sin cupo en ese turno (409)', rb.status === 409 && String(rb.data.message).includes('sin cupo'), rb.data);
+  const p1 = await A('POST', '/reservations', { commonAreaId: pool.id, unitId: c07.id, ...slot(d5, '08:00–12:00') });
+  const p2 = await A('POST', '/reservations', { commonAreaId: pool.id, unitId: c12.id, ...slot(d5, '08:00–12:00') });
+  check('piscina admite varias reservas por turno', p1.status === 201 && p2.status === 201);
+  const cx = await A('POST', `/reservations/${ra.data.id}/cancel`);
+  check('cancelación anticipada sin penalización', cx.status === 201 && cx.data.penaltyCents === 0, cx.data);
+  const st12b = (await A('GET', `/finance/statement/${c12.id}`)).data;
+  check('cargo de la reserva anulado', !st12b.charges.some((c) => c.period === `RES-${ra.data.id}`));
+  const cancha = areas.find((a) => a.name === 'Cancha polifuncional');
+  const now = Date.now();
+  const lateSlots = [];
+  for (const off of [0, 1]) {
+    const d = new Date(now - 4 * 3_600_000 + off * 86_400_000).toISOString().slice(0, 10);
+    for (const s of cancha.slots) {
+      const t = new Date(`${d}T${s.slice(0, 5)}:00-04:00`).getTime();
+      if (t > now + 600_000 && t < now + 86_400_000) lateSlots.push(slot(d, s));
+    }
+  }
+  let rl;
+  for (const s of lateSlots) {
+    rl = await A('POST', '/reservations', { commonAreaId: cancha.id, unitId: c12.id, ...s });
+    if (rl.status === 201) break;
+  }
+  const cl = await A('POST', `/reservations/${rl.data.id}/cancel`);
+  check('cancelación con menos de 24 h: penalización del 50 %', cl.data.penaltyCents === 2_000, { rl: rl.data, cl: cl.data });
+
+  console.log('\nAccesos, visitas y paquetería');
+  const visits0 = (await A('GET', '/access/visits')).data;
+  check('registro de visitas con personas dentro', visits0.filter((v) => v.state === 'dentro').length >= 2, visits0.map((v) => [v.visitorName, v.state]));
+  const t0 = Date.now();
+  const qr = await A('POST', '/access/passes', { unitId: c07.id, kind: 'DELIVERY', visitorName: 'Delivery Smoke', validFrom: new Date(t0).toISOString(), validUntil: new Date(t0 + 2 * 3_600_000).toISOString() });
+  check('administración genera QR temporal (Delivery)', qr.status === 201 && qr.data.kind === 'DELIVERY' && qr.data.unitCode === 'C-07', qr.data);
+  const state = async () => (await A('GET', '/access/visits')).data.find((v) => v.id === qr.data.id)?.state;
+  check('visita autorizada', (await state()) === 'autorizada');
+  check('registrar ingreso', (await A('POST', '/access/validate', { code: qr.data.code, direction: 'IN' })).data.valid && (await state()) === 'dentro');
+  check('registrar salida', (await A('POST', '/access/validate', { code: qr.data.code, direction: 'OUT' })).data.valid && (await state()) === 'salio');
+  check('salida sin ingreso rechazada', (await A('POST', '/access/validate', { code: qr.data.code, direction: 'OUT' })).data.valid === false);
+  const pk = await A('POST', '/parcels', { unitId: residentUnitId, description: 'Caja pequeña · Courier' });
+  const dl = await A('POST', `/parcels/${pk.data.id}/deliver`, {});
+  check('paquete registrado y entregado desde la administración', pk.status === 201 && dl.status === 201 && dl.data.status === 'DELIVERED', dl.data);
 }
 
 main().catch((e) => {

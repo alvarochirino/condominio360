@@ -13,4 +13,7 @@ const TZ = 'America/La_Paz';
 export const localDate = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: TZ });
 export const currentPeriod = () => localDate().slice(0, 7);
 export const hhmm = (d: Date | string) =>
-  new Date(d).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ });
+  new Date(d).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TZ });
+
+/** `bs(n)` del prototipo, a partir de centavos. */
+export const bs = (cents: number) => 'Bs ' + fmt(cents / 100, 2);

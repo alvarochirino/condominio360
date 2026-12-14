@@ -10,10 +10,10 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 |---|---|---|---|---|
 | W0 | Marco general | Barra lateral con íconos `IC`, barra superior con selector de condominio, perfil corporativo/local, reloj y velocidad de simulación, toasts, modales | ✅ (fase 1) | Rehacer `Layout` con el HTML/CSS exacto; selector corporativo↔local según rol; toasts; modal genérico igual |
 | W1 | Control Room | Flujo de potencia en tiempo real (`flowBuild/flowUpdate`), Novedades del día, Curva de potencia (`drawChart`), KPIs (`kpi`) | ✅ (fase 1; FV/BESS/red simulados) | Vista nueva; flujo de potencia y curva salen del módulo Energía (W7) y de sesiones EV; novedades desde auditoría + notificaciones |
-| W2 | Copropietarios | Copropietarios y unidades, Estado de cuenta (`openStatement`) | 🟡 | Tabla y modal idénticos; alta/edición de copropietarios como en el prototipo |
-| W3 | Expensas y pagos | Selector de período, Emitir expensas, **Cuota extraordinaria**, Cargos por concepto, Últimos movimientos, cobranza (`cobranza`, `inMora`) | 🟡 | API: `POST /finance/charges/extraordinary` prorrateada por coeficiente; agregados por concepto y período; mora por unidad; interfaz idéntica |
-| W4 | Áreas comunes | Nueva reserva (desde administración), **Reglamento por área**, Próximas reservas | 🟡 | Campo `rules` (texto) y fotos en `CommonArea`; reserva a nombre de una unidad; interfaz idéntica |
-| W5 | Accesos y paquetería | Autorizar ingreso con QR temporal (`qrSvg`), Recepción de paquetes, Registro de visitas | 🟡 (separado en 2 páginas) | Unificar en una vista idéntica; QR generado por administración |
+| W2 | Copropietarios | Copropietarios y unidades, Estado de cuenta (`openStatement`) | ✅ (fase 2) | Tabla y modal idénticos; alta/edición de copropietarios como en el prototipo |
+| W3 | Expensas y pagos | Selector de período, Emitir expensas, **Cuota extraordinaria**, Cargos por concepto, Últimos movimientos, cobranza (`cobranza`, `inMora`) | ✅ (fase 2; conciliación sin extracto real) | API: `POST /finance/charges/extraordinary` prorrateada por coeficiente; agregados por concepto y período; mora por unidad; interfaz idéntica |
+| W4 | Áreas comunes | Nueva reserva (desde administración), **Reglamento por área**, Próximas reservas | ✅ (fase 2) | Campo `rules` (texto) y fotos en `CommonArea`; reserva a nombre de una unidad; interfaz idéntica |
+| W5 | Accesos y paquetería | Autorizar ingreso con QR temporal (`qrSvg`), Recepción de paquetes, Registro de visitas | ✅ (fase 2; QR simulado como en el prototipo) | Unificar en una vista idéntica; QR generado por administración |
 | W6 | Movilidad eléctrica | Cargadores (iniciar carga desde administración, `startSession`), **Tarifas y políticas de uso**, Sesiones recientes, falla → OT (`fault`, `repair`) | 🟡 | Modelo `ChargingPolicy` (duración máxima, tolerancia, tarifa por ocupación, cupo por unidad); inicio asistido por administración; interfaz idéntica |
 | W7 | Energía · EMS | Curva de potencia del día, Balance instantáneo, Acumulado del día, **Reglas de prioridad y despacho**, Integración de equipos, modos y corte de red | ❌ | Módulo `SMART_ENERGY` completo (ver C.1) con proveedor simulado y adaptador Huawei pendiente |
 | W8 | Mantenimiento | Órdenes de trabajo, **Inventario de activos** | 🟡 | Modelo `Asset` (equipo, ubicación, estado, próxima mantención); OT ligada a activo |
@@ -59,7 +59,7 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 |---|---|---|
 | 0 ✅ | Tokens, fuentes, componentes base web y móvil, script `scripts/compare-screens.mjs` | Capturas del marco iguales en claro/oscuro |
 | 1 ✅ | W0 + W1 (Control Room con datos EV; energía simulada) | Captura igual; datos reales |
-| 2 | W2 + W3 + W4 + W5 | Flujos de cobro, reservas y accesos completos contra la API |
+| 2 ✅ | W2 + W3 + W4 + W5 | Flujos de cobro, reservas y accesos completos contra la API |
 | 3 | W6 + W8 | Políticas EV y activos funcionando; OT por falla ligada a activo |
 | 4 | W7 (SMART ENERGY simulado) + W9 + W10 | EMS con curva, balance y reglas; comparación corporativa |
 | 5 | M0 + M1 + M2 + M3 | App: inicio, pagos y carga idénticos |
@@ -100,3 +100,43 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 - Paquete del subtítulo (`packageLabel`): se deriva de los módulos hasta que exista el plan contratado (W10).
 - Seed: Toborochi con SMART ENERGY activo (en el prototipo es «SMART COMPLETE»).
 - Sin cambios respecto de la fase 0: no hay selector de velocidad ni etiqueta «Datos simulados»; el reloj es real.
+
+### Fase 2 ✅ — Comunidad: copropietarios, expensas, áreas comunes y accesos (rama `feat/fase-2-comunidad`)
+- **W2 Copropietarios** (`pages/Units.tsx`, `components/Statement.tsx`): tabla `V.comunidad` con búsqueda y filtro
+  (Todas / En mora / Con inquilino) y estado Al día / Mes pendiente / En mora. Al hacer clic en una fila se abre
+  `openStatement`, con el libro y su saldo corrido, y `fPay` registra el pago con los medios de `METH`.
+  Se agregó `EWALLET`, «Billetera electrónica». `GET /units` devuelve `inMora`.
+- **W3 Expensas y pagos** (`pages/Finance.tsx`): KPI, «Emitir expensas de <período siguiente>» con presupuesto,
+  cuota extraordinaria, cargos por concepto, «Conciliar N pagos» y últimos 14 movimientos.
+  - Las reglas puras están en `modules/finance/ledger.ts`, con prueba en `ledger.spec.ts`:
+    - `prorate`: mayor resto, la suma es exactamente el total. Lo usan la cuota extraordinaria, la emisión mensual y el seed.
+    - Período activo: el último período de expensas emitido.
+    - Conceptos del período: expensas y cuotas por código de período; EV, packs y reservas por fecha del mes en La Paz.
+    - Mora: el saldo supera lo cargado en el período activo.
+  - Endpoints nuevos: `POST /finance/charges/extraordinary`, `GET /finance/summary`, `POST /finance/payments/reconcile`.
+  - «Cobrado» cuenta lo imputado a expensas y cuotas del período. Un pago informado pero todavía no conciliado
+    no cuenta como cobrado; en el prototipo sí cuenta.
+  - La conciliación confirma los pagos pendientes. Todavía no se empareja contra un extracto bancario real.
+- **W4 Áreas comunes** (`pages/Reservations.tsx`):
+  - Migración `20261214120000_fase2_comunidad`: `CommonArea.rules`, `depositCents`, `slots` y `maxPerSlot`.
+    `photos` ya existía desde la migración inicial.
+  - Reservas por turno y con cupo por turno.
+  - La administración reserva a nombre de una unidad y la reserva queda aprobada; la tarifa se carga a la cuenta.
+  - Al cancelar se anula el cargo y el pago vuelve como saldo a favor. Con menos de 24 h se aplica una
+    penalización del 50 %.
+- **W5 Accesos y paquetería** (`pages/Access.tsx`, vista unificada; se borró `Parcels.tsx`):
+  - Migración: `AccessPass.kind` (Visita, Delivery, Proveedor, Mudanza).
+  - `GET /access/visits` devuelve el estado según la bitácora.
+  - «Registrar ingreso» y «Registrar salida» usan `POST /access/validate`. La salida se admite aunque el pase
+    haya vencido o se haya usado.
+  - `QrSvg` porta `qrSvg` del prototipo: es un QR simulado y el código real se valida en portería.
+  - Al entregar un paquete ya no se exige el nombre de quien lo recibe.
+- **Seed** (con los datos de `mkTenant`):
+  - 36 casas C-01…C-36 con superficie, coeficiente y dueño de las listas FIRST/LAST. El generador es determinístico.
+  - Inquilinos y libro de oct./nov. Presupuesto de Bs 54.000.
+  - Las 5 áreas con turnos, tarifas, garantías y reglamento, más 4 reservas próximas.
+  - 4 visitas, 2 de ellas dentro, y 3 paquetes.
+- Quitado a propósito porque no está en el prototipo:
+  - Alta de unidades y residentes, aprobación de reservas pendientes y rechazo individual de pagos.
+  - Los endpoints siguen disponibles.
+- Capturas: `docs/capturas/copropietarios.png`, `finanzas.png`, `reservas.png`, `accesos.png`, `estado-cuenta.png`.

@@ -34,7 +34,7 @@ class CreateParcelDto {
 }
 
 class DeliverDto {
-  @IsString() @MinLength(2) deliveredTo: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(80) deliveredTo?: string;
 }
 
 @ApiTags('parcels')

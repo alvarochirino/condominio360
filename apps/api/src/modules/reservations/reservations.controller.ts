@@ -37,6 +37,9 @@ function toReservation(r: Prisma.ReservationGetPayload<{ include: typeof include
   };
 }
 
+/** Turno "HH:MM–HH:MM" (raya corta, como en el prototipo). */
+const SLOT = /^\d{2}:\d{2}–\d{2}:\d{2}$/;
+
 class CreateAreaDto {
   @IsString() @MaxLength(80) name: string;
   @IsOptional() @IsString() description?: string;
@@ -46,6 +49,10 @@ class CreateAreaDto {
   @IsOptional() @Matches(/^\d{2}:\d{2}$/) openTime?: string;
   @IsOptional() @Matches(/^\d{2}:\d{2}$/) closeTime?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) photos?: string[];
+  @IsOptional() @IsString() @MaxLength(500) rules?: string;
+  @IsOptional() @IsInt() @Min(0) depositCents?: number;
+  @IsOptional() @IsArray() @Matches(SLOT, { each: true }) slots?: string[];
+  @IsOptional() @IsInt() @Min(1) maxPerSlot?: number;
 }
 
 class CreateReservationDto {
@@ -62,7 +69,7 @@ class StatusDto {
 
 /** Hora local HH:MM de una fecha en la zona del condominio. */
 function localHHMM(d: Date, tz: string) {
-  return new Intl.DateTimeFormat('es-BO', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+  return new Intl.DateTimeFormat('es-BO', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
 }
 
 @ApiTags('reservations')
@@ -80,7 +87,7 @@ export class ReservationsController {
   areas(@Ctx() ctx: RequestContext) {
     return this.prisma.commonArea.findMany({
       where: { condominiumId: ctx.condominiumId, ...(ctx.isStaff ? {} : { active: true }) },
-      orderBy: { name: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
     });
   }
 
@@ -131,6 +138,9 @@ export class ReservationsController {
   @Post('reservations')
   async create(@Ctx() ctx: RequestContext, @Body() dto: CreateReservationDto) {
     const unitId = ctx.resolveUnit(dto.unitId);
+    // La administración reserva a nombre de cualquier unidad, pero sólo de su condominio.
+    const unit = await this.prisma.unit.findFirst({ where: { id: unitId, condominiumId: ctx.condominiumId } });
+    if (!unit) throw new NotFoundException('Unidad no encontrada');
     const area = await this.prisma.commonArea.findFirst({ where: { id: dto.commonAreaId, condominiumId: ctx.condominiumId, active: true } });
     if (!area) throw new NotFoundException('Área no disponible');
     const startsAt = new Date(dto.startsAt);
@@ -140,9 +150,12 @@ export class ReservationsController {
     const condo = await this.prisma.condominium.findUniqueOrThrow({ where: { id: ctx.condominiumId } });
     const s = localHHMM(startsAt, condo.timezone);
     const e = localHHMM(endsAt, condo.timezone);
-    if (s < area.openTime || (e > area.closeTime && e !== '00:00')) {
+    if (area.slots.length > 0) {
+      if (!area.slots.includes(`${s}–${e}`)) throw new BadRequestException(`Turnos de ${area.name}: ${area.slots.join(', ')}`);
+    } else if (s < area.openTime || (e > area.closeTime && e !== '00:00')) {
       throw new BadRequestException(`Horario permitido: ${area.openTime} a ${area.closeTime}`);
     }
+    const byStaff = ctx.isStaff;
 
     const reservation = await this.prisma.$transaction(
       async (tx) => {
@@ -154,7 +167,9 @@ export class ReservationsController {
             endsAt: { gt: startsAt },
           },
         });
-        if (overlap) throw new ConflictException('El horario ya está reservado');
+        if (overlap >= Math.max(1, area.maxPerSlot)) {
+          throw new ConflictException(area.slots.length > 0 ? `${area.name} sin cupo para ese turno.` : 'El horario ya está reservado');
+        }
         return tx.reservation.create({
           data: {
             condominiumId: ctx.condominiumId,
@@ -164,7 +179,8 @@ export class ReservationsController {
             startsAt,
             endsAt,
             notes: dto.notes,
-            status: area.requiresApproval ? 'PENDING' : 'APPROVED',
+            // Reserva creada por la administración: queda confirmada (prototipo `fRes`).
+            status: area.requiresApproval && !byStaff ? 'PENDING' : 'APPROVED',
           },
           include,
         });
@@ -208,9 +224,39 @@ export class ReservationsController {
     if (!r) throw new NotFoundException();
     ctx.assertUnitAccess(r.unitId);
     if (!['PENDING', 'APPROVED'].includes(r.status)) throw new BadRequestException('La reserva no se puede cancelar');
-    const updated = await this.prisma.reservation.update({ where: { id }, data: { status: 'CANCELLED' }, include });
-    await this.audit.log(ctx, 'RESERVATION_CANCELLED', 'Reservation', id);
-    return toReservation(updated);
+    const late = r.startsAt.getTime() - Date.now() < 86_400_000;
+    const charge = await this.prisma.charge.findFirst({
+      where: { unitId: r.unitId, type: 'RESERVA', period: `RES-${r.id}`, status: { not: 'VOID' } },
+    });
+    // Se anula el cargo de la reserva; lo que ya se había pagado vuelve a quedar como saldo a favor.
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (charge) {
+        await tx.paymentAllocation.deleteMany({ where: { chargeId: charge.id } });
+        await tx.charge.update({ where: { id: charge.id }, data: { status: 'VOID', paidCents: 0 } });
+      }
+      return tx.reservation.update({ where: { id }, data: { status: 'CANCELLED' }, include });
+    });
+    // Reglamento: cancelación con menos de 24 h → penalización del 50 % de la tarifa.
+    let penaltyCents = 0;
+    if (late && charge) {
+      penaltyCents = Math.round(charge.amountCents * 0.5);
+      await this.finance.createCharge(
+        r.condominiumId,
+        {
+          unitId: r.unitId,
+          type: 'RESERVA',
+          period: `RES-PEN-${r.id}`,
+          description: `Penalización por cancelación tardía · ${updated.commonArea.name}`,
+          amountCents: penaltyCents,
+          dueDate: new Date(Date.now() + 10 * 86_400_000),
+        },
+        ctx,
+      );
+    } else if (charge) {
+      await this.finance.applyCredit(r.unitId);
+    }
+    await this.audit.log(ctx, 'RESERVATION_CANCELLED', 'Reservation', id, { penaltyCents });
+    return { ...toReservation(updated), penaltyCents };
   }
 
   /** Si el área tiene precio, la reserva aprobada se carga a la cuenta de la unidad. */

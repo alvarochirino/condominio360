@@ -2,6 +2,7 @@ import type {
   AccessLog,
   AccessPass,
   AccessValidation,
+  AccessVisit,
   AccountStatement,
   Announcement,
   AppNotification,
@@ -15,6 +16,7 @@ import type {
   DashboardSummary,
   EnergyLive,
   FeedItem,
+  FinanceSummary,
   EnergyPack,
   EstimateRequest,
   EstimateResponse,
@@ -190,7 +192,14 @@ export function createApiClient(opts: ApiClientOptions) {
       charges: (q?: { unitId?: string; status?: string; period?: string }) => get<Charge[]>('/finance/charges', q),
       createCharge: (b: { unitId: string; type: string; description: string; amountCents: number; dueDate: string }) =>
         post<Charge>('/finance/charges', b),
-      emitMonthly: (period: string) => post<{ created: number; skipped: number }>('/finance/charges/emit-monthly', { period }),
+      emitMonthly: (period: string, budgetCents?: number) =>
+        post<{ created: number; skipped: number }>('/finance/charges/emit-monthly', { period, budgetCents }),
+      /** Cuota extraordinaria prorrateada por coeficiente entre todas las unidades. */
+      extraordinary: (b: { concept: string; totalCents: number }) =>
+        post<{ created: number; totalCents: number }>('/finance/charges/extraordinary', b),
+      summary: () => get<FinanceSummary>('/finance/summary'),
+      /** Concilia (confirma) los pagos pendientes indicados. */
+      reconcile: (ids: string[]) => post<{ reconciled: number }>('/finance/payments/reconcile', { ids }),
       statement: (unitId: string) => get<AccountStatement>(`/finance/statement/${unitId}`),
       payments: (q?: { status?: string; unitId?: string }) => get<Payment[]>('/finance/payments', q),
       createPayment: (b: { unitId: string; amountCents: number; method: string; reference?: string; receiptFileId?: string; chargeIds?: string[] }) =>
@@ -208,6 +217,7 @@ export function createApiClient(opts: ApiClientOptions) {
     },
     access: {
       passes: (q?: { mine?: boolean; status?: string }) => get<AccessPass[]>('/access/passes', q),
+      visits: () => get<AccessVisit[]>('/access/visits'),
       createPass: (b: AccessPassInput & { unitId?: string }) => post<AccessPass>('/access/passes', b),
       revokePass: (id: string) => post<AccessPass>(`/access/passes/${id}/revoke`),
       validate: (code: string, direction: 'IN' | 'OUT' = 'IN') => post<AccessValidation>('/access/validate', { code, direction }),
@@ -216,7 +226,7 @@ export function createApiClient(opts: ApiClientOptions) {
     parcels: {
       list: (q?: { status?: string; mine?: boolean }) => get<Parcel[]>('/parcels', q),
       create: (b: { unitId: string; description: string; carrier?: string; recipientName?: string }) => post<Parcel>('/parcels', b),
-      deliver: (id: string, deliveredTo: string) => post<Parcel>(`/parcels/${id}/deliver`, { deliveredTo }),
+      deliver: (id: string, deliveredTo?: string) => post<Parcel>(`/parcels/${id}/deliver`, { deliveredTo }),
     },
     maintenance: {
       list: (q?: { status?: string; mine?: boolean }) => get<MaintenanceTicket[]>('/maintenance/tickets', q),

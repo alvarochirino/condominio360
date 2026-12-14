@@ -11,6 +11,17 @@ import './compat.css';
 
 installAdminTheme();
 
+// Prototipo admin (línea final): en pantallas angostas cada celda de `.stack` muestra el título de su columna.
+new MutationObserver(() => {
+  for (const c of document.querySelectorAll<HTMLTableCellElement>('.stack td:not([data-l])')) {
+    let i = 0;
+    let p: Element | null = c;
+    while ((p = p.previousElementSibling)) i += (p as HTMLTableCellElement).colSpan;
+    const h = c.closest('table')?.rows[0];
+    c.dataset.l = h?.cells[i]?.textContent ?? '';
+  }
+}).observe(document, { childList: true, subtree: true });
+
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: true } },
 });
