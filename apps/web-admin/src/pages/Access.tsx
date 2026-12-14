@@ -8,8 +8,8 @@ export function AccessPage() {
   const logs = useQuery({ queryKey: ['access-logs', date], queryFn: () => api.access.logs({ date }) });
   const passes = useQuery({ queryKey: ['passes'], queryFn: () => api.access.passes({ status: 'ACTIVE' }) });
   return (
-    <div className="grid cols-2">
-      <div className="card">
+    <div className="grid2e">
+      <div className="panel">
         <h2>
           Bitácora de portería
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 170 }} />
@@ -22,24 +22,24 @@ export function AccessPage() {
               <tr key={l.id}>
                 <td>{new Date(l.createdAt).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}</td>
                 <td><Badge tone={l.direction === 'IN' ? 'ok' : 'info'}>{l.direction === 'IN' ? 'Ingreso' : 'Salida'}</Badge></td>
-                <td><b>{l.visitorName}</b>{l.vehiclePlate && <div className="muted">Placa {l.vehiclePlate}</div>}</td>
+                <td><b>{l.visitorName}</b>{l.vehiclePlate && <div className="mute">Placa {l.vehiclePlate}</div>}</td>
                 <td>{l.unitCode ?? '—'}</td>
-                <td className="muted">{l.guardName}</td>
+                <td className="mute">{l.guardName}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <div className="card">
+      <div className="panel">
         <h2>Pases QR vigentes</h2>
         {passes.data?.length === 0 && <Empty>No hay pases activos.</Empty>}
         <table>
           <tbody>
             {passes.data?.map((p) => (
               <tr key={p.id}>
-                <td><b>{p.visitorName}</b><div className="muted">{p.code}</div></td>
+                <td><b>{p.visitorName}</b><div className="mute">{p.code}</div></td>
                 <td>{p.unitCode}</td>
-                <td className="muted">{fmtDateTime(p.validFrom)} → {fmtDateTime(p.validUntil)}</td>
+                <td className="mute">{fmtDateTime(p.validFrom)} → {fmtDateTime(p.validUntil)}</td>
                 <td className="num">{p.uses}/{p.maxUses}</td>
               </tr>
             ))}

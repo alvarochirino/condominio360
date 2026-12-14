@@ -12,12 +12,12 @@ export function UnitsPage() {
   const units = useQuery({ queryKey: ['units', search], queryFn: () => api.units.list(search || undefined) });
 
   return (
-    <div className="card">
+    <div className="panel">
       <h2>
         Unidades
-        <span className="actions">
+        <span className="acts">
           <input placeholder="Buscar código o residente" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 240 }} />
-          <button onClick={() => setCreating(true)}>Nueva unidad</button>
+          <button className="btn pri" onClick={() => setCreating(true)}>Nueva unidad</button>
         </span>
       </h2>
       <ErrorBox error={units.error} />
@@ -39,12 +39,12 @@ export function UnitsPage() {
               <tr key={u.id}>
                 <td><b>{u.code}</b></td>
                 <td>{[u.block, u.floor].filter(Boolean).join(' · ') || '—'}</td>
-                <td>{u.residents.map((r) => r.fullName).join(', ') || <span className="muted">Sin residentes</span>}</td>
+                <td>{u.residents.map((r) => r.fullName).join(', ') || <span className="mute">Sin residentes</span>}</td>
                 <td className="num">{(u.coefficient * 100).toFixed(4)} %</td>
                 <td className="num">
                   {(u.balanceCents ?? 0) > 0 ? <Badge tone="warn">{formatBs(u.balanceCents ?? 0)}</Badge> : <Badge tone="ok">{formatBs(u.balanceCents ?? 0)}</Badge>}
                 </td>
-                <td className="num"><button className="secondary small" onClick={() => setSelected(u)}>Ver</button></td>
+                <td className="num"><button className="btn sm" onClick={() => setSelected(u)}>Ver</button></td>
               </tr>
             ))}
           </tbody>
@@ -73,15 +73,15 @@ function CreateUnit({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   });
   return (
     <Modal title="Nueva unidad" onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-        <div className="row">
+      <form className="fstack" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+        <div className="form">
           <label>Código<input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label>
           <label>Bloque<input value={form.block} onChange={(e) => setForm({ ...form, block: e.target.value })} /></label>
           <label>Piso<input value={form.floor} onChange={(e) => setForm({ ...form, floor: e.target.value })} /></label>
           <label>Coeficiente (%)<input required type="number" step="0.0001" value={form.coefficient} onChange={(e) => setForm({ ...form, coefficient: e.target.value })} /></label>
         </div>
         <ErrorBox error={m.error} />
-        <button disabled={m.isPending}>Guardar</button>
+        <button className="btn pri" disabled={m.isPending}>Guardar</button>
       </form>
     </Modal>
   );
@@ -110,12 +110,12 @@ function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void }) {
         {unit.residents.map((r) => (
           <li key={r.id}>
             {r.fullName} · {r.email} · <Badge>{r.type === 'OWNER' ? 'Propietario' : r.type === 'TENANT' ? 'Inquilino' : 'Familiar'}</Badge>
-            {r.rfidTag && <span className="muted"> · RFID {r.rfidTag}</span>}
+            {r.rfidTag && <span className="mute"> · RFID {r.rfidTag}</span>}
           </li>
         ))}
       </ul>
-      <form className="stack" onSubmit={submit}>
-        <div className="row">
+      <form className="fstack" onSubmit={submit}>
+        <div className="form">
           <label>Nombre<input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></label>
           <label>Correo<input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
           <label>Teléfono<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
@@ -128,8 +128,8 @@ function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void }) {
           </label>
         </div>
         <ErrorBox error={add.error} />
-        {tempPassword && <div className="card">Contraseña temporal para el residente: <b>{tempPassword}</b> (compartila por un canal seguro).</div>}
-        <button className="secondary" disabled={add.isPending}>Vincular residente</button>
+        {tempPassword && <div className="panel">Contraseña temporal para el residente: <b>{tempPassword}</b> (compartila por un canal seguro).</div>}
+        <button className="btn" disabled={add.isPending}>Vincular residente</button>
       </form>
       <h3 style={{ marginTop: '1.2rem' }}>Estado de cuenta</h3>
       {st.data && (
@@ -142,7 +142,7 @@ function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void }) {
               {st.data.charges.slice(0, 12).map((c) => (
                 <tr key={c.id}>
                   <td>{fmtDate(c.dueDate)}</td>
-                  <td>{c.description}<div className="muted">{LABELS.chargeType[c.type]}</div></td>
+                  <td>{c.description}<div className="mute">{LABELS.chargeType[c.type]}</div></td>
                   <td className="num">{formatBs(c.amountCents)}</td>
                   <td><Badge tone={c.status === 'PAID' ? 'ok' : c.status === 'PARTIAL' ? 'info' : 'warn'}>{c.status === 'PAID' ? 'Pagado' : c.status === 'PARTIAL' ? 'Parcial' : 'Pendiente'}</Badge></td>
                 </tr>

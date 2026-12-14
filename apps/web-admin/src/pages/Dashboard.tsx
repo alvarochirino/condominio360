@@ -6,17 +6,17 @@ import { ErrorBox, Stat } from '../components/ui';
 export function DashboardPage() {
   const { data, error } = useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard.summary });
   if (error) return <ErrorBox error={error} />;
-  if (!data) return <div className="muted">Cargando indicadores…</div>;
+  if (!data) return <div className="mute">Cargando indicadores…</div>;
   const collectionRate = data.monthBilledCents > 0 ? Math.round((data.monthCollectedCents / data.monthBilledCents) * 100) : 0;
   return (
-    <div className="grid" style={{ gap: '1.4rem' }}>
-      <div className="grid cols-4">
+    <div className="vgrid" style={{ gap: '1.4rem' }}>
+      <div className="kpis">
         <Stat label="Facturado este mes" value={formatBs(data.monthBilledCents)} />
         <Stat label="Recaudado este mes" value={formatBs(data.monthCollectedCents)} />
         <Stat label="Tasa de cobro" value={`${collectionRate} %`} />
         <Stat label="Mora vencida" value={formatBs(data.overdueCents)} tone={data.overdueCents > 0 ? 'warn' : undefined} />
       </div>
-      <div className="grid cols-4">
+      <div className="kpis">
         <Stat label="Unidades / residentes" value={`${data.units} / ${data.residents}`} />
         <Stat label="Unidades en mora" value={data.overdueUnits} tone={data.overdueUnits > 0 ? 'warn' : undefined} />
         <Stat label="Pagos por confirmar" value={data.pendingPayments} />
@@ -27,7 +27,7 @@ export function DashboardPage() {
       {data.smartCharge && (
         <>
           <h2>⚡ SMART CHARGE</h2>
-          <div className="grid cols-4">
+          <div className="kpis">
             <Stat tone="ev" label="Cargadores" value={data.smartCharge.chargers} />
             <Stat tone="ev" label="Conectores libres" value={data.smartCharge.connectorsAvailable} />
             <Stat tone="ev" label="Cargas en curso" value={data.smartCharge.activeSessions} />

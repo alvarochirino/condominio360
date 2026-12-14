@@ -22,10 +22,10 @@ export function ParcelsPage() {
   });
 
   return (
-    <div className="grid" style={{ gap: '1.2rem' }}>
-      <form className="card stack" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+    <div className="vgrid" style={{ gap: '1.2rem' }}>
+      <form className="panel fstack" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
         <h2>Registrar paquete recibido</h2>
-        <div className="row">
+        <div className="form">
           <label>Unidad
             <select required value={f.unitId} onChange={(e) => setF({ ...f, unitId: e.target.value })}>
               <option value="">Elegí…</option>
@@ -36,12 +36,12 @@ export function ParcelsPage() {
           <label>Empresa<input value={f.carrier} onChange={(e) => setF({ ...f, carrier: e.target.value })} placeholder="DHL, PedidosYa…" /></label>
         </div>
         <ErrorBox error={create.error} />
-        <div><button disabled={create.isPending}>Registrar y avisar al residente</button></div>
+        <div><button className="btn pri" disabled={create.isPending}>Registrar y avisar al residente</button></div>
       </form>
-      <div className="card">
-        <div className="actions" style={{ marginBottom: '0.8rem' }}>
-          <button className={status === 'RECEIVED' ? '' : 'secondary'} onClick={() => setStatus('RECEIVED')}>En portería</button>
-          <button className={status === 'DELIVERED' ? '' : 'secondary'} onClick={() => setStatus('DELIVERED')}>Entregados</button>
+      <div className="panel">
+        <div className="acts" style={{ marginBottom: '0.8rem' }}>
+          <button className={status === 'RECEIVED' ? 'btn pri' : 'btn'} onClick={() => setStatus('RECEIVED')}>En portería</button>
+          <button className={status === 'DELIVERED' ? 'btn pri' : 'btn'} onClick={() => setStatus('DELIVERED')}>Entregados</button>
         </div>
         <ErrorBox error={deliver.error} />
         {list.data?.length === 0 && <Empty>Sin paquetes.</Empty>}
@@ -51,11 +51,11 @@ export function ParcelsPage() {
               <tr key={p.id}>
                 <td>{fmtDateTime(p.receivedAt)}</td>
                 <td><b>{p.unitCode}</b></td>
-                <td>{p.description}<div className="muted">{p.carrier}</div></td>
+                <td>{p.description}<div className="mute">{p.carrier}</div></td>
                 <td>{p.status === 'DELIVERED' ? <Badge tone="ok">Entregado a {p.deliveredTo}</Badge> : <Badge tone="warn">En portería</Badge>}</td>
                 <td className="num">
                   {p.status === 'RECEIVED' && (
-                    <button className="small" onClick={() => { const to = prompt('¿Quién recibe?'); if (to) deliver.mutate({ id: p.id, to }); }}>Entregar</button>
+                    <button className="btn sm pri" onClick={() => { const to = prompt('¿Quién recibe?'); if (to) deliver.mutate({ id: p.id, to }); }}>Entregar</button>
                   )}
                 </td>
               </tr>

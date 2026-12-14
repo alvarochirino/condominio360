@@ -31,7 +31,7 @@ export default function Login() {
         <View style={{ gap: 6 }}>
           <Text style={{ color: t.accent, fontWeight: '800', letterSpacing: 1 }}>⚡ SMART CHARGE</Text>
           <Text style={{ color: '#fff', fontSize: 34, fontWeight: '900' }}>CONDOMINIO 360</Text>
-          <Text style={{ color: '#e3f0e8', fontSize: 15 }}>Tu condominio en el bolsillo: pagos, visitas, reservas y carga de tu auto.</Text>
+          <Text style={{ color: '#ffffffeb', fontSize: 15 }}>Tu condominio en el bolsillo: pagos, visitas, reservas y carga de tu auto.</Text>
         </View>
         <Card>
           <Field label="Correo" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />

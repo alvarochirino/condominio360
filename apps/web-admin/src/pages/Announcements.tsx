@@ -28,32 +28,32 @@ export function AnnouncementsPage() {
   const remove = useMutation({ mutationFn: (id: string) => api.announcements.remove(id), onSuccess: refresh });
 
   return (
-    <div className="card">
+    <div className="panel">
       <h2>
         Publicaciones del carrusel
-        <button onClick={() => setEditing({ type: 'AVISO', visible: true, sortOrder: (list.data?.length ?? 0) + 1 })}>Nueva publicación</button>
+        <button className="btn pri" onClick={() => setEditing({ type: 'AVISO', visible: true, sortOrder: (list.data?.length ?? 0) + 1 })}>Nueva publicación</button>
       </h2>
-      <p className="muted">Lo que publiques aquí aparece en la portada de la app de los residentes, en el orden indicado.</p>
+      <p className="mute">Lo que publiques aquí aparece en la portada de la app de los residentes, en el orden indicado.</p>
       <ErrorBox error={list.error ?? toggle.error ?? remove.error} />
       {list.data?.length === 0 && <Empty>Todavía no hay publicaciones.</Empty>}
-      <div className="grid cols-2">
+      <div className="grid2e">
         {list.data?.map((a) => (
-          <div key={a.id} className="card" style={{ opacity: a.visible ? 1 : 0.55 }}>
+          <div key={a.id} className="panel" style={{ opacity: a.visible ? 1 : 0.55 }}>
             {a.imageUrl && <img src={a.imageUrl} alt="" style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 10 }} />}
-            <div className="actions" style={{ margin: '0.5rem 0' }}>
+            <div className="acts" style={{ margin: '0.5rem 0' }}>
               <Badge tone="info">{TYPES[a.type]}</Badge>
               {!a.visible && <Badge>Oculta</Badge>}
-              <span className="muted">#{a.sortOrder}</span>
+              <span className="mute">#{a.sortOrder}</span>
             </div>
             <h3>{a.title}</h3>
-            <p className="muted">{a.body}</p>
+            <p className="mute">{a.body}</p>
             {a.progress !== null && (
-              <div className="progress" title={`${a.progress} %`}><span style={{ width: `${a.progress}%` }} /></div>
+              <div className="meter" title={`${a.progress} %`}><i style={{ width: `${a.progress}%`, background: "var(--green)" }} /></div>
             )}
-            <div className="actions" style={{ marginTop: '0.8rem' }}>
-              <button className="small secondary" onClick={() => setEditing(a)}>Editar</button>
-              <button className="small secondary" onClick={() => toggle.mutate(a)}>{a.visible ? 'Ocultar' : 'Mostrar'}</button>
-              <button className="small danger" onClick={() => confirm('¿Quitar la publicación?') && remove.mutate(a.id)}>Quitar</button>
+            <div className="acts" style={{ marginTop: '0.8rem' }}>
+              <button className="btn sm" onClick={() => setEditing(a)}>Editar</button>
+              <button className="btn sm" onClick={() => toggle.mutate(a)}>{a.visible ? 'Ocultar' : 'Mostrar'}</button>
+              <button className="btn sm warn" onClick={() => confirm('¿Quitar la publicación?') && remove.mutate(a.id)}>Quitar</button>
             </div>
           </div>
         ))}
@@ -98,8 +98,8 @@ function Editor({ value, onClose, onDone }: { value: Partial<Announcement>; onCl
 
   return (
     <Modal title={f.id ? 'Editar publicación' : 'Nueva publicación'} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-        <div className="row">
+      <form className="fstack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <div className="form">
           <label>Tipo
             <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as AnnouncementType })}>
               {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -112,9 +112,9 @@ function Editor({ value, onClose, onDone }: { value: Partial<Announcement>; onCl
         <label>Foto
           <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
         </label>
-        {uploading && <span className="muted">Subiendo…</span>}
+        {uploading && <span className="mute">Subiendo…</span>}
         {f.imageUrl && <img src={f.imageUrl} alt="" style={{ width: '100%', maxHeight: 160, objectFit: 'cover', borderRadius: 10 }} />}
-        <div className="row">
+        <div className="form">
           <label>Texto del botón<input maxLength={30} value={f.ctaLabel ?? ''} onChange={(e) => setF({ ...f, ctaLabel: e.target.value })} /></label>
           <label>Acción
             <select value={f.ctaAction ?? ''} onChange={(e) => setF({ ...f, ctaAction: e.target.value })}>
@@ -127,7 +127,7 @@ function Editor({ value, onClose, onDone }: { value: Partial<Announcement>; onCl
           )}
         </div>
         <ErrorBox error={save.error} />
-        <button disabled={save.isPending || uploading}>Guardar</button>
+        <button className="btn pri" disabled={save.isPending || uploading}>Guardar</button>
       </form>
     </Modal>
   );

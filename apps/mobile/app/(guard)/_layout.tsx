@@ -1,15 +1,23 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { useTheme } from '../../src/theme';
+import { Icon } from '../../src/Icon';
+import { body, useTheme } from '../../src/theme';
 
-/** Perfil Guardia: portería (lectura de QR, bitácora y paquetería). */
+/** Perfil Guardia: portería (lectura de QR, bitácora y paquetería). Íconos `svgI` del prototipo de la app. */
 export default function GuardTabs() {
   const t = useTheme();
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.primary, tabBarStyle: { backgroundColor: t.card, height: 64, paddingBottom: 8 } }}>
-      <Tabs.Screen name="scan" options={{ title: 'Escanear', tabBarIcon: ({ color, size }) => <Ionicons name="qr-code" color={color} size={size} /> }} />
-      <Tabs.Screen name="visits" options={{ title: 'Bitácora', tabBarIcon: ({ color, size }) => <Ionicons name="list" color={color} size={size} /> }} />
-      <Tabs.Screen name="parcels" options={{ title: 'Paquetes', tabBarIcon: ({ color, size }) => <Ionicons name="cube" color={color} size={size} /> }} />
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: t.green,
+        tabBarInactiveTintColor: t.mute,
+        tabBarLabelStyle: body(11, 600),
+        tabBarStyle: { backgroundColor: t.card, borderTopColor: t.line, height: 64, paddingBottom: 8 },
+      }}
+    >
+      <Tabs.Screen name="scan" options={{ title: 'Escanear', tabBarIcon: ({ color }) => <Icon name="qr" color={color} /> }} />
+      <Tabs.Screen name="visits" options={{ title: 'Bitácora', tabBarIcon: ({ color }) => <Icon name="agenda" color={color} /> }} />
+      <Tabs.Screen name="parcels" options={{ title: 'Paquetes', tabBarIcon: ({ color }) => <Icon name="box" color={color} /> }} />
     </Tabs>
   );
 }

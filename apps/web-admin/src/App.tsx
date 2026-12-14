@@ -31,8 +31,8 @@ export function App() {
         <Route path="unidades" element={<UnitsPage />} />
         <Route path="finanzas" element={<FinancePage />} />
         <Route path="reservas" element={<ReservationsPage />} />
-        <Route path="accesos" element={<AccessPage />} />
-        <Route path="paqueteria" element={<ParcelsPage />} />
+        <Route path="accesos" element={<div className="vgrid"><AccessPage /><ParcelsPage /></div>} />
+        <Route path="paqueteria" element={<Navigate to="/accesos" replace />} />
         <Route path="mantenimiento" element={<MaintenancePage />} />
         <Route path="publicaciones" element={<AnnouncementsPage />} />
         {hasModule('SMART_CHARGE') && <Route path="smart-charge" element={<SmartChargePage />} />}

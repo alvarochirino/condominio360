@@ -14,7 +14,7 @@ export function MaintenancePage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['tickets'] }),
   });
   return (
-    <div className="card">
+    <div className="panel">
       <h2>Mantenimiento y órdenes de trabajo</h2>
       <ErrorBox error={list.error ?? update.error} />
       {list.data?.length === 0 && <Empty>Sin tickets registrados.</Empty>}
@@ -23,7 +23,7 @@ export function MaintenancePage() {
         <tbody>
           {list.data?.map((t) => (
             <tr key={t.id}>
-              <td><b>{t.title}</b><div className="muted">{t.description}</div><div className="muted">{[t.unitCode && `Unidad ${t.unitCode}`, t.location, t.reportedByName].filter(Boolean).join(' · ')}</div></td>
+              <td><b>{t.title}</b><div className="mute">{t.description}</div><div className="mute">{[t.unitCode && `Unidad ${t.unitCode}`, t.location, t.reportedByName].filter(Boolean).join(' · ')}</div></td>
               <td>{t.source === 'CHARGER_FAULT' ? <Badge tone="warn">⚡ Automático</Badge> : <Badge>Manual</Badge>}</td>
               <td><Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABEL[t.priority]}</Badge></td>
               <td>
@@ -31,7 +31,7 @@ export function MaintenancePage() {
                   {Object.entries(LABELS.ticketStatus).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </td>
-              <td className="muted">{fmtDateTime(t.createdAt)}</td>
+              <td className="mute">{fmtDateTime(t.createdAt)}</td>
               <td />
             </tr>
           ))}

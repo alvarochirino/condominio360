@@ -1,44 +1,77 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme, type TextStyle, type ViewStyle } from 'react-native';
+import { APP_SHADOW, APP_TOKENS, RADII, resolveTokens } from '@condominio360/shared';
 
-/** Identidad Santa Cruz de la Sierra: verde tropical, madera, hormigón claro, cielo y toborochi. */
-const light = {
-  bg: '#f4efe6',
-  card: '#fffdf9',
-  text: '#1d2420',
-  textMuted: '#5b645f',
-  border: '#ddd5c7',
-  primary: '#1f4d3a',
-  primarySoft: '#e3f0e8',
-  accent: '#f2b84b',
-  accentSoft: '#fff4dc',
-  sky: '#5aa9d6',
-  wood: '#a0703f',
-  danger: '#c4472d',
-  dangerSoft: '#fbe6e1',
-  ok: '#2f7a55',
-};
+/**
+ * Tema de la app = variables CSS de docs/prototipos/app-residente-v0.3.html, tomadas de APP_TOKENS.
+ * `color-mix(in srgb, X N%, transparent)` del prototipo se traduce con `tint(X, N)`.
+ */
 
-const dark: typeof light = {
-  bg: '#0f1a14',
-  card: '#17261d',
-  text: '#eef2ec',
-  textMuted: '#a5b1a9',
-  border: '#2a3b31',
-  primary: '#7fc8a0',
-  primarySoft: '#1d3328',
-  accent: '#f2b84b',
-  accentSoft: '#3a2f17',
-  sky: '#7cc0e6',
-  wood: '#c99a69',
-  danger: '#ef7d63',
-  dangerSoft: '#3a1f19',
-  ok: '#7fc8a0',
-};
+/** Equivale a color-mix(in srgb, <hex> <pct>%, transparent): mismo color con alfa. */
+export function tint(hex: string, pct: number): string {
+  const a = Math.round((pct / 100) * 255).toString(16).padStart(2, '0');
+  return `${hex.slice(0, 7)}${a}`;
+}
 
+function build(scheme: 'light' | 'dark') {
+  const c = resolveTokens(APP_TOKENS, scheme);
+  const dark = scheme === 'dark';
+  return {
+    scheme,
+    ...c,
+    /** --shadow: 0 8px 24px (leaf 8 % / negro 40 %). */
+    shadow: {
+      shadowColor: dark ? '#000000' : c.leaf,
+      shadowOpacity: dark ? 0.4 : 0.08,
+      shadowRadius: APP_SHADOW.blur / 2,
+      shadowOffset: { width: 0, height: APP_SHADOW.offsetY },
+      elevation: 6,
+      ...(Platform.OS === 'web' ? { boxShadow: `0 ${APP_SHADOW.offsetY}px ${APP_SHADOW.blur}px ${dark ? APP_SHADOW.dark : APP_SHADOW.light}` } : {}),
+    } as ViewStyle,
+    /** Texto de chips de espera: light-dark(#7d5900, var(--sun)). */
+    waitInk: dark ? c.sun : '#7d5900',
+
+    // ---- Alias de transición para pantallas aún no rehechas (fases 5–7). No usar en código nuevo. ----
+    text: c.ink,
+    textMuted: c.mute,
+    border: c.line,
+    primary: c.green,
+    primarySoft: tint(c.green, 15),
+    accent: c.sun,
+    accentSoft: tint(c.sun, 20),
+    sky: c.cyan,
+    wood: c.sun,
+    danger: c.red,
+    dangerSoft: tint(c.red, 14),
+    ok: c.green,
+  };
+}
+
+const light = build('light');
+const dark = build('dark');
 export type Theme = typeof light;
 
 export function useTheme(): Theme {
   return useColorScheme() === 'dark' ? dark : light;
 }
 
-export const radius = 16;
+/** Radio de tarjeta del prototipo (.card 22px). */
+export const radius = RADII.xxl;
+
+/**
+ * Familias cargadas en app/_layout.tsx. En React Native cada peso es una familia distinta:
+ * títulos Plus Jakarta Sans 500–800, texto Inter 400–700 (igual que el prototipo).
+ */
+export const FONT_FILES = {
+  heading: { 500: 'PlusJakartaSans_500Medium', 600: 'PlusJakartaSans_600SemiBold', 700: 'PlusJakartaSans_700Bold', 800: 'PlusJakartaSans_800ExtraBold' },
+  body: { 400: 'Inter_400Regular', 500: 'Inter_500Medium', 600: 'Inter_600SemiBold', 700: 'Inter_700Bold' },
+} as const;
+
+/** `font: <peso> <tamaño> "Plus Jakarta Sans"` con letter-spacing -.02em de h1/h2/h3. */
+export function heading(size: number, weight: 500 | 600 | 700 | 800 = 700, ls = -0.02): TextStyle {
+  return { fontFamily: FONT_FILES.heading[weight], fontSize: size, letterSpacing: ls * size };
+}
+
+/** Texto Inter. */
+export function body(size = 15, weight: 400 | 500 | 600 | 700 = 400): TextStyle {
+  return { fontFamily: FONT_FILES.body[weight], fontSize: size };
+}

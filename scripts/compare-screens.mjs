@@ -1,0 +1,236 @@
+#!/usr/bin/env node
+/**
+ * Capturas del prototipo y de la implementación, lado a lado, en docs/capturas/<pantalla>.png.
+ * Cada PNG tiene una fila por combinación (tamaño × claro/oscuro): a la izquierda el prototipo,
+ * a la derecha lo construido.
+ *
+ * Requisitos (ver CLAUDE.md §5):
+ *   - API + datos de demostración levantados (npm run dev:api, npm run db:seed).
+ *   - Panel web en http://localhost:5173 (npm run dev:web).
+ *   - App exportada para web: cd apps/mobile && npx expo export --platform web --output-dir dist-web
+ *     (con EXPO_PUBLIC_API_URL=http://localhost:3000/api/v1). Este script la sirve en :8081, que ya
+ *     está en CORS_ORIGINS. Con --export la exporta antes de capturar.
+ *
+ * Uso:
+ *   node scripts/compare-screens.mjs                 # todas las pantallas
+ *   node scripts/compare-screens.mjs marco-web       # sólo una (o varias separadas por espacio)
+ *   node scripts/compare-screens.mjs --export        # re-exporta la app antes
+ *
+ * Variables: WEB_URL, APP_PORT, ADMIN_EMAIL, RESIDENT_EMAIL, DEMO_PASSWORD.
+ *
+ * Para agregar una pantalla en las fases siguientes, sumá una entrada a SCREENS con su `proto`
+ * (archivo + preparación) y su `impl` (ruta + preparación).
+ */
+import { spawnSync } from 'node:child_process';
+import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(root, 'docs', 'capturas');
+const WEB_URL = process.env.WEB_URL ?? 'http://localhost:5173';
+const APP_PORT = Number(process.env.APP_PORT ?? 8081);
+const APP_URL = `http://localhost:${APP_PORT}`;
+const APP_DIR = join(root, 'apps', 'mobile', 'dist-web');
+const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo2026!';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'admin@toborochi.bo';
+const RESIDENT_EMAIL = process.env.RESIDENT_EMAIL ?? 'residente@toborochi.bo';
+
+const VIEWPORTS = { escritorio: { width: 1400, height: 900 }, movil: { width: 390, height: 844 } };
+const SCHEMES = ['light', 'dark'];
+
+const protoUrl = (file, hash = '') => pathToFileURL(join(root, 'docs', 'prototipos', file)).href + hash;
+
+/** Espera a que carguen las fuentes web y se asiente la interfaz. */
+async function settle(page, ms = 800) {
+  await page.evaluate(() => document.fonts?.ready).catch(() => {});
+  await page.waitForTimeout(ms);
+}
+
+/**
+ * La API limita el inicio de sesión a 10 por minuto. Por eso se inicia sesión una sola vez por
+ * usuario y origen, se guarda lo que la app dejó en localStorage y se reinyecta en cada captura.
+ */
+const sessions = new Map();
+
+async function withSession(page, base, email, doLogin) {
+  const key = `${base}|${email}`;
+  const saved = sessions.get(key);
+  if (saved) {
+    await page.addInitScript((items) => {
+      for (const [k, v] of items) localStorage.setItem(k, v);
+    }, saved);
+    await page.goto(base + '/');
+    return;
+  }
+  await page.goto(base + '/');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(base + '/');
+  await doLogin(page);
+  sessions.set(key, await page.evaluate(() => Object.entries(localStorage)));
+}
+
+const loginWeb = (page, email) =>
+  withSession(page, WEB_URL, email, async (p) => {
+    await p.locator('input[type=email]').fill(email);
+    await p.locator('input[type=password]').fill(PASSWORD);
+    await p.getByRole('button', { name: 'Ingresar' }).click();
+    await p.locator('aside nav').waitFor({ timeout: 15000 });
+  });
+
+const loginApp = (page, email) =>
+  withSession(page, APP_URL, email, async (p) => {
+    const inputs = p.locator('input');
+    await inputs.first().waitFor({ timeout: 20000 });
+    await inputs.nth(0).fill(email);
+    await inputs.nth(1).fill(PASSWORD);
+    await p.getByRole('button', { name: 'Ingresar' }).click();
+    await p.getByText('Inicio', { exact: true }).first().waitFor({ timeout: 20000 });
+  });
+
+/**
+ * Pantallas a comparar. `viewports` por defecto: escritorio y móvil.
+ * La app se compara sólo en móvil: en 1400×900 el prototipo muestra el teléfono sobre un escenario
+ * y la app real ocupa toda la ventana, así que esa comparación no aporta.
+ */
+const SCREENS = {
+  'marco-web': {
+    title: 'Panel web · marco y Control Room',
+    proto: async (page) => {
+      await page.goto(protoUrl('admin-v0.1.html', '#control'));
+    },
+    impl: async (page) => {
+      await loginWeb(page, ADMIN_EMAIL);
+      await page.locator('aside nav').waitFor({ timeout: 15000 });
+    },
+  },
+  'marco-app': {
+    title: 'App residente · marco e Inicio',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.getByText('Inicio', { exact: true }).first().waitFor({ timeout: 20000 });
+    },
+  },
+};
+
+function serveStatic(dir, port) {
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.svg': 'image/svg+xml' };
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let file = join(dir, path);
+    if (!file.startsWith(dir) || !existsSync(file) || statSync(file).isDirectory()) {
+      file = existsSync(join(dir, path, 'index.html')) ? join(dir, path, 'index.html') : join(dir, 'index.html');
+    }
+    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+    createReadStream(file).pipe(res);
+  });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, () => resolve(server));
+  });
+}
+
+async function reachable(url) {
+  try {
+    const r = await fetch(url);
+    return r.ok || r.status < 500;
+  } catch {
+    return false;
+  }
+}
+
+/** Arma el PNG lado a lado con una fila por combinación. */
+async function compose(browser, name, title, rows) {
+  const img = (buf) => `data:image/png;base64,${buf.toString('base64')}`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+    body{margin:0;background:#e9e7e0;font:14px/1.4 system-ui,sans-serif;color:#23292b;padding:20px}
+    h1{font-size:20px;margin:0 0 16px}
+    .r{margin-bottom:26px}.r h2{font-size:14px;margin:0 0 8px;color:#5c6563;font-weight:600}
+    .p{display:flex;gap:16px;align-items:flex-start}
+    figure{margin:0;background:#fff;border:1px solid #dcdad3;border-radius:10px;padding:8px}
+    figcaption{font-weight:700;margin-bottom:6px}
+    img{display:block}
+  </style></head><body><h1>${title}</h1>${rows
+    .map(
+      (r) => `<div class="r"><h2>${r.label}</h2><div class="p">
+        <figure><figcaption>Prototipo</figcaption><img src="${img(r.proto)}" width="${r.w}"></figure>
+        <figure><figcaption>Implementación</figcaption><img src="${img(r.impl)}" width="${r.w}"></figure></div></div>`,
+    )
+    .join('')}</body></html>`;
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  await page.setContent(html);
+  await page.waitForTimeout(200);
+  const file = join(OUT, `${name}.png`);
+  await page.screenshot({ path: file, fullPage: true });
+  await page.close();
+  return file;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const wanted = args.filter((a) => !a.startsWith('--'));
+  const names = wanted.length ? wanted : Object.keys(SCREENS);
+  for (const n of names) if (!SCREENS[n]) throw new Error(`Pantalla desconocida: ${n}. Disponibles: ${Object.keys(SCREENS).join(', ')}`);
+
+  if (args.includes('--export')) {
+    const r = spawnSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', 'dist-web'], {
+      cwd: join(root, 'apps', 'mobile'),
+      stdio: 'inherit',
+      shell: true,
+      env: { ...process.env, EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/api/v1' },
+    });
+    if (r.status !== 0) throw new Error('Falló expo export');
+  }
+
+  const needWeb = names.some((n) => !SCREENS[n].needsApp);
+  if (needWeb && !(await reachable(WEB_URL))) throw new Error(`No responde el panel web en ${WEB_URL}. Levantalo con: npm run dev:web`);
+  let server;
+  if (names.some((n) => SCREENS[n].needsApp)) {
+    if (!existsSync(join(APP_DIR, 'index.html'))) throw new Error('Falta la app exportada. Corré con --export o: cd apps/mobile && npx expo export --platform web --output-dir dist-web');
+    server = await serveStatic(APP_DIR, APP_PORT);
+  }
+
+  mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch();
+  try {
+    for (const name of names) {
+      const s = SCREENS[name];
+      const rows = [];
+      for (const vp of s.viewports ?? Object.keys(VIEWPORTS)) {
+        for (const scheme of SCHEMES) {
+          const shot = async (prepare) => {
+            const ctx = await browser.newContext({ viewport: VIEWPORTS[vp], colorScheme: scheme, locale: 'es-BO', timezoneId: 'America/La_Paz' });
+            const page = await ctx.newPage();
+            await prepare(page);
+            await settle(page);
+            const buf = await page.screenshot();
+            await ctx.close();
+            return buf;
+          };
+          const proto = await shot(s.proto);
+          const impl = await shot(s.impl);
+          const w = vp === 'movil' ? 390 : 700;
+          rows.push({ label: `${vp === 'movil' ? 'Móvil 390×844' : 'Escritorio 1400×900'} · ${scheme === 'light' ? 'claro' : 'oscuro'}`, proto, impl, w });
+          console.log(`  ✔ ${name} · ${vp} · ${scheme}`);
+        }
+      }
+      const file = await compose(browser, name, s.title, rows);
+      console.log(`→ ${file}`);
+    }
+  } finally {
+    await browser.close();
+    server?.close();
+  }
+}
+
+main().catch((e) => {
+  console.error(e.message ?? e);
+  process.exit(1);
+});

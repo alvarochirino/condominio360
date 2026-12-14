@@ -23,24 +23,24 @@ export function FinancePage() {
   });
 
   return (
-    <div className="grid" style={{ gap: '1.2rem' }}>
-      <div className="card">
+    <div className="vgrid" style={{ gap: '1.2rem' }}>
+      <div className="panel">
         <h2>Emisión de expensas</h2>
-        <div className="actions" style={{ alignItems: 'end' }}>
+        <div className="acts" style={{ alignItems: 'end' }}>
           <label style={{ width: 180 }}>Periodo<input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
-          <button onClick={() => emit.mutate()} disabled={emit.isPending}>Emitir expensas del periodo</button>
-          <button className="secondary" onClick={() => setCash(true)}>Registrar pago en caja</button>
+          <button className="btn pri" onClick={() => emit.mutate()} disabled={emit.isPending}>Emitir expensas del periodo</button>
+          <button className="btn" onClick={() => setCash(true)}>Registrar pago en caja</button>
         </div>
-        {emit.data && <p className="muted">Emitidas: {emit.data.created} · Omitidas (ya existían o coeficiente 0): {emit.data.skipped}</p>}
+        {emit.data && <p className="mute">Emitidas: {emit.data.created} · Omitidas (ya existían o coeficiente 0): {emit.data.skipped}</p>}
         <ErrorBox error={emit.error} />
-        <p className="muted">La expensa de cada unidad = presupuesto mensual × coeficiente. Configurá el presupuesto en Configuración.</p>
+        <p className="mute">La expensa de cada unidad = presupuesto mensual × coeficiente. Configurá el presupuesto en Configuración.</p>
       </div>
 
-      <div className="card">
-        <div className="actions" style={{ marginBottom: '0.8rem' }}>
-          <button className={tab === 'pending' ? '' : 'secondary'} onClick={() => setTab('pending')}>Por confirmar ({pending.data?.length ?? 0})</button>
-          <button className={tab === 'payments' ? '' : 'secondary'} onClick={() => setTab('payments')}>Todos los pagos</button>
-          <button className={tab === 'charges' ? '' : 'secondary'} onClick={() => setTab('charges')}>Cargos del periodo</button>
+      <div className="panel">
+        <div className="acts" style={{ marginBottom: '0.8rem' }}>
+          <button className={tab === 'pending' ? 'btn pri' : 'btn'} onClick={() => setTab('pending')}>Por confirmar ({pending.data?.length ?? 0})</button>
+          <button className={tab === 'payments' ? 'btn pri' : 'btn'} onClick={() => setTab('payments')}>Todos los pagos</button>
+          <button className={tab === 'charges' ? 'btn pri' : 'btn'} onClick={() => setTab('charges')}>Cargos del periodo</button>
         </div>
         <ErrorBox error={confirm.error ?? reject.error} />
 
@@ -52,14 +52,14 @@ export function FinancePage() {
                 {pending.data.map((p) => (
                   <tr key={p.id}>
                     <td>{fmtDateTime(p.paidAt)}</td>
-                    <td><b>{p.unitCode}</b><div className="muted">{p.createdByName}</div></td>
+                    <td><b>{p.unitCode}</b><div className="mute">{p.createdByName}</div></td>
                     <td>{p.method}</td>
                     <td>{p.reference ?? '—'} {p.receiptUrl && <a href={p.receiptUrl} target="_blank" rel="noreferrer">comprobante</a>}</td>
                     <td className="num">{formatBs(p.amountCents)}</td>
-                    <td className="num actions" style={{ justifyContent: 'flex-end' }}>
-                      <button className="small" onClick={() => confirm.mutate(p.id)}>Confirmar</button>
+                    <td className="num acts" style={{ justifyContent: 'flex-end' }}>
+                      <button className="btn sm pri" onClick={() => confirm.mutate(p.id)}>Confirmar</button>
                       <button
-                        className="small danger"
+                        className="btn sm warn"
                         onClick={() => {
                           const reason = prompt('Motivo de la observación');
                           if (reason) reject.mutate({ id: p.id, reason });
@@ -100,7 +100,7 @@ export function FinancePage() {
               {charges.data?.map((c) => (
                 <tr key={c.id}>
                   <td>{c.unitCode}</td>
-                  <td>{c.description}<div className="muted">{LABELS.chargeType[c.type]}</div></td>
+                  <td>{c.description}<div className="mute">{LABELS.chargeType[c.type]}</div></td>
                   <td>{fmtDate(c.dueDate)}</td>
                   <td><Badge tone={c.status === 'PAID' ? 'ok' : 'warn'}>{c.status}</Badge></td>
                   <td className="num">{formatBs(c.amountCents)}</td>
@@ -128,14 +128,14 @@ function CashPayment({ onClose, onDone }: { onClose: () => void; onDone: () => v
   });
   return (
     <Modal title="Registrar pago en caja" onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+      <form className="fstack" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <label>Unidad
           <select required value={unitId} onChange={(e) => setUnitId(e.target.value)}>
             <option value="">Elegí…</option>
             {units.data?.map((u) => <option key={u.id} value={u.id}>{u.code} · saldo {formatBs(u.balanceCents ?? 0)}</option>)}
           </select>
         </label>
-        <div className="row">
+        <div className="form">
           <label>Importe (Bs)<input required value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="200,00" /></label>
           <label>Método
             <select value={method} onChange={(e) => setMethod(e.target.value)}>
@@ -148,7 +148,7 @@ function CashPayment({ onClose, onDone }: { onClose: () => void; onDone: () => v
           <label>Referencia<input value={reference} onChange={(e) => setReference(e.target.value)} /></label>
         </div>
         <ErrorBox error={m.error} />
-        <button disabled={m.isPending}>Registrar</button>
+        <button className="btn pri" disabled={m.isPending}>Registrar</button>
       </form>
     </Modal>
   );

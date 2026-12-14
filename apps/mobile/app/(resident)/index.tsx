@@ -71,11 +71,11 @@ function Carousel({ items }: { items: Announcement[] }) {
             <View style={{ padding: 16, gap: 8 }}>
               <Text style={{ color: t.accent, fontWeight: '800', fontSize: 12, letterSpacing: 0.6 }}>{TYPE_LABEL[a.type].toUpperCase()}</Text>
               <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>{a.title}</Text>
-              <Text style={{ color: '#e3f0e8' }} numberOfLines={3}>{a.body}</Text>
+              <Text style={{ color: '#ffffffeb' }} numberOfLines={3}>{a.body}</Text>
               {a.progress !== null && (
                 <View style={{ gap: 4 }}>
                   <ProgressBar value={a.progress} />
-                  <Text style={{ color: '#e3f0e8', fontSize: 12 }}>Avance {a.progress} %</Text>
+                  <Text style={{ color: '#ffffffeb', fontSize: 12 }}>Avance {a.progress} %</Text>
                 </View>
               )}
               {a.ctaLabel && (

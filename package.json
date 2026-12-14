@@ -23,6 +23,11 @@
     "dev:ocpp": "npm run dev -w @condominio360/ocpp-gateway",
     "dev:web": "npm run dev -w @condominio360/web-admin",
     "dev:mobile": "npm run start -w @condominio360/mobile",
-    "simulate:charger": "npm run simulate -w @condominio360/ocpp-gateway"
+    "simulate:charger": "npm run simulate -w @condominio360/ocpp-gateway",
+    "gen:icons": "node scripts/gen-icons.mjs",
+    "compare:screens": "node scripts/compare-screens.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
   }
 }

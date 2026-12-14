@@ -1,90 +1,115 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import {
-  Building2,
-  CalendarDays,
-  Cog,
-  LayoutDashboard,
-  LogOut,
-  Megaphone,
-  Package,
-  QrCode,
-  Wallet,
-  Wrench,
-  Zap,
-} from 'lucide-react';
-import { LABELS } from '@condominio360/shared';
+import { LABELS, type Role } from '@condominio360/shared';
 import { useAuth } from '../auth';
 import { useRealtime } from '../realtime';
+import { Icon, type IconName } from './Icon';
 
-const core = [
-  { to: '/', label: 'Tablero', icon: LayoutDashboard, end: true },
-  { to: '/unidades', label: 'Unidades', icon: Building2 },
-  { to: '/finanzas', label: 'Finanzas', icon: Wallet },
-  { to: '/reservas', label: 'Reservas', icon: CalendarDays },
-  { to: '/accesos', label: 'Accesos', icon: QrCode },
-  { to: '/paqueteria', label: 'Paquetería', icon: Package },
-  { to: '/mantenimiento', label: 'Mantenimiento', icon: Wrench },
-  { to: '/publicaciones', label: 'Publicaciones', icon: Megaphone },
+/**
+ * Marco del prototipo admin v0.1 (aside + .top), mismo HTML y clases que `renderNav`/`renderTop`.
+ * Orden y textos del `NAV` del prototipo. Las vistas que todavía no existen (Energía · EMS, Indicadores)
+ * se agregan en sus fases; Publicaciones y Configuración quedan al final hasta reubicarse (fases 1 y 4).
+ */
+type NavItem = { to: string; icon: IconName; label: string; end?: boolean; module?: string; corp?: boolean };
+
+const NAV: NavItem[] = [
+  { to: '/', icon: 'control', label: 'Control Room', end: true },
+  { to: '/unidades', icon: 'comunidad', label: 'Copropietarios' },
+  { to: '/finanzas', icon: 'finanzas', label: 'Expensas y pagos' },
+  { to: '/reservas', icon: 'reservas', label: 'Áreas comunes' },
+  { to: '/accesos', icon: 'accesos', label: 'Accesos y paquetería' },
+  { to: '/smart-charge', icon: 'ev', label: 'Movilidad eléctrica', module: 'SMART_CHARGE' },
+  { to: '/mantenimiento', icon: 'facility', label: 'Mantenimiento' },
+  { to: '/publicaciones', icon: 'comunidad', label: 'Publicaciones' },
+  { to: '/configuracion', icon: 'plataforma', label: 'Configuración' },
 ];
+
+const CORP_ROLES: Role[] = ['SUPER_ADMIN', 'ORG_ADMIN'];
+const TZ = 'America/La_Paz';
+
+function useClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(t);
+  }, []);
+  const hhmm = now.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ });
+  const date = now.toLocaleDateString('en-CA', { timeZone: TZ });
+  return { hhmm, date };
+}
 
 export function Layout() {
   const { me, membership, hasModule, logout, selectCondominium } = useAuth();
   useRealtime(!!me);
+  const { hhmm, date } = useClock();
+  const isCorp = !!membership && CORP_ROLES.includes(membership.role);
 
   return (
     <div className="app">
-      <aside className="sidebar">
+      <aside>
         <div className="brand">
-          <img src="/favicon.svg" alt="" />
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+            <rect width="34" height="34" rx="9" fill="#1b7a4b" />
+            <path d="M19 5 9 19h7l-2 10 11-15h-7z" fill="#35d3e6" />
+          </svg>
           <div>
-            <b>CONDOMINIO 360</b>
-            <small>Administración</small>
+            <b>SMART CHARGE</b>
+            <small>ARQPLAN SOLAR · v2.0</small>
           </div>
         </div>
-        <div className="nav-section">Condominio</div>
-        {core.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className="nav-link">
-            <Icon size={18} /> {label}
-          </NavLink>
-        ))}
-        {hasModule('SMART_CHARGE') && (
-          <>
-            <div className="nav-section">Módulo extra</div>
-            <NavLink to="/smart-charge" className="nav-link ev">
-              <Zap size={18} /> SMART CHARGE
+        <nav>
+          {NAV.filter((n) => (!n.module || hasModule(n.module)) && (!n.corp || isCorp)).map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'on' : '')}>
+              <Icon name={n.icon} />
+              {n.label}
             </NavLink>
-          </>
-        )}
-        <div className="nav-section">Sistema</div>
-        <NavLink to="/configuracion" className="nav-link">
-          <Cog size={18} /> Configuración
-        </NavLink>
-        <div className="sidebar-footer">
-          <div>{me?.fullName}</div>
-          <div style={{ opacity: 0.7 }}>{membership ? LABELS.role[membership.role] : ''}</div>
-          <button className="secondary small" style={{ marginTop: 8, color: 'white', borderColor: 'rgba(255,255,255,.4)' }} onClick={() => void logout()}>
-            <LogOut size={14} /> Salir
-          </button>
+          ))}
+        </nav>
+        <div className="side-foot">
+          <b>{me?.fullName}</b>
+          {membership ? LABELS.role[membership.role] : ''}
+          <div>
+            <button className="btn sm" onClick={() => void logout()}>
+              Salir
+            </button>
+          </div>
         </div>
       </aside>
-      <main className="main">
-        <div className="topbar">
-          <div>
-            <div className="muted">{membership?.organizationName}</div>
-            <h1>{membership?.condominiumName ?? 'Sin condominio asignado'}</h1>
-          </div>
-          {me && me.memberships.length > 1 && (
-            <select value={membership?.condominiumId} onChange={(e) => selectCondominium(e.target.value)} aria-label="Condominio activo">
-              {me.memberships.map((m) => (
+      <div>
+        <div className="top">
+          <label htmlFor="tsel">
+            Organización
+            <select
+              id="tsel"
+              value={membership?.condominiumId ?? ''}
+              disabled={!me || me.memberships.length < 2}
+              onChange={(e) => selectCondominium(e.target.value)}
+            >
+              {me?.memberships.map((m) => (
                 <option key={m.condominiumId} value={m.condominiumId}>
                   {m.condominiumName}
                 </option>
               ))}
             </select>
-          )}
+          </label>
+          <label htmlFor="rsel">
+            Perfil
+            <select id="rsel" value={isCorp ? 'corp' : 'local'} disabled>
+              <option value="corp">Administrador corporativo</option>
+              <option value="local">Administrador local</option>
+            </select>
+          </label>
+          <div className="clock">
+            <div>
+              <b>{hhmm}</b>
+              <small>{date}</small>
+            </div>
+          </div>
         </div>
-        {membership ? <Outlet key={membership.condominiumId} /> : <div className="card">Tu usuario no tiene un condominio asignado.</div>}
-      </main>
+        <main>
+          {membership ? <Outlet key={membership.condominiumId} /> : <div className="panel">Tu usuario no tiene un condominio asignado.</div>}
+        </main>
+      </div>
     </div>
   );
 }

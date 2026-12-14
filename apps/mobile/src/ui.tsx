@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,21 +13,33 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@condominio360/shared';
-import { radius, useTheme } from './theme';
+import { Icon, type IconName } from './Icon';
+import { body, heading, radius, tint, useTheme, type Theme } from './theme';
 
+/**
+ * Componentes base copiados de docs/prototipos/app-residente-v0.3.html (medidas, radios y sombras del CSS).
+ * Cada componente indica la clase del prototipo que reproduce.
+ */
+export { Icon, type IconName };
+
+/** Gradiente de `.btn.cy` y del botón central: linear-gradient(135deg,#18764a,#06839a). */
+export const CY_GRADIENT = ['#18764a', '#06839a'] as const;
+
+/** Pantalla con cabecera `.big` (h1 31px / p mute). */
 export function Screen({ title, subtitle, children, onRefresh, refreshing }: { title: string; subtitle?: string; children: ReactNode; onRefresh?: () => void; refreshing?: boolean }) {
   const t = useTheme();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ padding: 18, paddingBottom: 120, gap: 14 }}
-        refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={t.primary} /> : undefined}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, gap: 10 }}
+        refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={t.green} /> : undefined}
       >
-        <View>
-          {subtitle && <Text style={{ color: t.textMuted, fontSize: 13 }}>{subtitle}</Text>}
-          <Text style={{ color: t.text, fontSize: 26, fontWeight: '800' }}>{title}</Text>
+        <View style={{ paddingTop: 8, paddingHorizontal: 4, paddingBottom: 14 }}>
+          <Text style={[heading(31), { color: t.ink, lineHeight: 31 * 1.05 }]}>{title}</Text>
+          {subtitle && <Text style={[body(15), { color: t.mute, marginTop: 5 }]}>{subtitle}</Text>}
         </View>
         {children}
       </ScrollView>
@@ -33,69 +47,96 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing }: { t
   );
 }
 
+/** `.card`: fondo card, borde line, radio 22, padding 16, sombra --shadow. */
 export function Card({ children, style, tone }: { children: ReactNode; style?: ViewStyle; tone?: 'accent' | 'primary' | 'danger' }) {
   const t = useTheme();
-  const bg = tone === 'accent' ? t.accentSoft : tone === 'primary' ? t.primarySoft : tone === 'danger' ? t.dangerSoft : t.card;
-  return <View style={[{ backgroundColor: bg, borderRadius: radius, borderWidth: 1, borderColor: t.border, padding: 16, gap: 8 }, style]}>{children}</View>;
+  const bg = tone === 'accent' ? tint(t.sun, 10) : tone === 'primary' ? tint(t.green, 7) : tone === 'danger' ? tint(t.red, 8) : t.card;
+  return <View style={[{ backgroundColor: bg, borderRadius: radius, borderWidth: 1, borderColor: t.line, padding: 16, gap: 8 }, t.shadow, style]}>{children}</View>;
 }
 
+/** Título de sección `.sec h3` (18px, Plus Jakarta Sans). */
 export function H2({ children }: { children: ReactNode }) {
   const t = useTheme();
-  return <Text style={{ color: t.text, fontSize: 17, fontWeight: '700' }}>{children}</Text>;
+  return <Text style={[heading(18), { color: t.ink }]}>{children}</Text>;
 }
 
 export function P({ children, muted, bold, size }: { children: ReactNode; muted?: boolean; bold?: boolean; size?: number }) {
   const t = useTheme();
-  return <Text style={{ color: muted ? t.textMuted : t.text, fontWeight: bold ? '700' : '400', fontSize: size ?? 14, lineHeight: (size ?? 14) * 1.4 }}>{children}</Text>;
+  const s = size ?? (muted ? 13 : 15);
+  return <Text style={[body(s, bold ? 700 : 400), { color: muted ? t.mute : t.ink, lineHeight: s * 1.45 }]}>{children}</Text>;
 }
 
-export function Button({ title, onPress, variant = 'primary', disabled, loading, small }: { title: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'accent' | 'danger'; disabled?: boolean; loading?: boolean; small?: boolean }) {
+type BtnVariant = 'primary' | 'secondary' | 'accent' | 'danger' | 'pri' | 'cy' | 'soft';
+
+/**
+ * `.btn`: radio 16, alto mínimo 50, padding 0 18, 700 15px. `.sm`: 38 / 13px / radio 12. `.blk`: ancho completo.
+ * Variantes: pri (verde), cy (gradiente verde→cian), soft (fondo soft, por defecto).
+ * Alias heredados: primary→pri, accent→cy, secondary→soft, danger→soft con texto rojo.
+ */
+export function Button({ title, onPress, variant = 'pri', disabled, loading, small, block, icon }: { title: string; onPress: () => void; variant?: BtnVariant; disabled?: boolean; loading?: boolean; small?: boolean; block?: boolean; icon?: IconName }) {
   const t = useTheme();
-  const bg = variant === 'primary' ? t.primary : variant === 'accent' ? t.accent : variant === 'danger' ? t.danger : 'transparent';
-  const fg = variant === 'secondary' ? t.primary : variant === 'accent' ? '#2b2100' : '#fff';
+  const v = variant === 'primary' ? 'pri' : variant === 'accent' ? 'cy' : variant === 'secondary' ? 'soft' : variant;
+  const fg = v === 'pri' || v === 'cy' ? '#ffffff' : v === 'danger' ? t.red : t.ink;
+  const r = small ? 12 : 16;
+  const box: ViewStyle = {
+    minHeight: small ? 38 : 50,
+    paddingHorizontal: small ? 14 : 18,
+    borderRadius: r,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: v === 'pri' ? t.green : v === 'cy' ? undefined : t.soft,
+    overflow: 'hidden',
+  };
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => ({
-        backgroundColor: bg,
-        borderColor: variant === 'secondary' ? t.primary : bg,
-        borderWidth: 1.5,
-        borderRadius: 14,
-        paddingVertical: small ? 8 : 13,
-        paddingHorizontal: small ? 12 : 18,
-        alignItems: 'center',
-        opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
-      })}
+      style={({ pressed }) => [{ opacity: disabled ? 0.45 : pressed ? 0.85 : 1, alignSelf: block ? 'stretch' : 'auto' }]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}>{title}</Text>}
+      <View style={box}>
+        {v === 'cy' && <LinearGradient colors={CY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+        {loading ? (
+          <ActivityIndicator color={fg} />
+        ) : (
+          <>
+            {icon && <Icon name={icon} size={18} color={fg} strokeWidth={2} />}
+            <Text style={[body(small ? 13 : 15, 700), { color: fg }]}>{title}</Text>
+          </>
+        )}
+      </View>
     </Pressable>
   );
 }
 
+/** Opción seleccionable `.seg button`: borde line, fondo card, píldora, 40 de alto; activa en tinta invertida. */
 export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!active }}
       onPress={onPress}
-      style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, borderColor: active ? t.primary : t.border, backgroundColor: active ? t.primary : t.card }}
+      style={{ minHeight: 40, paddingHorizontal: 15, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: active ? t.ink : t.line, backgroundColor: active ? t.ink : t.card }}
     >
-      <Text style={{ color: active ? '#fff' : t.text, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+      <Text style={[body(14, 600), { color: active ? t.bg : t.ink }]}>{label}</Text>
     </Pressable>
   );
 }
 
+/** `.field` + input: etiqueta 13px mute 600, campo radio 14, alto 48, 16px. */
 export function Field(props: TextInputProps & { label: string }) {
   const t = useTheme();
-  const { label, ...rest } = props;
+  const { label, style, ...rest } = props;
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={{ color: t.textMuted, fontSize: 13 }}>{label}</Text>
+    <View style={{ gap: 5 }}>
+      <Text style={[body(13, 600), { color: t.mute }]}>{label}</Text>
       <TextInput
-        placeholderTextColor={t.textMuted}
+        placeholderTextColor={t.mute}
         {...rest}
-        style={{ borderWidth: 1, borderColor: t.border, backgroundColor: t.card, color: t.text, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, fontSize: 15 }}
+        style={[body(16), { borderWidth: 1, borderColor: t.line, backgroundColor: t.card, color: t.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 48 }, style]}
       />
     </View>
   );
@@ -105,13 +146,26 @@ export function Row({ children, gap = 8, wrap }: { children: ReactNode; gap?: nu
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap, flexWrap: wrap ? 'wrap' : 'nowrap' }}>{children}</View>;
 }
 
-export function Badge({ label, tone }: { label: string; tone?: 'ok' | 'warn' | 'err' | 'info' }) {
+/** `.chip` de estado con sus variantes c-ok, c-wait, c-info, c-red, c-pink. */
+export type ChipTone = 'ok' | 'wait' | 'info' | 'red' | 'pink';
+function chipColors(t: Theme, tone?: ChipTone): [string, string] {
+  switch (tone) {
+    case 'ok': return [tint(t.green, 15), t.green];
+    case 'wait': return [tint(t.sun, 20), t.waitInk];
+    case 'info': return [tint(t.cyan, 15), t.cyan];
+    case 'red': return [tint(t.red, 14), t.red];
+    case 'pink': return [tint(t.pink, 15), t.pink];
+    default: return [t.soft, t.mute];
+  }
+}
+
+export function Badge({ label, tone }: { label: string; tone?: 'ok' | 'warn' | 'err' | 'info' | ChipTone }) {
   const t = useTheme();
-  const map = { ok: [t.primarySoft, t.ok], warn: [t.accentSoft, '#8a5a00'], err: [t.dangerSoft, t.danger], info: ['#e4f2fa', '#1f6a93'] } as const;
-  const [bg, fg] = tone ? map[tone] : [t.border, t.textMuted];
+  const mapped: ChipTone | undefined = tone === 'warn' ? 'wait' : tone === 'err' ? 'red' : tone;
+  const [bg, fg] = chipColors(t, mapped);
   return (
-    <View style={{ backgroundColor: bg, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' }}>
-      <Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{label}</Text>
+    <View style={{ backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' }}>
+      <Text style={[body(12, 700), { color: fg }]}>{label}</Text>
     </View>
   );
 }
@@ -120,26 +174,92 @@ export function ErrorText({ error }: { error: unknown }) {
   const t = useTheme();
   if (!error) return null;
   const msg = error instanceof ApiError || error instanceof Error ? error.message : 'Ocurrió un error';
-  return <Text style={{ color: t.danger, fontWeight: '600' }}>{msg}</Text>;
+  return <Text style={[body(14, 600), { color: t.red }]}>{msg}</Text>;
 }
 
 export function Loading() {
   const t = useTheme();
-  return <ActivityIndicator color={t.primary} style={{ marginTop: 30 }} />;
+  return <ActivityIndicator color={t.green} style={{ marginTop: 30 }} />;
 }
 
-export function ProgressBar({ value }: { value: number }) {
+/** Barra `.prog` del prototipo (6px, fondo soft, relleno verde). */
+export function ProgressBar({ value, color }: { value: number; color?: string }) {
   const t = useTheme();
   return (
-    <View style={{ height: 10, backgroundColor: t.border, borderRadius: 99, overflow: 'hidden' }}>
-      <View style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', backgroundColor: t.accent }} />
+    <View style={{ height: 6, backgroundColor: t.soft, borderRadius: 4, overflow: 'hidden' }}>
+      <View style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', backgroundColor: color ?? t.green }} />
     </View>
   );
 }
 
-export const styles = StyleSheet.create({
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#ccc', marginVertical: 4 },
-});
+/**
+ * Hoja inferior `sheet(html)`: fondo #0008, hoja color bg con radio 28 arriba, padding 10 18 30,
+ * agarradera 40×5 color line, alto máximo 90 %, entra desde abajo (animación `up` .22s).
+ */
+export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const y = useRef(new Animated.Value(40)).current;
+  const o = useRef(new Animated.Value(0.4)).current;
+  useEffect(() => {
+    if (!visible) return;
+    y.setValue(40);
+    o.setValue(0.4);
+    Animated.parallel([
+      Animated.timing(y, { toValue: 0, duration: 220, useNativeDriver: true }),
+      Animated.timing(o, { toValue: 1, duration: 220, useNativeDriver: true }),
+    ]).start();
+  }, [visible, y, o]);
+  return (
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Pressable accessibilityLabel="Cerrar" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: '#00000088' }]} />
+        <Animated.View
+          style={{ backgroundColor: t.bg, maxHeight: '90%', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 10, paddingHorizontal: 18, paddingBottom: 30 + insets.bottom, transform: [{ translateY: y }], opacity: o }}
+        >
+          <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 12 }} />
+          <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+/**
+ * `toast(m,k)`: pila arriba (top 50, márgenes 12), fondo ink, texto bg, radio 18, ícono opcional; dura 4,2 s.
+ */
+type ToastItem = { id: number; msg: string; icon?: IconName };
+const ToastCtx = createContext<(msg: string, icon?: IconName) => void>(() => {});
+export const useToast = () => useContext(ToastCtx);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const [items, setItems] = useState<ToastItem[]>([]);
+  const push = useCallback((msg: string, icon?: IconName) => {
+    const id = Date.now() + Math.random();
+    setItems((x) => [...x, { id, msg, icon }]);
+    setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), 4200);
+  }, []);
+  return (
+    <ToastCtx.Provider value={push}>
+      {children}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, top: Math.max(50, insets.top + 6), gap: 8, zIndex: 12 }}>
+        {items.map((i) => (
+          <View
+            key={i.id}
+            accessibilityLiveRegion="polite"
+            style={{ backgroundColor: t.ink, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', gap: 10, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.33, shadowRadius: 12, shadowOffset: { width: 0, height: 10 }, elevation: 10 }}
+          >
+            {i.icon && <Icon name={i.icon} size={22} color={t.bg} strokeWidth={2} />}
+            <Text style={[body(14), { color: t.bg, flex: 1 }]}>{i.msg}</Text>
+          </View>
+        ))}
+      </View>
+    </ToastCtx.Provider>
+  );
+}
+
 
 export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('es-BO', { day: '2-digit', month: 'short' });
 export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });

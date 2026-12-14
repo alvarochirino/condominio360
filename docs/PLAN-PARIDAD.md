@@ -57,7 +57,7 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 
 | Fase | Alcance | Criterio de aceptación |
 |---|---|---|
-| 0 | Tokens, fuentes, componentes base web y móvil, script `scripts/compare-screens.mjs` | Capturas del marco iguales en claro/oscuro |
+| 0 ✅ | Tokens, fuentes, componentes base web y móvil, script `scripts/compare-screens.mjs` | Capturas del marco iguales en claro/oscuro |
 | 1 | W0 + W1 (Control Room con datos EV; energía simulada) | Captura igual; datos reales |
 | 2 | W2 + W3 + W4 + W5 | Flujos de cobro, reservas y accesos completos contra la API |
 | 3 | W6 + W8 | Políticas EV y activos funcionando; OT por falla ligada a activo |
@@ -66,3 +66,21 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | 6 | M4 + M5 + M6 + M7 + M8 + M9 | Reservas, agenda, avisos, portería, servicios, cámaras |
 | 7 | M10 + M11 | Verde Toborochi y Rincón de los changos con consentimiento |
 | 8 | Prueba E2E ampliada + revisión visual final | `smoke-test.mjs` cubre todo; 0 diferencias visibles |
+
+## E. Registro de fases
+
+### Fase 0 ✅ — Base visual (rama `feat/fase-0-base-visual`)
+- Web: `src/styles.css` es copia literal del CSS del prototipo; las variables de color se generan desde
+  `ADMIN_TOKENS` (`src/theme.ts`). Fuentes Plus Jakarta Sans + Inter. Íconos `IC` en `<Icon />`
+  (generados con `npm run gen:icons`); se quitó lucide-react. Componentes `Kpi`, `Chip`, `Modal`, toasts.
+  Marco (aside + barra superior) con el HTML y las clases del prototipo.
+- Móvil: fuentes con `@expo-google-fonts`, `src/theme.ts` desde `APP_TOKENS` (claro/oscuro), íconos `svgI`
+  con react-native-svg, `src/ui.tsx` (Card, Button, Chip, Badge, Sheet, Toast) con medidas del prototipo,
+  barra de pestañas y botón central iguales. Se quitó @expo/vector-icons.
+- `scripts/compare-screens.mjs` → `docs/capturas/marco-web.png` y `marco-app.png`.
+- Diferencias de marco que quedan a propósito (datos reales, no simulación): sin selector de velocidad
+  ni etiqueta «Datos simulados»; el reloj muestra la hora real de La Paz; el perfil corporativo/local
+  se deriva del rol (selector deshabilitado); el pie de la barra lateral muestra usuario y «Salir».
+- Pendiente para W0/fase 1+: vistas Energía · EMS e Indicadores; Publicaciones y Configuración siguen en
+  el menú hasta reubicarse; Paquetería se muestra dentro de «Accesos y paquetería» (unificación W5 en fase 2).
+  `src/compat.css` y los alias del tema móvil son de transición: cada fase borra lo que deje de usar.

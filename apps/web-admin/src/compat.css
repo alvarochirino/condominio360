@@ -1,0 +1,17 @@
+/* Estilos de transición (fase 0). Sólo para pantallas que aún no se rehicieron igual al prototipo
+   (Login, Publicaciones, Configuración y formularios existentes). Usan exclusivamente las variables
+   del prototipo. Cada fase que rehaga una pantalla debe borrar de acá lo que deje de usarse. */
+.vgrid{display:grid;gap:18px}
+.fstack{display:grid;gap:12px}
+.fstack label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.panel>h2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.err{color:var(--red);font-size:13px;margin:0}
+textarea{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;font-size:16px;width:100%}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.pri:disabled:hover{filter:none}
+.side-foot .btn{margin-top:8px;background:transparent;color:#eaf4ee;border-color:#ffffff44}
+.side-foot b{display:block;color:#eaf4ee;font-weight:600}
+.login{min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg)}
+.login .panel{width:min(400px,100%)}
+.login .brand{padding:0 0 14px}
+.login .brand small{color:var(--mute)}

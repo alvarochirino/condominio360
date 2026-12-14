@@ -61,20 +61,20 @@ export function SettingsPage() {
   });
 
   return (
-    <div className="grid cols-2">
-      <div className="card">
+    <div className="grid2e">
+      <div className="panel">
         <h2>Módulos del condominio</h2>
         <ErrorBox error={toggleModule.error} />
         {condo.data?.modules.map((m) => (
-          <div key={m.key} className="actions" style={{ justifyContent: 'space-between', padding: '0.6rem 0', borderBottom: '1px solid var(--hormigon-2)' }}>
+          <div key={m.key} className="acts" style={{ justifyContent: 'space-between', padding: '0.6rem 0', borderBottom: '1px solid var(--line)' }}>
             <div>
               <b>{MODULE_INFO[m.key]?.name ?? m.key}</b>
-              <div className="muted">{MODULE_INFO[m.key]?.desc}</div>
+              <div className="mute">{MODULE_INFO[m.key]?.desc}</div>
             </div>
             {m.key === 'CORE' ? (
               <Badge tone="ok">Siempre activo</Badge>
             ) : (
-              <button className={m.enabled ? 'secondary small' : 'small'} onClick={() => toggleModule.mutate({ key: m.key, enabled: !m.enabled })}>
+              <button className={m.enabled ? 'btn sm' : 'btn sm pri'} onClick={() => toggleModule.mutate({ key: m.key, enabled: !m.enabled })}>
                 {m.enabled ? 'Desactivar' : 'Activar'}
               </button>
             )}
@@ -82,9 +82,9 @@ export function SettingsPage() {
         ))}
       </div>
 
-      <form className="card stack" onSubmit={(e) => { e.preventDefault(); saveSettings.mutate(); }}>
+      <form className="panel fstack" onSubmit={(e) => { e.preventDefault(); saveSettings.mutate(); }}>
         <h2>Expensas y mora</h2>
-        <div className="row">
+        <div className="form">
           <label>Presupuesto mensual (Bs)<input value={s.budget} onChange={(e) => setS({ ...s, budget: e.target.value })} /></label>
           <label>Día de vencimiento<input type="number" min={1} max={28} value={s.dueDay} onChange={(e) => setS({ ...s, dueDay: e.target.value })} /></label>
           <label>Recargo por mora (%)<input type="number" step="0.1" min={0} value={s.lateFee} onChange={(e) => setS({ ...s, lateFee: e.target.value })} /></label>
@@ -94,18 +94,18 @@ export function SettingsPage() {
           <input type="checkbox" style={{ width: 'auto' }} checked={s.autoEmit} onChange={(e) => setS({ ...s, autoEmit: e.target.checked })} />
           Emitir expensas automáticamente el día 1 de cada mes
         </label>
-        {condo.data && <p className="muted">Presupuesto vigente: {formatBs(condo.data.settings.monthlyBudgetCents)}. El recargo por mora debe definirse según el reglamento interno.</p>}
+        {condo.data && <p className="mute">Presupuesto vigente: {formatBs(condo.data.settings.monthlyBudgetCents)}. El recargo por mora debe definirse según el reglamento interno.</p>}
         <ErrorBox error={saveSettings.error} />
-        <div><button disabled={saveSettings.isPending}>Guardar</button></div>
+        <div><button className="btn pri" disabled={saveSettings.isPending}>Guardar</button></div>
       </form>
 
-      <div className="card">
+      <div className="panel">
         <h2>Usuarios y roles</h2>
         <table>
           <tbody>
             {users.data?.map((u) => (
               <tr key={u.id + u.role}>
-                <td><b>{u.fullName}</b><div className="muted">{u.email}</div></td>
+                <td><b>{u.fullName}</b><div className="mute">{u.email}</div></td>
                 <td><Badge tone={u.active ? 'ok' : undefined}>{LABELS.role[u.role]}</Badge></td>
               </tr>
             ))}
@@ -113,9 +113,9 @@ export function SettingsPage() {
         </table>
       </div>
 
-      <form className="card stack" onSubmit={(e) => { e.preventDefault(); addUser.mutate(); }}>
+      <form className="panel fstack" onSubmit={(e) => { e.preventDefault(); addUser.mutate(); }}>
         <h2>Agregar personal</h2>
-        <div className="row">
+        <div className="form">
           <label>Nombre<input required value={nu.fullName} onChange={(e) => setNu({ ...nu, fullName: e.target.value })} /></label>
           <label>Correo<input required type="email" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} /></label>
           <label>Rol
@@ -125,8 +125,8 @@ export function SettingsPage() {
           </label>
         </div>
         <ErrorBox error={addUser.error} />
-        {temp && <div className="card">Contraseña temporal: <b>{temp}</b></div>}
-        <div><button disabled={addUser.isPending}>Agregar</button></div>
+        {temp && <div className="panel">Contraseña temporal: <b>{temp}</b></div>}
+        <div><button className="btn pri" disabled={addUser.isPending}>Agregar</button></div>
       </form>
     </div>
   );

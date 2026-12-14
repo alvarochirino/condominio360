@@ -27,15 +27,18 @@ export function LoginPage() {
 
   return (
     <div className="login">
-      <section className="login-hero">
-        <h1>CONDOMINIO 360</h1>
-        <p style={{ maxWidth: 460, fontSize: '1.05rem', lineHeight: 1.5 }}>
-          La nueva generación de comunidades inteligentes: administración, pagos, accesos, reservas y movilidad
-          eléctrica en una sola plataforma.
-        </p>
-      </section>
-      <section className="login-form">
-        <form className="card stack" onSubmit={submit}>
+      <section className="panel">
+        <div className="brand">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+            <rect width="34" height="34" rx="9" fill="#1b7a4b" />
+            <path d="M19 5 9 19h7l-2 10 11-15h-7z" fill="#35d3e6" />
+          </svg>
+          <div>
+            <b>SMART CHARGE</b>
+            <small>ARQPLAN SOLAR · v2.0</small>
+          </div>
+        </div>
+        <form className="fstack" onSubmit={submit}>
           <h2>Ingresar al panel</h2>
           <label>
             Correo
@@ -46,8 +49,8 @@ export function LoginPage() {
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </label>
           <ErrorBox error={error} />
-          <button disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar'}</button>
-          <p className="muted">Demo: admin@toborochi.bo · Demo2026!</p>
+          <button className="btn pri" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar'}</button>
+          <p className="mute">Demo: admin@toborochi.bo · Demo2026!</p>
         </form>
       </section>
     </div>
