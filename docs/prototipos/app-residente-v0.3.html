@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMART COMMUNITY App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday con alma cruceña: cálida, clara, en voseo camba, como una app ya publicada
+   IDEA la app del Condominio Toborochi: jardín tropical, toborochi en flor, techo solar, parqueo de carga y changos jugando
+   PICTURE el teléfono mismo; inicio con carrusel de fotos publicadas por la administración, anillo de carga en vivo, espacios en tarjetas grandes
+   COLOUR blanco cálido, verde monte dominante, azul energía, cian tecnológico, rosa toborochi y amarillo tajibo como acentos
+   TYPE Plus Jakarta Sans + Inter
+   LAYOUT escritorio: teléfono centrado sobre fondo verde; teléfono real: la app a pantalla completa con barra inferior y botón central de carga */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5ef,#0c1310);--card:light-dark(#ffffff,#151f1a);--soft:light-dark(#edece4,#1c2823);--line:light-dark(#e3e1d8,#29382f);--ink:light-dark(#1d2426,#eaf0ed);--mute:light-dark(#5d6664,#9fb1a9);--green:light-dark(#18764a,#45c587);--leaf:#0e3626;--blue:light-dark(#1d5bc9,#7ea8ff);--cyan:light-dark(#06839a,#36d4e7);--sun:light-dark(#b88300,#f5c142);--red:light-dark(#c03a22,#ff846d);--pink:light-dark(#cf3d84,#f27db7);--stage:light-dark(#d7e6db,#06100c);--shadow:0 8px 24px light-dark(#0e362614,#00000066)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--stage);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+img{max-width:100%}
+.stage{height:100%;display:grid;place-items:center;padding:18px;gap:10px;grid-template-rows:minmax(0,1fr) auto}
+.device{position:relative;width:392px;height:min(852px,calc(100vh - 64px));border:10px solid #141817;border-radius:50px;background:var(--bg);overflow:hidden;box-shadow:0 30px 70px #0e36263b}
+.cap{margin:0;font-size:13px;color:var(--mute);text-align:center}
+.status{position:absolute;top:0;left:0;right:0;height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font:600 15px Inter,sans-serif;z-index:6;pointer-events:none}
+.status.lt{color:#fff}
+.status .isl{position:absolute;left:50%;top:9px;width:112px;height:31px;margin-left:-56px;background:#141817;border-radius:20px}
+.status svg{width:18px;height:12px;fill:currentColor}
+.view{position:absolute;top:0;left:0;right:0;bottom:84px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding-top:44px}
+.view.flush{padding-top:0}
+.view::-webkit-scrollbar{display:none}
+.tabs{position:absolute;left:10px;right:10px;bottom:10px;height:68px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:26px;padding:6px 4px;z-index:5;box-shadow:var(--shadow)}
+.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);cursor:pointer;position:relative;border-radius:18px}
+.tabs button.on{color:var(--green)}
+.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9}
+.tabs .fab{margin-top:-30px}
+.tabs .fab span.f{width:62px;height:62px;border-radius:31px;background:linear-gradient(145deg,#18764a,#06839a);display:grid;place-items:center;color:#fff;box-shadow:0 10px 22px #06839a55;border:4px solid var(--bg)}
+.tabs .fab span.f svg{width:28px;height:28px;stroke:#fff}
+.tabs .fab.on{color:var(--cyan)}
+.badge{position:absolute;top:2px;right:calc(50% - 22px);background:var(--pink);color:#fff;font-size:10px;font-weight:700;border-radius:9px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 4px}
+.pad{padding:0 18px}
+.hdr{position:sticky;top:-44px;z-index:3;background:var(--bg);display:flex;align-items:center;gap:8px;padding:52px 14px 10px;margin-top:-44px;min-height:52px}
+.hdr h2{font-size:19px;flex:1}
+.big{padding:8px 20px 14px}
+.big h1{font-size:31px;line-height:1.05}
+.big p{margin:5px 0 0;color:var(--mute)}
+.ib{width:44px;height:44px;border-radius:22px;border:0;background:var(--soft);display:grid;place-items:center;cursor:pointer;flex:none;position:relative}
+.ib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+.ib:disabled{opacity:.35}
+.hero{position:relative;height:300px;overflow:hidden;color:#fff}
+.hero>svg{position:absolute;inset:0;width:100%;height:100%}
+.hero .hi{position:absolute;left:20px;right:16px;top:56px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hero .hi h1{font-size:27px;line-height:1.08;text-shadow:0 2px 12px #0e362680}
+.hero .hi p{margin:4px 0 0;font-size:14px;text-shadow:0 1px 8px #0e3626aa}
+.hero .ib{background:#ffffff33;color:#fff;backdrop-filter:blur(8px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:var(--shadow)}
+.lift{margin:-66px 16px 0;position:relative;z-index:2}
+.money{font:800 32px "Plus Jakarta Sans",sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mute{color:var(--mute);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{border:0;border-radius:16px;min-height:50px;padding:0 18px;font-weight:700;font-size:15px;cursor:pointer;background:var(--soft);white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--green);color:#fff}
+.btn.cy{background:linear-gradient(135deg,#18764a,#06839a);color:#fff}
+.btn.blk{width:100%}
+.btn.sm{min-height:38px;font-size:13px;padding:0 14px;border-radius:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label:focus-within{outline:2px solid var(--cyan);outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 16px 4px}
+.tile{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;position:relative;padding:4px 0;text-align:center;line-height:1.15}
+.tile i{width:56px;height:56px;border-radius:19px;display:grid;place-items:center}
+.tile svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.9}
+.tile .badge{top:0;right:calc(50% - 30px)}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:22px 20px 10px;gap:10px}
+.sec h3{font-size:18px}
+.sec button{border:0;background:none;color:var(--green);font-weight:700;font-size:14px;cursor:pointer;min-height:36px;white-space:nowrap}
+.list{display:grid;gap:10px;margin:0 16px}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;cursor:pointer;text-align:left;width:100%}
+.item.static{cursor:default}
+.item b{display:block;font-size:15px;font-weight:600}
+.item small{display:block;color:var(--mute);font-size:13px}
+.date{width:50px;height:54px;border-radius:15px;background:var(--soft);display:grid;place-items:center;text-align:center;line-height:1.05}
+.date b{font:800 19px "Plus Jakarta Sans",sans-serif}
+.date small{font-size:11px}
+.ico{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--soft)}
+.ico svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9}
+.chip{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap;background:var(--soft);color:var(--mute)}
+.c-ok{background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green)}
+.c-wait{background:color-mix(in srgb,var(--sun) 20%,transparent);color:light-dark(#7d5900,var(--sun))}
+.c-info{background:color-mix(in srgb,var(--cyan) 15%,transparent);color:var(--cyan)}
+.c-red{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.c-pink{background:color-mix(in srgb,var(--pink) 15%,transparent);color:var(--pink)}
+.hs{display:flex;gap:12px;overflow-x:auto;padding:0 16px 6px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.hs::-webkit-scrollbar{display:none}
+.hs>*{flex:none;scroll-snap-align:start}
+.space{width:230px;border:0;padding:0;border-radius:22px;overflow:hidden;background:var(--card);cursor:pointer;text-align:left;box-shadow:var(--shadow);border:1px solid var(--line)}
+.space .ph{position:relative;height:140px;background:var(--soft)}
+.space .ph>svg,.space .ph>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.space div.t{padding:10px 14px 12px}
+.space b{font:700 15px "Plus Jakarta Sans",sans-serif;display:block}
+.phtag{position:absolute;left:10px;top:10px;background:#0009;color:#fff;font-size:11px;font-weight:600;border-radius:8px;padding:2px 8px}
+.promo{margin:16px 16px 0;border-radius:24px;padding:18px;color:#fff;background:linear-gradient(120deg,#0e3626 0%,#18764a 55%,#c98f00 140%);position:relative;overflow:hidden;cursor:pointer;border:0;text-align:left;width:calc(100% - 32px)}
+.promo h3{font-size:20px;line-height:1.1;max-width:72%}
+.promo p{margin:6px 0 12px;font-size:13px;opacity:.92;max-width:70%}
+.promo svg.sunb{position:absolute;right:-28px;top:-24px;width:150px;height:150px}
+.promo .pill{display:inline-block;background:#fff;color:#0e3626;font-weight:700;font-size:13px;border-radius:999px;padding:7px 14px}
+.evc{margin:16px 16px 0;background:linear-gradient(140deg,#0e3626,#0b4f57);color:#eaf7f2;border-radius:24px;padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;cursor:pointer;border:0;text-align:left;width:calc(100% - 32px)}
+.ring{width:96px;height:96px;position:relative}
+.ring svg{width:96px;height:96px;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 22px "Plus Jakarta Sans",sans-serif}
+.ringL{width:200px;height:200px;margin:0 auto;position:relative}
+.ringL svg{width:200px;height:200px;transform:rotate(-90deg)}
+.ringL div{position:absolute;inset:0;display:grid;place-items:center;text-align:center;align-content:center}
+.ringL div b{font:800 44px "Plus Jakarta Sans",sans-serif;letter-spacing:-.03em;line-height:1}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:0 16px 12px;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:0 15px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--soft);border-radius:16px;padding:4px}
+.duo button{border:0;border-radius:13px;min-height:44px;background:none;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.duo button.on{background:var(--card);box-shadow:var(--shadow);color:var(--green)}
+.duo svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+.led{margin:0 16px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:4px 14px}
+.led div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.led div:last-child{border:0}
+.led span{font-size:14px}
+.led b{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;text-align:right}
+.led small{color:var(--mute);font-size:12px}
+.neg{color:var(--green)}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border:1.5px solid var(--line);border-radius:18px;padding:12px 14px;cursor:pointer;background:var(--card);width:100%;text-align:left}
+.opt.on{border-color:var(--green);background:color-mix(in srgb,var(--green) 7%,var(--card))}
+.opt .rd{width:20px;height:20px;border-radius:50%;border:2px solid var(--line)}
+.opt.on .rd{border:6px solid var(--green)}
+.field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute);font-weight:600}
+input,select,textarea{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;min-height:48px;font-size:16px;width:100%;color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.chk{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink)}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--green);flex:none}
+.form{display:grid;gap:12px}
+.cal{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:12px}
+.cal .wd,.cal .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal .wd span{font-size:12px;color:var(--mute);padding:4px 0}
+.cal .days button{aspect-ratio:1;border:0;border-radius:13px;background:none;font-weight:600;font-size:15px;cursor:pointer;position:relative;font-variant-numeric:tabular-nums}
+.cal .days button:disabled{color:var(--line);cursor:default}
+.cal .days button.free::after,.cal .days button.par::after,.cal .days button.full::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--green)}
+.cal .days button.par::after{background:var(--sun)}
+.cal .days button.full{color:var(--mute);text-decoration:line-through}
+.cal .days button.full::after{background:var(--red)}
+.cal .days button.sel{background:var(--green);color:#fff}
+.cal .days button.sel::after{background:#fff}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.slots.t4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.slot{border:1.5px solid var(--line);border-radius:14px;padding:8px;background:var(--card);cursor:pointer;font-weight:700;font-size:14px;min-height:46px;font-variant-numeric:tabular-nums}
+.slot.on{border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--card));color:var(--green)}
+.slot:disabled{opacity:.4;text-decoration:line-through;cursor:not-allowed}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;font-size:14px;margin:0}
+.sum dt{color:var(--mute)}.sum dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum .tot{font-weight:700;color:var(--ink);font-size:16px}
+.cams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 16px}
+.cam{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:16/11;background:#11201a;cursor:pointer;border:0;padding:0}
+.cam.wide{grid-column:1/-1;aspect-ratio:16/9}
+.cam svg{position:absolute;inset:0;width:100%;height:100%}
+.cam .ov{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;align-items:flex-end;color:#fff;font-size:12px;text-shadow:0 1px 3px #000c;text-align:left;gap:6px}
+.cam .ov b{font-size:13px;display:block}
+.live{position:absolute;top:9px;left:9px;background:#c03a22;color:#fff;font-size:11px;font-weight:700;border-radius:7px;padding:2px 8px;display:flex;align-items:center;gap:5px}
+.live::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.2}}
+.camfull{margin:0 16px;border-radius:20px;overflow:hidden;position:relative;aspect-ratio:4/3;background:#11201a}
+.camfull svg{position:absolute;inset:0;width:100%;height:100%}
+.qr{width:180px;height:180px;background:#fff;border-radius:18px;padding:10px;margin:8px auto;display:block}
+.center{text-align:center}
+.sheetw{position:absolute;inset:0;background:#0008;z-index:10;display:flex;align-items:flex-end}
+.sheetw[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-height:90%;overflow-y:auto;border-radius:28px 28px 0 0;padding:10px 18px 30px;animation:up .22s ease-out}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.toast{position:absolute;left:12px;right:12px;top:50px;z-index:12;display:grid;gap:8px;pointer-events:none}
+.toast div{background:var(--ink);color:var(--bg);border-radius:18px;padding:12px 14px;font-size:14px;box-shadow:0 10px 24px #0005;animation:up .2s ease-out;display:flex;gap:10px;align-items:center}
+.toast div svg{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:2}
+.stars{display:flex;gap:6px;justify-content:center}
+.stars button{border:0;background:none;font-size:30px;cursor:pointer;color:var(--line);min-width:44px;min-height:44px}
+.stars button.on{color:var(--sun)}
+.note{font-size:12px;color:var(--mute);margin:12px 20px 0}
+.toggle{width:50px;height:30px;border-radius:15px;background:var(--line);border:0;position:relative;cursor:pointer;flex:none}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.toggle.on{background:var(--green)}
+.toggle.on::after{left:23px}
+.packs{display:grid;gap:10px}
+.pack{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border-radius:20px;padding:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;text-align:left;width:100%}
+.pack .k{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;color:#fff;font:800 15px "Plus Jakarta Sans",sans-serif;text-align:center;line-height:1}
+.pack .k small{display:block;font-size:10px;font-weight:600;opacity:.9}
+.pack .pr{text-align:right;font-variant-numeric:tabular-nums}
+.pack .pr b{display:block;font:800 17px "Plus Jakarta Sans",sans-serif;white-space:nowrap}
+.bars{display:grid;gap:9px}
+.bar{display:grid;grid-template-columns:minmax(90px,8.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px}
+.bar .tr{height:14px;background:var(--soft);border-radius:7px;overflow:hidden;display:flex}
+.bar .tr i{display:block;height:100%}
+.mbars{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:5px;align-items:end;height:130px;margin-top:8px}
+.mbars div{display:flex;flex-direction:column-reverse;height:100%;gap:2px}
+.mbars i{display:block;border-radius:4px 4px 2px 2px}
+.mlab{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:5px;font-size:11px;color:var(--mute);text-align:center;margin-top:4px}
+.co2{border-radius:24px;padding:18px;background:linear-gradient(150deg,#0e3626,#18764a);color:#fff;margin:0 16px;position:relative;overflow:hidden}
+.co2 .money{font-size:40px;color:#fff}
+.co2 svg.lf{position:absolute;right:-20px;bottom:-20px;width:150px;height:150px;opacity:.25}
+.tree{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center}
+.tree .tv{width:72px;height:80px;border-radius:16px;background:linear-gradient(#d9efe2,#bfe2cb);display:grid;place-items:end center;overflow:hidden}
+.thirst{height:8px;border-radius:5px;background:var(--soft);overflow:hidden;margin-top:6px}
+.thirst i{display:block;height:100%;border-radius:5px}
+.kidhero{position:relative;height:210px;overflow:hidden;color:#fff;border-radius:0 0 30px 30px}
+.kidhero svg{position:absolute;inset:0;width:100%;height:100%}
+.kidhero .hi{position:absolute;left:20px;right:16px;top:54px}
+.kidhero h1{font-size:28px;text-shadow:0 2px 10px #0006}
+.pts{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#0e3626;border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;margin-top:10px}
+.gcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 16px}
+.gcard{border:0;border-radius:22px;padding:14px;color:#fff;text-align:left;cursor:pointer;min-height:132px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.gcard b{font:800 16px "Plus Jakarta Sans",sans-serif;line-height:1.15;position:relative}
+.gcard small{font-size:12px;opacity:.92;position:relative}
+.gcard svg{position:absolute;right:-10px;top:-6px;width:90px;height:90px;opacity:.3;stroke:#fff;fill:none;stroke-width:1.6}
+.player{margin:0 16px;border-radius:22px;overflow:hidden;background:#0e3626;position:relative;aspect-ratio:16/10}
+.player svg{position:absolute;inset:0;width:100%;height:100%}
+.cc{margin:10px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-size:15px;min-height:70px}
+.prog{height:6px;background:var(--soft);border-radius:4px;margin:10px 16px 0;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--green);width:0}
+.bins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bin{border:0;border-radius:18px;min-height:74px;color:#fff;font-weight:800;cursor:pointer;font-size:14px;padding:8px}
+.waste{display:grid;place-items:center;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;margin-bottom:12px;text-align:center}
+.waste svg{width:110px;height:110px}
+.mem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mc{aspect-ratio:3/4;border-radius:16px;border:0;cursor:pointer;position:relative;padding:0;background:linear-gradient(145deg,#18764a,#06839a);overflow:hidden}
+.mc .fc{position:absolute;inset:0;background:var(--card);display:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px solid var(--line);border-radius:16px;font-size:12px;font-weight:700;color:var(--ink)}
+.mc .fc svg{width:64px;height:64px}
+.mc.up .fc{display:flex}
+.mc.ok .fc{border-color:var(--green)}
+.mc .bk{position:absolute;inset:0;display:grid;place-items:center}
+.mc .bk svg{width:40px;height:40px;stroke:#ffffff99;fill:none;stroke-width:1.6}
+.rule{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px}
+.rule svg{width:62px;height:62px}
+.gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.gal div,.gal label{aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--soft);position:relative}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.gal label{display:grid;place-items:center;cursor:pointer;border:1.5px dashed var(--line);font-size:12px;font-weight:600;color:var(--mute);text-align:center;padding:6px}
+.gal input{position:absolute;opacity:0;width:1px;height:1px}
+.swing{transform-origin:150px 62px;animation:sw 2.4s ease-in-out infinite alternate}
+@keyframes sw{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.drive{animation:drv 9s linear infinite}
+@keyframes drv{from{transform:translateX(-90px)}to{transform:translateX(420px)}}
+.walk{animation:wlk 14s linear infinite}
+@keyframes wlk{from{transform:translateX(330px)}to{transform:translateX(-40px)}}
+.shim{animation:shm 3s ease-in-out infinite alternate}
+@keyframes shm{to{transform:translateX(14px);opacity:.5}}
+.blinkc{animation:blink 2s infinite}
+.float{animation:fl 6s ease-in-out infinite alternate}
+@keyframes fl{to{transform:translateX(26px)}}
+.pulse{animation:pl 1.6s ease-in-out infinite}
+@keyframes pl{50%{opacity:.45}}
+.bob{animation:bb 1.8s ease-in-out infinite alternate}
+@keyframes bb{to{transform:translateY(-6px)}}
+.htop{background:linear-gradient(160deg,#0e3626,#18764a 72%,#1f8a5a);color:#fff;padding:56px 20px 78px;position:relative;overflow:hidden}
+.htop .row{position:relative;z-index:1;align-items:flex-start}
+.htop h1{font-size:26px;line-height:1.1}
+.htop p{margin:4px 0 0;font-size:14px;opacity:.92}
+.htop .ib{background:#ffffff26;color:#fff}
+.htop svg.lv{position:absolute;right:-34px;top:18px;width:180px;height:180px;opacity:.13;stroke:#fff;fill:none;stroke-width:.9}
+.car{margin-top:-62px;position:relative;z-index:2}
+.track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px;scroll-padding:0 16px;scrollbar-width:none;outline:none}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;position:relative;height:282px;border-radius:24px;overflow:hidden;box-shadow:0 14px 30px #0e36263a;background:#0e3626;color:#fff;cursor:pointer;border:0;padding:0;text-align:left}
+.slide>img,.slide>svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.slide .sh{position:absolute;inset:0;background:linear-gradient(180deg,#0000 22%,#000000b8 68%,#000000e0 100%)}
+.slide .tx{position:absolute;left:16px;right:16px;bottom:14px}
+.slide .tx b{display:block;font:800 21px/1.12 "Plus Jakarta Sans",sans-serif;margin:7px 0 4px;text-wrap:balance}
+.slide .tx .s{font-size:13px;opacity:.94;display:block;line-height:1.35}
+.slide .ty{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;color:#fff}
+.slide .ex{position:absolute;right:12px;top:12px;background:#0009;font-size:11px;font-weight:600;border-radius:8px;padding:2px 8px}
+.slide .pg{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;font-weight:700}
+.slide .pg span{flex:1;height:7px;border-radius:4px;background:#ffffff33;overflow:hidden}
+.slide .pg i{display:block;height:100%;background:#f5c142;border-radius:4px}
+.slide .dt{display:flex;gap:6px;margin-top:8px}
+.slide .dt span{flex:1;background:#ffffff26;border-radius:12px;padding:5px 8px;font-size:11px;line-height:1.25}
+.slide .dt span em{font-style:normal;font:800 14px "Plus Jakarta Sans",sans-serif;display:block}
+.slide .dt span.hot{background:#fff;color:#0e3626}
+.slide .cta{display:inline-block;margin-top:10px;background:#fff;color:#0e3626;font-weight:700;font-size:13px;border-radius:999px;padding:7px 14px}
+.cnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 16px 0}
+.dots{display:flex;gap:4px;align-items:center}
+.dots button{width:22px;height:22px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
+.dots button::after{content:"";width:8px;height:8px;border-radius:4px;background:var(--line);transition:width .2s}
+.dots button.on::after{width:20px;background:var(--green)}
+.cnav .ib{width:38px;height:38px}
+.cnav .ib svg{width:18px;height:18px}
+.admbtn{border:0;background:none;color:var(--mute);font-size:12px;font-weight:600;cursor:pointer;min-height:36px;display:block;margin:2px auto 0;text-decoration:underline}
+.admrow{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:8px;background:var(--card)}
+.admrow .th{width:64px;height:52px;border-radius:10px;overflow:hidden;position:relative;background:var(--soft)}
+.admrow .th>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.admrow b{font-size:14px;display:block;line-height:1.2}
+.admacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.admacts label,.admacts button{font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 10px;min-height:32px;display:inline-flex;align-items:center;cursor:pointer;position:relative}
+.admacts input{position:absolute;opacity:0;width:1px;height:1px}
+@media(prefers-reduced-motion:reduce){.swing,.drive,.walk,.shim,.blinkc,.float,.pulse,.bob,.live::before,.sheet,.toast div{animation:none}}
+@media(max-width:500px),(max-height:620px){.stage{padding:0;display:block}.device{width:100%;height:100%;border:0;border-radius:0;box-shadow:none}.cap,.status{display:none}.view{padding-top:env(safe-area-inset-top,0px);bottom:0;padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}.hdr{top:0;margin-top:0;padding-top:10px}.hero .hi,.kidhero .hi{top:24px}.htop{padding-top:calc(24px + env(safe-area-inset-top,0px))}.tabs{bottom:calc(8px + env(safe-area-inset-bottom,0px))}.toast{top:10px}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="device" id="dev">
+    <div class="status" id="status" aria-hidden="true"><span id="sclk">15:05</span><span class="isl"></span><span><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg> 5G <svg viewBox="0 0 26 12" style="width:26px"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="2" y="2" width="16" height="8" rx="2"/><rect x="23.5" y="4" width="2" height="4" rx="1"/></svg></span></div>
+    <main class="view" id="view"></main>
+    <nav class="tabs" id="tabs" aria-label="Navegación principal"></nav>
+    <div class="sheetw" id="sheetw" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+    <div class="toast" id="toast" aria-live="polite"></div>
+  </div>
+  <p class="cap">SMART COMMUNITY · app para copropietarios · prototipo interactivo con datos simulados</p>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=2)=>Number(n||0).toLocaleString('es-BO',{minimumFractionDigits:d,maximumFractionDigits:d});
+const bs=n=>'Bs '+fmt(n);
+const r2=n=>Math.round(n*100)/100;
+const DOW=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const MON=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const TODAY='2026-11-27';
+const dObj=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
+const iso=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
+const addD=(s,n)=>{const d=dObj(s);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const longDate=s=>{const d=dObj(s);return DOW[d.getUTCDay()]+' '+d.getUTCDate()+' de '+MON[d.getUTCMonth()]};
+const cap1=s=>s[0].toUpperCase()+s.slice(1);
+const shortD=s=>{const d=dObj(s);return d.getUTCDate()+' '+MON[d.getUTCMonth()].slice(0,3)+'.'};
+const dayName=s=>s===TODAY?'Hoy':s===addD(TODAY,1)?'Mañana':cap1(longDate(s));
+const hh=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m)%60).padStart(2,'0');
+const dur=m=>m<60?Math.round(m)+' min':Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0')+' min';
+function token(){let s='';for(let i=0;i<8;i++)s+='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)];return s}
+const store={get(k){try{return JSON.parse(localStorage.getItem('sc-app-'+k)||'null')}catch(e){return null}},set(k,v){try{localStorage.setItem('sc-app-'+k,JSON.stringify(v));return true}catch(e){return false}}};
+
+const I={home:'<path d="M3 11 12 4l9 7v9H15v-6H9v6H3z"/>',pay:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M7 15h4"/>',cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',agenda:'<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>',more:'<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>',cam:'<rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/>',box:'<path d="M3.5 8 12 4l8.5 4v8.5L12 20.5 3.5 16.5zM3.5 8 12 12l8.5-4M12 12v8.5"/>',serv:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',back:'<path d="M15 5l-7 7 7 7"/>',qr:'<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',car:'<path d="M4 16h16l-1.6-6.2A2 2 0 0 0 16.5 8.3h-9a2 2 0 0 0-1.9 1.5zM6 16v3M18 16v3"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/>',moto:'<circle cx="6" cy="16" r="3.2"/><circle cx="18" cy="16" r="3.2"/><path d="M6 16h5l3-6h3l1 6M14 10l-2-3h-2"/>',cake:'<path d="M4 20h16v-7H4zM4 15c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 4 0M12 13V9M12 6.5c-1-1 0-2.5 0-2.5s1 1.5 0 2.5"/>',visit:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-4 3.4-6 6.5-6s5.7 2 6.5 6M17 8v6M14 11h6"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',alert:'<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>',check:'<path d="m5 12 5 5 9-10"/>',leaf:'<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15M5 19l7-7"/>',tree:'<path d="M12 21v-6M12 15c-4 0-7-2.5-7-6a7 7 0 0 1 14 0c0 3.5-3 6-7 6z"/>',kid:'<circle cx="12" cy="6" r="3"/><path d="M8 21v-5l-3-3 3-3h8l3 3-3 3v5M10 21v-4h4v4"/>',play:'<path d="M7 4v16l13-8z"/>',pause:'<path d="M7 4h4v16H7zM14 4h4v16h-4z"/>',game:'<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 11.5h.01M18 13.5h.01"/>',drop:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',gift:'<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12M12 9c-2-4-6-4-6-1.5S12 9 12 9zm0 0c2-4 6-4 6-1.5S12 9 12 9z"/>',star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',book:'<path d="M4 5c3-1.5 6-1.5 8 .5 2-2 5-2 8-.5v14c-3-1.5-6-1.5-8 .5-2-2-5-2-8-.5zM12 5.5V20"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'};
+const svgI=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+
+/* ---------- Estado compartido con la plataforma ---------- */
+const TAR=1.80;
+const S={
+  tab:'home',stack:[],sec:0,min:15*60+5,
+  user:{name:'Mariana Rojas Suárez',first:'Mariana',unit:'C-07',condo:'Condominio Toborochi',coef:2.981,kids:[{n:'Sofía',age:7},{n:'Mateo',age:13}]},
+  ledger:[{id:1,d:'2026-10-05',c:'Expensa ordinaria oct. 2026',a:1620.40},{id:2,d:'2026-10-09',c:'Pago QR interoperable',a:-1620.40},{id:3,d:'2026-11-05',c:'Expensa ordinaria nov. 2026',a:1620.40},{id:4,d:'2026-11-14',c:'Carga auto · EV-05 · 22,4 kWh',a:40.32},{id:5,d:'2026-11-21',c:'Carga moto · M-01 · 2,6 kWh',a:4.68},{id:6,d:'2026-11-22',c:'Reserva churrasquera 22 nov.',a:150},{id:7,d:'2026-11-23',c:'Pago QR interoperable',a:-150}],
+  veh:{auto:{n:'BYD Dolphin',tipo:'Auto',plate:'3487KTR',cap:45,kw:7},moto:{n:'Moto eléctrica urbana',tipo:'Moto',plate:'MOT-218',cap:3.6,kw:1.5}},
+  chargers:[{id:'EV-05',t:'auto',kw:7,n:'Tu cargador privado · garaje C-07',priv:true},{id:'EV-01',t:'auto',kw:7,n:'Parqueo común · fila A'},{id:'EV-02',t:'auto',kw:7,n:'Parqueo común · fila A'},{id:'EV-04',t:'auto',kw:22,n:'Parqueo común · AC 22 kW'},{id:'M-01',t:'moto',kw:1.5,n:'Estación de motos · plaza norte'},{id:'M-02',t:'moto',kw:1.5,n:'Estación de motos · plaza norte'}],
+  ses:{veh:'auto',ch:'EV-05',soc:.66,target:.8,kwh:13.4,pay:'expensa',n80:true,nFull:true,f80:false,start:'13:10'},
+  wallet:18.5,
+  cres:[{id:91,veh:'moto',ch:'M-01',date:'2026-11-28',time:'08:30',target:.8,soc:.25,pay:'prepago',kwh:2.2,mins:95}],
+  cbooked:{'EV-01|2026-11-27|18:00':1,'EV-01|2026-11-27|18:30':1,'EV-02|2026-11-27|19:00':1,'EV-04|2026-11-27|17:30':1,'EV-04|2026-11-27|18:00':1,'M-02|2026-11-28|08:30':1},
+  pkgs:[{id:1,desc:'Caja mediana · Courier Express',at:'09:12',by:'Portería · Juan C.',st:'portería',code:'P-4821'},{id:2,desc:'Sobre · DHL',at:'ayer 17:40',by:'Portería · Rosa M.',st:'entregado',code:'P-4790'}],
+  visits:[{id:1,name:'Lucía Antelo',type:'Visita',when:'Hoy 19:00',valid:'6 h',token:'KX7P2QMA',st:'Autorizada'}],
+  services:[{id:1,svc:'lavado',date:'2026-11-27',time:'16:00',st:'Confirmado',prov:'AutoSpa Urubó',price:60}],
+  booked:{},myRes:[],
+  events:[
+    {id:1,d:'2026-11-28',t:'08:00',title:'Yoga al aire libre',place:'Parque central · traé tu matecito',kind:'actividad',going:true},
+    {id:2,d:'2026-11-28',t:'10:00–12:00',title:'Fumigación de áreas verdes',place:'Todo el condominio · dejá tus mascotas adentro',kind:'aviso'},
+    {id:3,d:'2026-11-29',t:'16:00',title:'Torneo de fulbito interbloques',place:'Cancha polifuncional',kind:'actividad',going:false},
+    {id:10,d:'2026-11-29',t:'09:00',title:'Riego y cuidado de árboles con los changos',place:'Sendero norte · guardianes del toborochi',kind:'verde',going:true},
+    {id:4,d:'2026-12-02',t:'19:30',title:'Asamblea ordinaria de copropietarios',place:'Salón de eventos y en línea',kind:'asamblea',going:false},
+    {id:5,d:'2026-12-05',t:'09:00–13:00',title:'Feria de emprendedores: cuñapé, masaco y más',place:'Salón de eventos',kind:'actividad',going:false},
+    {id:6,d:'2026-12-08',t:'09:00–13:00',title:'Corte programado de agua',place:'Mantenimiento de bombas y tanque elevado',kind:'aviso'},
+    {id:11,d:'2026-12-06',t:'10:00',title:'Plantatón: 20 tajibos nuevos',place:'Borde del curichi · cada familia planta uno',kind:'verde',going:false},
+    {id:7,d:'2026-12-12',t:'19:00',title:'Encendido del árbol navideño',place:'Plaza de ingreso',kind:'actividad',going:false},
+    {id:8,d:'2026-12-19',t:'18:00',title:'Cena navideña comunitaria',place:'Salón de eventos',kind:'actividad',going:false}],
+  notes:[{t:'13:10',m:'Tu auto se conectó a EV-05. Te avisamos al 80 %.',k:'bolt',read:true},{t:'09:12',m:'Te llegó un paquete a portería (Courier Express).',k:'box',read:false},{t:'ayer',m:'La expensa de noviembre vence el 10 de diciembre.',k:'pay',read:true}],
+  prefs:{pagos:true,paquetes:true,agenda:true,ev:true,seguridad:true,verde:true},
+  agf:'todo',payAmt:'total',payMethod:'qr',resDraft:null,cdraft:null,cveh:'auto',
+  pts:140,badges:['Vecino nuevo'],kmode:'changuito',
+  photos:store.get('photos')||{}
+};
+const AREAS={
+  salon:{n:'Salón de eventos',cap:60,price:450,dep:500,slots:['10:00–15:00','18:00–00:30'],desc:'Cocina equipada, 8 mesas, sonido y baños. Pa’l cumple como debe ser.',col:'#1d5bc9'},
+  juegos:{n:'Área de juegos y kiosko',cap:30,price:120,dep:150,slots:['10:00–13:00','15:00–19:00'],desc:'Cumple de changos al aire libre, con sombra de toborochi.',col:'#cf3d84'},
+  churrasquera:{n:'Churrasquera',cap:20,price:150,dep:200,slots:['11:00–16:00','18:00–23:00'],desc:'Parrilla, mesón y galería. Pa’ la churrasqueada del domingo.',col:'#b88300'},
+  piscina:{n:'Piscina',cap:10,price:0,dep:0,slots:['09:00–13:00','14:00–19:00'],desc:'Hasta 10 invitados; changos siempre con un adulto.',col:'#06839a'}
+};
+['salon|2026-12-05|10:00–15:00','salon|2026-12-12|18:00–00:30','salon|2026-12-19|18:00–00:30','salon|2026-12-19|10:00–15:00','salon|2026-11-28|18:00–00:30','salon|2026-12-06|18:00–00:30','juegos|2026-11-29|15:00–19:00','juegos|2026-12-06|15:00–19:00','juegos|2026-12-13|10:00–13:00','juegos|2026-12-13|15:00–19:00','churrasquera|2026-11-28|11:00–16:00','churrasquera|2026-11-29|11:00–16:00','churrasquera|2026-11-29|18:00–23:00','churrasquera|2026-12-05|18:00–23:00','piscina|2026-11-29|09:00–13:00'].forEach(k=>S.booked[k]=true);
+const PACKS=[{id:'moto20',n:'Pack Moto',kwh:20,price:30,col:'#cf3d84',d:'Pa’ la moto de todos los días, rinde como un mes'},{id:'auto100',n:'Pack Auto',kwh:100,price:160,col:'#1d5bc9',d:'Unas cuatro cargas completas de auto mediano'},{id:'solar150',n:'Pack Mediodía Solar',kwh:150,price:210,col:'#b88300',d:'Cargá de 10:00 a 15:00, cuando el techo solar produce más',solar:true},{id:'fam300',n:'Pack Familia',kwh:300,price:390,col:'#18764a',d:'Auto y moto de la casa, todo el trimestre'}];
+const SERV={lavanderia:{n:'Lavandería con recojo',p:35,u:'por bolsa de 5 kg',prov:'Lavandería Las Palmas',ic:'box'},limpieza:{n:'Limpieza de la casa',p:120,u:'turno de 4 h',prov:'Hogar Limpio SC',ic:'home'},jardineria:{n:'Jardinería de patio',p:90,u:'por visita',prov:'Verde Oriente',ic:'leaf'},lavado:{n:'Lavado de auto en tu parqueo',p:60,u:'por vehículo',prov:'AutoSpa Urubó',ic:'car'},tecnico:{n:'Electricista y plomero',p:0,u:'con cotización',prov:'ElectroSur Servicios',ic:'serv'},mascotas:{n:'Paseo y baño de mascotas',p:30,u:'paseo de 45 min',prov:'Patitas Felices',ic:'visit'}};
+const CAMS=[['porteria','Portería principal','Ingreso vehicular y peatonal'],['piscina','Piscina','Área social'],['parqueo','Parqueo y carga EV','Estacionamiento común'],['juegos','Área de juegos','Parque central'],['peatonal','Sendero norte','Ingreso peatonal']];
+/* Carbono: factores ilustrativos kg CO2/árbol/año por especie y etapa */
+const SP={toborochi:{n:'Toborochi',sci:'Ceiba speciosa',f:22,col:'#e0559a'},tajibo:{n:'Tajibo morado',sci:'Handroanthus impetiginosus',f:18,col:'#9b59b6'},tajiboa:{n:'Tajibo amarillo',sci:'Handroanthus serratifolius',f:18,col:'#f5c142'},paquio:{n:'Paquió',sci:'Hymenaea courbaril',f:28,col:'#2f8f57'},ochoo:{n:'Ochoó',sci:'Hura crepitans',f:32,col:'#3fa765'},bibosi:{n:'Bibosi',sci:'Ficus sp.',f:38,col:'#1b6b40'},motacu:{n:'Motacú',sci:'Attalea phalerata',f:9,col:'#6aa84f'},cupesi:{n:'Cupesí',sci:'Prosopis sp.',f:14,col:'#8a9a5b'}};
+const INV=[['Parque central','toborochi',8],['Parque central','bibosi',4],['Parque central','paquio',6],['Sendero norte','tajibo',14],['Sendero norte','tajiboa',10],['Sendero norte','ochoo',5],['Plaza de ingreso','motacu',12],['Plaza de ingreso','toborochi',4],['Área de juegos','paquio',3],['Área de juegos','cupesi',6],['Borde del curichi','ochoo',7],['Borde del curichi','bibosi',3],['Borde del curichi','tajibo',9],['Áreas de vías','cupesi',18],['Áreas de vías','motacu',20]];
+const SOLAR=[7.6,6.9,7.2,6.6,6.0,5.5,6.1,7.0,7.3,7.9,7.4];
+const EF=.45;
+S.trees=[
+  {id:'A-014',sp:'tajibo',area:'Sendero norte',pl:'2025-10',h:[{d:'2026-06-01',v:1.10},{d:'2026-08-01',v:1.24},{d:'2026-10-01',v:1.38}],water:'2026-11-25',kid:'Sofía',log:[{d:'2026-11-25',a:'Regó con 10 litros',p:10},{d:'2026-11-08',a:'Puso hojarasca al pie',p:15}]},
+  {id:'A-021',sp:'toborochi',area:'Parque central',pl:'2025-11',h:[{d:'2026-08-01',v:.9},{d:'2026-10-01',v:1.02}],water:'2026-11-26',kid:null,log:[]},
+  {id:'A-033',sp:'paquio',area:'Área de juegos',pl:'2026-02',h:[{d:'2026-10-01',v:.7}],water:'2026-11-22',kid:null,log:[]},
+  {id:'A-040',sp:'tajiboa',area:'Borde del curichi',pl:'2026-03',h:[{d:'2026-10-01',v:.8}],water:'2026-11-24',kid:'Mateo',log:[{d:'2026-11-24',a:'Midió 0,80 m',p:20}]},
+  {id:'A-052',sp:'ochoo',area:'Borde del curichi',pl:'2026-04',h:[{d:'2026-10-01',v:.6}],water:'2026-11-20',kid:null,log:[]},
+  {id:'A-061',sp:'cupesi',area:'Plaza de ingreso',pl:'2026-05',h:[{d:'2026-10-01',v:.5}],water:'2026-11-26',kid:null,log:[]}
+];
+
+const bal=()=>r2(S.ledger.reduce((a,l)=>a+l.a,0));
+const unread=()=>S.notes.filter(n=>!n.read).length;
+const pendPk=()=>S.pkgs.filter(p=>p.st==='portería').length;
+const daysBetween=(a,b)=>Math.round((dObj(b)-dObj(a))/864e5);
+function qrSvg(tok){let h=0;for(const c of tok)h=(h*31+c.charCodeAt(0))>>>0;let s=h||7;const rr=()=>(s=s*16807%2147483647)/2147483647;const N=25;let r='';const f=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7" fill="#111"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#111"/>`;for(let y=0;y<N;y++)for(let x=0;x<N;x++){if((x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16))continue;if(rr()<.48)r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#111"/>`}return `<svg class="qr" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="Código QR simulado">${r}${f(0,0)}${f(18,0)}${f(0,18)}</svg>`}
+function note(m,k){S.notes.unshift({t:hh(S.min),m,k:k||'bell',read:false});toast(m,k);renderTabs()}
+function toast(m,k){const d=document.createElement('div');d.innerHTML=(k?svgI(k):'')+'<span></span>';d.lastChild.textContent=m;$('#toast').appendChild(d);setTimeout(()=>d.remove(),4200)}
+function addPts(p,why){S.pts+=p;toast(`+${p} puntos de guardián · ${why}`,'star');const B=[[200,'Amigo del jichi'],[300,'Guardián del toborochi'],[450,'Vecino 10 del Urubó']];B.forEach(b=>{if(S.pts>=b[0]&&!S.badges.includes(b[1])){S.badges.push(b[1]);setTimeout(()=>note(`¡Ganaste la insignia “${b[1]}”! Qué lindo, pues.`,'star'),600)}})}
+
+/* ---------- Física simplificada de carga ---------- */
+function pw(veh,ch,soc){const v=S.veh[veh],c=S.chargers.find(x=>x.id===ch);const p=Math.min(v.kw,c?c.kw:v.kw);return soc<=.8?p:p*Math.max(.3,1-(soc-.8)*3.5)}
+function est(veh,ch,s0,s1){const v=S.veh[veh];let s=s0,m=0,k=0;while(s<s1&&m<2000){const p=pw(veh,ch,s);const e=p/60;k+=e;s+=e*.92/v.cap;m++}return {mins:m,kwh:r2(k)}}
+
+/* ---------- Ilustraciones ---------- */
+function heroSvg(){
+  let fl='';for(let i=0;i<34;i++){const a=i/34*Math.PI*2,r=30+((i*37)%19);fl+=`<circle cx="${322+Math.cos(a)*r}" cy="${92+Math.sin(a)*r*.68}" r="${8+(i%4)*2.4}" fill="${['#e0559a','#f08cbd','#c9407f'][i%3]}"/>`}
+  let gr='';for(let i=0;i<16;i++)gr+=`<ellipse cx="${i*27+6}" cy="${276+(i%2)*4}" rx="24" ry="9" fill="#2c8a53" opacity=".75"/>`;
+  return `<svg viewBox="0 0 392 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#155fa8"/><stop offset=".7" stop-color="#6fc3dc"/><stop offset="1" stop-color="#bfe8ef"/></linearGradient><linearGradient id="lawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43a96a"/><stop offset="1" stop-color="#18764a"/></linearGradient><linearGradient id="pv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a6fd6"/><stop offset="1" stop-color="#0e3a86"/></linearGradient></defs>
+  <rect width="392" height="300" fill="url(#sky)"/><circle cx="74" cy="118" r="34" fill="#ffe08a" opacity=".85"/><circle cx="74" cy="118" r="52" fill="#ffe08a" opacity=".18"/>
+  <g class="float"><ellipse cx="200" cy="92" rx="52" ry="12" fill="#fff" opacity=".5"/><ellipse cx="226" cy="84" rx="28" ry="10" fill="#fff" opacity=".45"/></g>
+  <path d="M0 214 Q70 186 140 206 T270 196 T392 204 V300 H0Z" fill="#3f9a6c" opacity=".55"/>
+  <g transform="translate(0 6)"><rect x="96" y="170" width="184" height="86" fill="#f4f0e6"/><rect x="96" y="170" width="184" height="9" fill="#d8d2c4"/><rect x="80" y="160" width="214" height="11" rx="2" fill="#40474a"/>
+  <g>${[0,1,2,3,4,5].map(i=>`<path d="M${96+i*31} 158 l28 0 l-5 -15 l-28 0z" fill="url(#pv)" stroke="#9cc0ff" stroke-width=".7"/>`).join('')}</g>
+  <rect x="110" y="190" width="62" height="66" fill="#8fc8de" opacity=".9"/><path d="M110 190h62v66M141 190v66" fill="none" stroke="#6b5233" stroke-width="3"/><rect x="186" y="194" width="30" height="62" fill="#7a5a36"/><rect x="226" y="190" width="40" height="34" fill="#8fc8de" opacity=".9"/><rect x="96" y="256" width="184" height="6" fill="#cdc7b8"/></g>
+  <g><rect x="32" y="214" width="9" height="48" fill="#4f575b"/><rect x="29" y="210" width="15" height="20" rx="4" fill="#232a2d"/><circle cx="36.5" cy="219" r="3" fill="#36d4e7" class="pulse"/></g>
+  <g transform="translate(46 232)"><rect x="0" y="10" width="46" height="18" rx="7" fill="#e9edf0"/><rect x="8" y="2" width="28" height="12" rx="5" fill="#b8ccd6"/><circle cx="10" cy="29" r="5.5" fill="#222"/><circle cx="36" cy="29" r="5.5" fill="#222"/></g>
+  <path d="M-4 220 C2 200 0 200 -4 180" stroke="#7d6a4e" stroke-width="5"/>
+  <path d="M322 262 C316 214 330 178 320 128" stroke="#7d8a6e" stroke-width="15" fill="none" stroke-linecap="round"/><ellipse cx="322" cy="232" rx="14" ry="25" fill="#8b9878"/>
+  ${fl}
+  <rect y="262" width="392" height="38" fill="url(#lawn)"/>${gr}
+  <g transform="translate(250 262)" class="bob"><circle cx="0" cy="-22" r="5" fill="#6b4a32"/><rect x="-5" y="-17" width="10" height="13" rx="4" fill="#f5c142"/><rect x="-4" y="-5" width="3" height="9" fill="#333"/><rect x="1" y="-5" width="3" height="9" fill="#333"/></g>
+  <rect width="392" height="110" fill="#0e3626" opacity=".12"/></svg>`;
+}
+function spaceSvg(k){
+  const c=AREAS[k].col;
+  const A={
+   salon:`<rect width="320" height="200" fill="#2a2420"/><rect y="150" width="320" height="50" fill="#7a5a36"/>${[0,1,2,3,4,5,6,7].map(i=>`<path d="M${i*44} 0 Q${i*44+22} 38 ${i*44+44} 0" fill="none" stroke="#f5c142" stroke-width="1.5"/>${[0,1,2].map(j=>`<circle cx="${i*44+8+j*14}" cy="${12+j*6-(j===1?-6:0)}" r="3" fill="#ffe08a" class="pulse"/>`).join('')}`).join('')}<rect x="40" y="60" width="240" height="70" fill="#8fc8de" opacity=".35"/><path d="M40 60h240v70H40zM120 60v70M200 60v70" fill="none" stroke="#5a4630" stroke-width="3"/>${[0,1,2].map(i=>`<g><ellipse cx="${70+i*90}" cy="160" rx="34" ry="9" fill="#f4f0e6"/><rect x="${66+i*90}" y="160" width="8" height="24" fill="#d8d2c4"/>${[0,1,2].map(j=>`<circle cx="${52+i*90+j*18}" cy="150" r="6" fill="${['#e0559a','#36d4e7','#f5c142'][j]}"/>`).join('')}</g>`).join('')}<g><rect x="250" y="102" width="40" height="48" fill="#cf3d84"/><path d="M250 112h40M270 102v48" stroke="#fff" stroke-width="3"/></g>`,
+   juegos:`<rect width="320" height="200" fill="#9fd3e4"/><rect y="130" width="320" height="70" fill="#3fa765"/><ellipse cx="160" cy="182" rx="110" ry="16" fill="#e1cf9c"/><path d="M106 70 L150 60 L194 70" stroke="#c03a22" stroke-width="7" fill="none"/><rect x="104" y="66" width="6" height="118" fill="#c03a22"/><rect x="190" y="66" width="6" height="118" fill="#c03a22"/><g class="swing" style="transform-origin:150px 66px"><line x1="150" y1="66" x2="140" y2="146" stroke="#333" stroke-width="2"/><line x1="150" y1="66" x2="160" y2="146" stroke="#333" stroke-width="2"/><rect x="136" y="144" width="28" height="7" rx="2" fill="#1d5bc9"/></g><path d="M226 184 L226 104 L248 104 L294 184" fill="none" stroke="#f5c142" stroke-width="8"/><circle cx="52" cy="80" r="40" fill="#e0559a"/><circle cx="34" cy="64" r="20" fill="#f08cbd"/><path d="M52 120 C48 150 56 160 52 184" stroke="#8b9878" stroke-width="10"/>${[0,1,2,3,4].map(i=>`<path d="M${60+i*50} 18 l10 18 l-20 0z" fill="${['#e0559a','#f5c142','#36d4e7','#45c587','#7ea8ff'][i]}"/>`).join('')}<path d="M40 18 H300" stroke="#fff" stroke-width="1.5"/>`,
+   churrasquera:`<rect width="320" height="200" fill="#f2c27a"/><rect y="150" width="320" height="50" fill="#b07a46"/><path d="M20 70 L160 26 L300 70Z" fill="#6b4a2c"/><rect x="34" y="70" width="252" height="10" fill="#4e3520"/><rect x="40" y="80" width="8" height="74" fill="#4e3520"/><rect x="272" y="80" width="8" height="74" fill="#4e3520"/><rect x="110" y="104" width="100" height="50" fill="#5b6266"/><rect x="118" y="96" width="84" height="12" fill="#3b4245"/>${[0,1,2,3,4].map(i=>`<rect x="${124+i*16}" y="98" width="10" height="5" rx="2" fill="#8a3b1e"/>`).join('')}<g fill="none" stroke="#fff" stroke-width="3" opacity=".7" class="float"><path d="M140 92c-6-10 6-14 0-26M160 92c-6-10 6-14 0-26M180 92c-6-10 6-14 0-26"/></g><rect x="226" y="126" width="54" height="28" fill="#f4f0e6"/><rect x="236" y="116" width="10" height="12" fill="#c03a22"/><rect x="254" y="118" width="10" height="10" fill="#18764a"/>`,
+   piscina:`<rect width="320" height="200" fill="#8fd0ea"/><rect y="96" width="320" height="104" fill="#ece3cf"/><rect x="34" y="114" width="252" height="70" rx="10" fill="#1ea3c6"/><rect x="34" y="114" width="252" height="70" rx="10" fill="none" stroke="#fff" stroke-width="5"/><g class="shim" fill="#c7f3ff" opacity=".85"><rect x="56" y="130" width="44" height="3" rx="1.5"/><rect x="140" y="148" width="64" height="3" rx="1.5"/><rect x="214" y="126" width="38" height="3" rx="1.5"/><rect x="90" y="166" width="54" height="3" rx="1.5"/></g><path d="M292 114 C288 74 298 52 292 22" stroke="#7d6a4e" stroke-width="7" fill="none"/><g fill="#2f8f57"><ellipse cx="274" cy="24" rx="26" ry="7" transform="rotate(-22 274 24)"/><ellipse cx="310" cy="24" rx="26" ry="7" transform="rotate(26 310 24)"/><ellipse cx="292" cy="16" rx="7" ry="24"/></g><g><rect x="12" y="100" width="34" height="9" rx="3" fill="#fff"/><path d="M22 100 L28 72 L34 100" fill="#cf3d84"/><path d="M14 74 Q28 60 44 74Z" fill="#cf3d84"/></g>`
+  };
+  const art=A[k]||`<rect width="320" height="200" fill="${c}"/>`;
+  return `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art}</svg>`;
+}
+function spacePic(k){const ph=(S.photos[k]||[])[0];return ph?`<img src="${ph}" alt="Foto de ${esc(AREAS[k].n)}"><span class="phtag">Foto del condominio</span>`:`${spaceSvg(k)}<span class="phtag">Imagen de ejemplo</span>`}
+function camScene(k){
+  const sky='<rect width="320" height="200" fill="#a7cdd5"/>',ground='#5b8a5e';
+  const SC={
+    porteria:`${sky}<rect y="120" width="320" height="80" fill="#8e8c86"/><rect y="112" width="320" height="10" fill="${ground}"/><rect x="20" y="62" width="60" height="58" fill="#efe9dc"/><rect x="14" y="56" width="72" height="8" fill="#4a4f52"/><rect x="30" y="76" width="40" height="22" fill="#88b9cc"/><rect x="96" y="96" width="10" height="26" fill="#3b4245"/><rect x="104" y="98" width="150" height="5" fill="#d9d4c8"/><rect x="150" y="98" width="20" height="5" fill="#c23a22"/><g class="drive"><rect x="0" y="146" width="70" height="22" rx="7" fill="#e8e8e8"/><rect x="12" y="134" width="40" height="16" rx="5" fill="#cfd8dc"/><circle cx="16" cy="170" r="7" fill="#222"/><circle cx="54" cy="170" r="7" fill="#222"/></g>`,
+    piscina:spaceSvg('piscina').replace(/^<svg[^>]*>|<\/svg>$/g,''),
+    parqueo:`<rect width="320" height="200" fill="#6f6d68"/><rect width="320" height="34" fill="#4a4f52"/>${[0,1,2,3].map(i=>`<rect x="${20+i*76}" y="60" width="3" height="110" fill="#f2efe4"/>`).join('')}${[0,1,2].map(i=>`<g><rect x="${36+i*76}" y="40" width="12" height="26" rx="3" fill="#2b3134"/><circle cx="${42+i*76}" cy="48" r="3" fill="#36d4e7" class="blinkc"/></g>`).join('')}<g><rect x="30" y="96" width="54" height="64" rx="12" fill="#e6e1d6"/><rect x="38" y="104" width="38" height="20" rx="5" fill="#9bb4bf"/></g><g><rect x="182" y="96" width="54" height="64" rx="12" fill="#2f4f8f"/><rect x="190" y="104" width="38" height="20" rx="5" fill="#9bb4bf"/></g><g transform="translate(262 120)"><circle cx="0" cy="34" r="10" fill="none" stroke="#222" stroke-width="5"/><circle cx="40" cy="34" r="10" fill="none" stroke="#222" stroke-width="5"/><path d="M0 34h18l8-18h10l4 18" stroke="#cf3d84" stroke-width="6" fill="none"/></g>`,
+    juegos:spaceSvg('juegos').replace(/^<svg[^>]*>|<\/svg>$/g,''),
+    peatonal:`${sky}<rect y="110" width="320" height="90" fill="${ground}"/><path d="M130 200 L170 110 L190 110 L230 200Z" fill="#d8d1c2"/><circle cx="50" cy="80" r="38" fill="#9b59b6"/><rect x="46" y="100" width="8" height="40" fill="#7d6a4e"/><circle cx="270" cy="84" r="30" fill="#f5c142"/><rect x="266" y="100" width="8" height="34" fill="#7d6a4e"/><g class="walk"><circle cx="0" cy="134" r="6" fill="#6b4a32"/><rect x="-6" y="140" width="12" height="22" rx="5" fill="#1f5fcf"/><rect x="-5" y="160" width="4" height="14" fill="#333"/><rect x="1" y="160" width="4" height="14" fill="#333"/></g>`
+  };
+  return `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SC[k]}<rect width="320" height="200" fill="#000" opacity=".08"/></svg>`;
+}
+function treeArt(sp,h){const c=SP[sp].col,s=Math.min(1,.45+h*.35);return `<svg viewBox="0 0 72 80" width="72" height="80" aria-hidden="true"><rect y="70" width="72" height="10" fill="#7a5a36"/><g transform="translate(36 72) scale(${s})"><rect x="-3" y="-40" width="6" height="40" fill="#7d6a4e"/><circle cx="0" cy="-46" r="20" fill="${c}"/><circle cx="-13" cy="-38" r="12" fill="${c}" opacity=".85"/><circle cx="13" cy="-38" r="12" fill="${c}" opacity=".85"/></g></svg>`}
+const ANIM={
+  toborochi:'<rect width="80" height="80" fill="#fde7f1"/><path d="M40 74 C34 54 46 44 40 30" stroke="#8b9878" stroke-width="9" fill="none"/><ellipse cx="40" cy="58" rx="8" ry="12" fill="#8b9878"/><circle cx="40" cy="24" r="16" fill="#e0559a"/><circle cx="28" cy="30" r="10" fill="#f08cbd"/><circle cx="52" cy="30" r="10" fill="#c9407f"/>',
+  tajibo:'<rect width="80" height="80" fill="#fff6d6"/><rect x="37" y="40" width="6" height="34" fill="#7d6a4e"/><circle cx="40" cy="30" r="18" fill="#f5c142"/><circle cx="26" cy="36" r="11" fill="#f7d36b"/><circle cx="54" cy="36" r="11" fill="#e0ab18"/>',
+  paraba:'<rect width="80" height="80" fill="#e3f1ff"/><path d="M40 74 L46 50 L34 50Z" fill="#1d5bc9"/><ellipse cx="40" cy="42" rx="13" ry="18" fill="#c03a22"/><circle cx="42" cy="22" r="10" fill="#c03a22"/><path d="M50 20 l8 4 -8 4z" fill="#333"/><circle cx="44" cy="20" r="2" fill="#fff"/><path d="M28 40 C20 50 26 62 34 58Z" fill="#f5c142"/><path d="M26 46 C18 58 26 66 32 62Z" fill="#1d5bc9"/>',
+  peta:'<rect width="80" height="80" fill="#e8f6ec"/><ellipse cx="40" cy="48" rx="24" ry="15" fill="#6b8e3a"/><path d="M24 46 h32 M32 36 v24 M48 36 v24" stroke="#4c6a26" stroke-width="2"/><circle cx="68" cy="48" r="7" fill="#9bb36a"/><circle cx="70" cy="46" r="1.5" fill="#222"/><rect x="24" y="58" width="7" height="8" rx="3" fill="#9bb36a"/><rect x="50" y="58" width="7" height="8" rx="3" fill="#9bb36a"/>',
+  jochi:'<rect width="80" height="80" fill="#f5ecdf"/><ellipse cx="38" cy="48" rx="24" ry="14" fill="#9a6a3c"/><circle cx="60" cy="40" r="10" fill="#9a6a3c"/><circle cx="63" cy="38" r="1.8" fill="#222"/><ellipse cx="56" cy="30" rx="3" ry="5" fill="#7d5530"/><rect x="24" y="58" width="5" height="12" fill="#7d5530"/><rect x="46" y="58" width="5" height="12" fill="#7d5530"/>',
+  tucan:'<rect width="80" height="80" fill="#e6f7f9"/><ellipse cx="34" cy="46" rx="13" ry="20" fill="#222"/><ellipse cx="36" cy="40" rx="7" ry="8" fill="#fff"/><path d="M42 32 C62 28 72 36 70 40 C60 42 50 42 42 40Z" fill="#f5a623"/><path d="M60 37 C66 37 70 39 70 40" stroke="#c03a22" stroke-width="3" fill="none"/><circle cx="40" cy="34" r="2.2" fill="#36d4e7"/>'
+};
+const animSvg=k=>`<svg viewBox="0 0 80 80" aria-hidden="true">${ANIM[k]}</svg>`;
+
+
+/* ---------- Portada: carrusel administrado ---------- */
+const STY={expensas:['Expensas','#18764a'],alquiler:['En alquiler','#cf3d84'],obra:['Trabajos en curso','#b88300'],evento:['Evento','#1d5bc9'],aviso:['Aviso','#5b4fc4']};
+const DEF_SLIDES=[
+ {id:1,type:'expensas',art:'cal',title:'Expensa de diciembre: pagá hasta el 10',sub:'Se emite el viernes 5. Pagá por la app con QR, tarjeta o transferencia.',act:'pagar',cta:'Pagar ahorita',dates:[['5 dic','Emisión'],['10 dic','Vence',1],['16 dic','Recargo según reglamento']],show:true,photo:null},
+ {id:2,type:'alquiler',art:'salon',title:'Salón de eventos con fechas libres en diciembre',sub:'Bs 450 por turno · hasta 60 personas · pa’ la cena de fin de año de la familia.',act:'area:salon',cta:'Ver fechas',show:true,photo:null},
+ {id:3,type:'obra',art:'solar',title:'Ampliación del techo solar',sub:'20 kWp nuevos sobre la galería de la churrasquera. Fin estimado: 15 de diciembre.',act:'obra',prog:.65,show:true,photo:null,detail:['Estructura metálica instalada','Montaje de paneles en curso','Conexión del inversor y pruebas'],resp:'ARQPLAN SOLAR O&M'},
+ {id:4,type:'evento',art:'navidad',title:'Encendido del árbol navideño',sub:'Sábado 12 de diciembre, 19:00 · plaza de ingreso · traé tu cuñapé y tu buena onda.',act:'event:7',cta:'¡Voy!',show:true,photo:null},
+ {id:5,type:'alquiler',art:'deposito',title:'Depósito 2 en alquiler',sub:'12 m² junto al parqueo común · Bs 250 al mes · libre desde el 1 de diciembre.',act:'interes',cta:'Me interesa',show:true,photo:null},
+ {id:6,type:'obra',art:'bombas',title:'Mantenimiento de bombas y tanque elevado',sub:'Martes 8 de diciembre · corte de agua de 09:00 a 13:00. Guardá agua la noche anterior.',act:'obra',prog:.2,show:true,photo:null,detail:['Compra de repuestos lista','Cambio de sellos y válvulas el 8 de diciembre','Limpieza y desinfección del tanque'],resp:'Hidrotec Oriente'},
+ {id:7,type:'evento',art:'plantaton',title:'Plantatón: 20 tajibos nuevos',sub:'Domingo 6 de diciembre, 10:00 · borde del curichi · cada familia planta uno con sus changos.',act:'event:11',cta:'¡Voy!',show:true,photo:null}
+];
+S.slides=store.get('slides')||DEF_SLIDES.map(x=>({...x}));S.carI=0;S.carTouch=0;
+const saveSlides=()=>{if(!store.set('slides',S.slides))toast('Cambios aplicados; este navegador no permitió guardarlos.','alert')};
+function slideArt(a,type){
+  const sky=(c1,c2)=>`<defs><linearGradient id="sg${a}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="360" height="282" fill="url(#sg${a})"/>`;
+  const A={
+   cal:sky('#1f8a5a','#0e3626')+`<g transform="translate(112 26) rotate(-6)"><rect width="150" height="150" rx="16" fill="#fff"/><rect width="150" height="40" rx="16" fill="#c03a22"/><rect y="24" width="150" height="16" fill="#c03a22"/><text x="75" y="30" text-anchor="middle" font-size="16" font-weight="800" fill="#fff" font-family="Plus Jakarta Sans,sans-serif">DICIEMBRE</text><text x="75" y="118" text-anchor="middle" font-size="68" font-weight="800" fill="#1d2426" font-family="Plus Jakarta Sans,sans-serif">10</text><circle cx="75" cy="96" r="44" fill="none" stroke="#c03a22" stroke-width="4" stroke-dasharray="6 5"/></g>${[0,1,2].map(i=>`<g transform="translate(${54+i*14} ${118-i*10})"><ellipse rx="26" ry="9" fill="#f5c142"/><ellipse rx="26" ry="9" cy="-6" fill="#ffd36b"/><text y="-2" text-anchor="middle" font-size="9" font-weight="800" fill="#8a6200">Bs</text></g>`).join('')}`,
+   salon:`<g transform="translate(-45 0) scale(1.41)">${spaceSvg('salon').replace(/^<svg[^>]*>|<\/svg>$/g,'')}</g>`,
+   solar:sky('#2a7fd0','#9fd8ec')+`<rect y="200" width="360" height="82" fill="#43a96a"/><rect x="60" y="150" width="240" height="56" fill="#efe9dc"/><rect x="48" y="140" width="264" height="12" fill="#40474a"/>${[0,1,2,3,4,5,6].map(i=>`<path d="M${56+i*36} 138 l32 0 l-6 -18 l-32 0z" fill="${i<5?'#1d5bc9':'none'}" stroke="#9cc0ff" stroke-width="1.2" ${i>=5?'stroke-dasharray="4 3"':''}/>`).join('')}<path d="M322 200 V40 M322 44 H200 M210 44 V88" stroke="#f5c142" stroke-width="6" fill="none"/><path d="M322 60 l-20 0 M322 90 l-20 0 M322 120 l-20 0" stroke="#e0ab18" stroke-width="3"/><rect x="196" y="88" width="28" height="16" fill="#1d5bc9" stroke="#9cc0ff" class="bob"/><g transform="translate(268 116)"><circle cx="0" cy="0" r="7" fill="#6b4a32"/><path d="M-9 -3 a9 7 0 0 1 18 0z" fill="#f5c142"/><rect x="-6" y="7" width="12" height="18" rx="4" fill="#f57c00"/></g><circle cx="70" cy="56" r="24" fill="#ffe08a"/>`,
+   navidad:`<rect width="360" height="282" fill="#14214a"/>${[...Array(26)].map((_,i)=>`<circle cx="${(i*53)%360}" cy="${(i*31)%130}" r="${1+(i%2)}" fill="#fff" opacity=".8"/>`).join('')}<rect y="210" width="360" height="72" fill="#1b4d33"/><path d="M180 40 L250 200 H110Z" fill="#18764a"/><path d="M180 40 L232 160 H128Z" fill="#1f8a5a"/><rect x="170" y="200" width="20" height="18" fill="#7a5a36"/><path d="M180 26 l5 11 12 1 -9 8 3 12 -11 -6 -11 6 3 -12 -9 -8 12 -1z" fill="#f5c142"/>${[...Array(18)].map((_,i)=>{const t=i/18,y=60+t*136,w=(y-40)*.42;return `<circle cx="${180+(i%2?1:-1)*w*((i*7%10)/10)}" cy="${y}" r="4" fill="${['#ffe08a','#e0559a','#36d4e7'][i%3]}" class="pulse" style="animation-delay:${(i%5)*.3}s"/>`}).join('')}`,
+   deposito:sky('#8fd0ea','#d9efe2')+`<rect y="214" width="360" height="68" fill="#9c9a94"/><rect x="40" y="70" width="280" height="146" fill="#d9d4c8"/><rect x="30" y="60" width="300" height="14" fill="#40474a"/><rect x="90" y="96" width="130" height="120" fill="#b8b4aa"/>${[...Array(9)].map((_,i)=>`<rect x="90" y="${100+i*13}" width="130" height="2" fill="#9c988e"/>`).join('')}<rect x="236" y="120" width="60" height="40" rx="4" fill="#cf3d84"/><text x="266" y="137" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">SE</text><text x="266" y="150" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">ALQUILA</text><g transform="translate(240 176)"><rect width="34" height="30" fill="#c9a46b"/><rect x="22" y="10" width="28" height="22" fill="#b8925a"/></g><text x="155" y="90" text-anchor="middle" font-size="12" font-weight="700" fill="#40474a">DEPÓSITO 2</text>`,
+   bombas:sky('#8fd0ea','#e8f6f9')+`<rect y="216" width="360" height="66" fill="#43a96a"/><path d="M220 216 V120 M300 216 V120 M220 160 H300 M226 200 L294 130 M294 200 L226 130" stroke="#6b7275" stroke-width="5" fill="none"/><rect x="206" y="62" width="108" height="60" rx="10" fill="#1d5bc9"/><rect x="206" y="74" width="108" height="6" fill="#0e3a86"/><path d="M180 200 H120 V150" stroke="#9aa4a8" stroke-width="10" fill="none"/><rect x="60" y="170" width="70" height="40" rx="8" fill="#5b6266"/><circle cx="95" cy="190" r="12" fill="#c03a22"/><g transform="translate(150 120) rotate(-30)" class="bob"><rect x="-4" y="0" width="8" height="46" rx="3" fill="#40474a"/><path d="M-12 -10 a12 12 0 1 0 24 0 l-6 6 h-12z" fill="#40474a"/></g><g transform="translate(150 200)"><path d="M0 -26 c-10 14 -10 22 0 22 c10 0 10 -8 0 -22z" fill="#1ea3c6"/></g>`,
+   plantaton:sky('#9fd3f0','#e2f3e8')+`<rect y="196" width="360" height="86" fill="#43a96a"/><ellipse cx="180" cy="214" rx="150" ry="14" fill="#7a5a36" opacity=".5"/>${[0,1,2,3,4].map(i=>`<g transform="translate(${50+i*66} 206)"><rect x="-2" y="-30" width="4" height="30" fill="#7d6a4e"/><circle cx="0" cy="-40" r="${12+(i%2)*4}" fill="${i%2?'#9b59b6':'#f5c142'}"/></g>`).join('')}<g transform="translate(118 150)" class="bob"><circle cx="0" cy="0" r="8" fill="#6b4a32"/><rect x="-7" y="8" width="14" height="22" rx="5" fill="#cf3d84"/><path d="M8 14 l18 -14 M26 0 l4 8 -10 2z" stroke="#40474a" stroke-width="3" fill="#9aa4a8"/></g><g transform="translate(250 154)"><circle cx="0" cy="0" r="7" fill="#8a5a30"/><rect x="-6" y="7" width="12" height="20" rx="5" fill="#1d5bc9"/></g><path d="M260 168 q12 -6 18 4" stroke="#1ea3c6" stroke-width="3" fill="none"/>`
+  };
+  const fall=sky(STY[type]?STY[type][1]:'#18764a','#0e3626');
+  return `<svg viewBox="0 0 360 282" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${A[a]||fall}</svg>`;
+}
+function slidePic(sl){return sl.photo?`<img src="${sl.photo}" alt="${esc(sl.title)}">`:slideArt(sl.art,sl.type)}
+function carHtml(){const sl=S.slides.filter(x=>x.show);if(!sl.length)return '';if(S.carI>=sl.length)S.carI=0;
+  return `<section class="car" aria-roledescription="carrusel" aria-label="Novedades de la administración"><div class="track" id="track" tabindex="0">${sl.map((x,i)=>`<button class="slide" data-a="slact" data-v="${x.id}" aria-label="${i+1} de ${sl.length}: ${esc(x.title)}">${slidePic(x)}<span class="sh"></span>${x.photo?'':'<span class="ex">Imagen de ejemplo</span>'}<span class="tx"><span class="ty" style="background:${(STY[x.type]||STY.aviso)[1]}">${(STY[x.type]||STY.aviso)[0]}</span><b>${esc(x.title)}</b><span class="s">${esc(x.sub)}</span>${x.dates?`<span class="dt">${x.dates.map(d=>`<span class="${d[2]?'hot':''}"><em>${esc(d[0])}</em>${esc(d[1])}</span>`).join('')}</span>`:''}${x.prog!=null?`<span class="pg">Avance<span><i style="width:${x.prog*100}%"></i></span>${Math.round(x.prog*100)} %</span>`:''}${x.cta?`<span class="cta">${esc(x.cta)}</span>`:''}</span></button>`).join('')}</div>
+  <div class="cnav"><button class="ib" data-a="carmv" data-v="-1" aria-label="Anterior">${svgI('back')}</button><div class="dots" role="tablist">${sl.map((x,i)=>`<button role="tab" class="${i===S.carI?'on':''}" data-a="cargo" data-v="${i}" aria-label="Ir a ${esc(x.title)}" aria-selected="${i===S.carI}"></button>`).join('')}</div><button class="ib" data-a="carmv" data-v="1" aria-label="Siguiente" style="transform:scaleX(-1)">${svgI('back')}</button></div>
+  <button class="admbtn" data-a="adm">Gestionar portada · vista de la administración (demo)</button></section>`}
+const reduceMo=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
+function carGo(i,smooth){const tr=$('#track');if(!tr||!tr.children.length)return;const n=tr.children.length;i=((i%n)+n)%n;S.carI=i;const w=tr.children[0].offsetWidth+12;tr.scrollTo?tr.scrollTo({left:i*w,behavior:smooth&&!reduceMo()?'smooth':'auto'}):(tr.scrollLeft=i*w);carDots()}
+function carDots(){document.querySelectorAll('.dots button').forEach((b,j)=>{b.classList.toggle('on',j===S.carI);b.setAttribute('aria-selected',j===S.carI)})}
+function carInit(){const tr=$('#track');if(!tr)return;carGo(S.carI,false);let to;tr.addEventListener('scroll',()=>{clearTimeout(to);to=setTimeout(()=>{const w=tr.children[0].offsetWidth+12;const i=Math.round(tr.scrollLeft/w);if(i!==S.carI){S.carI=i;carDots()}},80)});['pointerdown','touchstart','wheel'].forEach(ev=>tr.addEventListener(ev,()=>S.carTouch=Date.now(),{passive:true}));tr.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();S.carTouch=Date.now();carGo(S.carI+1,true)}if(e.key==='ArrowLeft'){e.preventDefault();S.carTouch=Date.now();carGo(S.carI-1,true)}})}
+
+/* ---------- Pantallas ---------- */
+const hdr=(t,right='')=>`<header class="hdr"><button class="ib" data-a="back" aria-label="Volver">${svgI('back')}</button><h2>${t}</h2>${right}</header>`;
+const P={};
+function sesCost(){const s=S.ses;return s?r2(s.kwh*TAR):0}
+function ringSvg(p,size,stroke,col){const r=(size-stroke)/2,c=2*Math.PI*r;return `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#ffffff22" stroke-width="${stroke}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#ffffff55" stroke-width="${stroke}" stroke-dasharray="${c*.8} ${c}" opacity=".0"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c*p} ${c}"/></svg>`}
+function evMini(){const s=S.ses;if(!s)return '';const v=S.veh[s.veh],e=est(s.veh,s.ch,s.soc,s.target);return `<span class="ring">${ringSvg(s.soc,96,9,'#36d4e7')}<b>${Math.round(s.soc*100)}%</b></span><span><b style="font:700 16px 'Plus Jakarta Sans'">${s.veh==='auto'?'Tu auto':'Tu moto'} está cargando</b><br><span style="font-size:13px;opacity:.9">${s.ch} · ${fmt(pw(s.veh,s.ch,s.soc),1)} kW · ${fmt(s.kwh,1)} kWh</span><br><span style="font-size:13px;opacity:.9">${s.soc<s.target?`Llega al ${Math.round(s.target*100)} % en ${dur(e.mins)}`:'Lista'}${s.n80&&!s.f80?' · aviso al 80 %':''}</span></span>`}
+P.home=()=>{const b=bal(),u=S.user,next=S.events.filter(e=>e.d>=TODAY&&(e.going||e.kind==='aviso'||e.kind==='mio'||e.kind==='carga')).sort((a,c)=>a.d<c.d?-1:a.d>c.d?1:0).slice(0,3),h=Math.floor(S.min/60);
+  return `<section class="htop"><svg class="lv" viewBox="0 0 24 24" aria-hidden="true">${I.leaf}</svg><div class="row"><div><h1>${h<12?'Buen día':h<19?'Buenas tardes':'Buenas noches'}, ${esc(u.first)}</h1><p>${u.condo} · Casa ${u.unit} · 31 °C, soleado</p></div><button class="ib" data-a="push" data-v="notas" aria-label="Notificaciones">${svgI('bell')}${unread()?`<span class="badge">${unread()}</span>`:''}</button></div></section>
+  ${carHtml()}
+  <div class="card" style="margin:14px 16px 0"><div class="row"><div><span class="mute">Tu saldo, pa’ que sepás</span><div class="money" data-live="bal">${bs(b)}</div><span class="mute">${b>0?'La expensa de noviembre vence el 10 de diciembre':'Estás al día, ¡qué lindo!'}</span></div></div><div class="row" style="margin-top:12px;gap:8px"><button class="btn pri blk" data-a="push" data-v="pagar" ${b<=0?'disabled':''}>Pagá ahorita</button><button class="btn blk" data-a="tab" data-v="pagos">Estado de cuenta</button></div></div>
+  <div class="tiles">${[['reservas','cake','Reservar','#cf3d84','tab'],['camaras','cam','Cámaras','#1d5bc9','push'],['paquetes','box','Paquetes','#b88300','push',pendPk()],['agenda','agenda','Agenda','#3b4245','push'],['verde','leaf','Verde','#18764a','push'],['changos','kid','Changos','#e07b00','push'],['servicios','serv','Servicios','#06839a','push'],['visitas','visit','Visitas','#5b4fc4','push']].map(t=>`<button class="tile" data-a="${t[4]}" data-v="${t[0]}"><i style="background:color-mix(in srgb,${t[3]} 15%,transparent);color:${t[3]}">${svgI(t[1])}</i>${t[2]}${t[5]?`<span class="badge">${t[5]}</span>`:''}</button>`).join('')}</div>
+  ${S.ses?`<button class="evc" data-a="tab" data-v="cargar" data-live="evmini">${evMini()}</button>`:''}
+  <button class="promo" data-a="push" data-v="packs"><svg class="sunb" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="22" fill="#ffe08a"/>${[...Array(12)].map((_,i)=>`<rect x="48" y="6" width="4" height="14" rx="2" fill="#ffe08a" transform="rotate(${i*30} 50 50)"/>`).join('')}</svg><h3>Cargá al mediodía con el sol del techo</h3><p>Packs prepagados desde Bs 1,30 por kWh. Precio normal Bs ${fmt(TAR)}.</p><span class="pill">Ver promociones</span></button>
+  <div class="sec"><h3>Lo que viene</h3><button data-a="push" data-v="agenda">Agenda</button></div>
+  <div class="list">${next.map(evItem).join('')}</div>
+  <button class="item" style="margin:14px 16px 0;width:calc(100% - 32px)" data-a="push" data-v="verde"><span class="ico" style="color:var(--green)">${svgI('leaf')}</span><span><b>El condominio captura ${fmt(treeTotal()/1000,1)} t de CO₂ al año</b><small>Con ${INV.reduce((a,x)=>a+x[2],0)} árboles. Adoptá uno con tus changos.</small></span><span class="mute">›</span></button>
+  <div style="height:24px"></div>`};
+function evItem(e){const d=dObj(e.d);const ch={aviso:'<span class="chip c-wait">Aviso</span>',asamblea:'<span class="chip c-info">Asamblea</span>',mio:'<span class="chip c-pink">Mi reserva</span>',carga:'<span class="chip c-info">Carga</span>',verde:'<span class="chip c-ok">Verde</span>'}[e.kind]||(e.going?'<span class="chip c-ok">Voy</span>':'');return `<button class="item" data-a="event" data-v="${e.id}"><span class="date"><span><b>${d.getUTCDate()}</b><br><small>${MON[d.getUTCMonth()].slice(0,3)}</small></span></span><span><b>${esc(e.title)}</b><small>${esc(e.t)} · ${esc(e.place)}</small></span>${ch}</button>`}
+function pendBreak(){let paid=-S.ledger.filter(l=>l.a<0).reduce((a,l)=>a+l.a,0);const out=[];S.ledger.filter(l=>l.a>0).forEach(l=>{const u=Math.min(paid,l.a);paid-=u;if(l.a-u>.004)out.push({c:l.c,a:r2(l.a-u)})});return out}
+P.pagos=()=>{const b=bal();let run=0;const rows=S.ledger.map(l=>{run+=l.a;return {...l,run}}).reverse();
+  return `<div class="big"><h1>Pagos</h1><p>Casa ${S.user.unit} · coeficiente ${fmt(S.user.coef,3)} %</p></div>
+  <div class="card" style="margin:0 16px"><span class="mute">Saldo pendiente</span><div class="money">${bs(b)}</div><dl class="sum" style="margin-top:10px">${pendBreak().map(x=>`<dt>${esc(x.c)}</dt><dd>${bs(x.a)}</dd>`).join('')}</dl><button class="btn pri blk" style="margin-top:14px" data-a="push" data-v="pagar" ${b<=0?'disabled':''}>${b>0?'Pagá ahorita':'Nada que pagar, ¡bien pues!'}</button></div>
+  <div class="card" style="margin:12px 16px 0;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><span class="mute">Bolsa de carga prepagada</span><br><b style="font:800 22px 'Plus Jakarta Sans'">${fmt(S.wallet,1)} kWh</b></span><button class="btn sm" data-a="push" data-v="packs">Recargar</button></div>
+  <div class="sec"><h3>Estado de cuenta</h3></div>
+  <div class="led">${rows.map(l=>`<div><span>${esc(l.c)}</span><b class="${l.a<0?'neg':''}">${l.a<0?'− '+bs(-l.a):bs(l.a)}</b><small>${shortD(l.d)}</small><small style="text-align:right">Saldo ${bs(l.run)}</small></div>`).join('')}</div>
+  <p class="note">Expensas, carga de auto y moto, reservas y servicios van a la misma cuenta de tu unidad.</p><div style="height:24px"></div>`};
+const PM=[['qr','QR interoperable','Desde la app de cualquier banco'],['card','Tarjeta de débito o crédito','Proveedor autorizado; no guardamos tu tarjeta'],['transfer','Transferencia bancaria','Se acredita en hasta 24 h'],['wallet','Billetera electrónica','Aprobás desde tu billetera']];
+P.pagar=()=>{const b=bal(),pb=pendBreak(),exp=pb.filter(x=>x.c.startsWith('Expensa')).reduce((a,x)=>a+x.a,0);const amt=S.payAmt==='exp'&&exp>0?exp:b;
+  return `${hdr('Pagar')}<div class="pad"><div class="center" style="margin:6px 0 16px"><span class="mute">Monto a pagar</span><div class="money" style="font-size:42px">${bs(amt)}</div></div>
+  <div class="seg" style="padding:0 0 14px">${[['total','Saldo total']].concat(exp>0&&exp<b?[['exp','Solo expensas']]:[]).map(x=>`<button class="${S.payAmt===x[0]?'on':''}" data-a="payamt" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
+  <div class="form">${PM.map(m=>`<button class="opt ${S.payMethod===m[0]?'on':''}" data-a="paym" data-v="${m[0]}"><span class="rd"></span><span><b>${m[1]}</b><br><span class="mute">${m[2]}</span></span><span></span></button>`).join('')}</div>
+  <button class="btn pri blk" style="margin-top:18px" data-a="paygo" data-v="${amt}|Pago de expensas">Continuar</button></div><div style="height:24px"></div>`};
+
+/* ---------- Carga EV ---------- */
+P.cargar=()=>{const s=S.ses,v=S.cveh;const mine=S.cres.filter(r=>r.date>=TODAY);
+  return `<div class="big"><h1>Cargá tu vehículo</h1><p>Auto o moto, en tu garaje o en el parqueo común</p></div>
+  ${s?`<div class="card" style="margin:0 16px;background:linear-gradient(150deg,#0e3626,#0b4f57);color:#fff;border:0" data-live="sesbig">${sesBig()}</div>`:''}
+  <div class="pad" style="margin-top:14px"><div class="duo"><button class="${v==='auto'?'on':''}" data-a="cveh" data-v="auto">${svgI('car')}Auto</button><button class="${v==='moto'?'on':''}" data-a="cveh" data-v="moto">${svgI('moto')}Moto</button></div></div>
+  <div class="card" style="margin:12px 16px 0"><div class="row"><span><b>${S.veh[v].n}</b><br><span class="mute">${S.veh[v].plate} · batería ${fmt(S.veh[v].cap,1)} kWh · carga hasta ${fmt(S.veh[v].kw,1)} kW</span></span><span class="ico" style="color:var(--cyan)">${svgI(v==='auto'?'car':'moto')}</span></div>
+  <div class="row" style="margin-top:12px;gap:8px"><button class="btn cy blk" data-a="cnew" data-v="now">${svgI('bolt')}Cargar ahora</button><button class="btn blk" data-a="cnew" data-v="res">${svgI('cal')}Reservar</button></div></div>
+  <div class="card" style="margin:12px 16px 0;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><span class="mute">Tu bolsa prepagada</span><br><b style="font:800 22px 'Plus Jakarta Sans'">${fmt(S.wallet,1)} kWh</b><br><span class="mute">Precio normal Bs ${fmt(TAR)}/kWh</span></span><button class="btn sm pri" data-a="push" data-v="packs">${svgI('gift')}Promos</button></div>
+  <div class="sec"><h3>Tus reservas de carga</h3></div>
+  <div class="list">${mine.map(r=>`<button class="item" data-a="cresv" data-v="${r.id}"><span class="ico" style="color:var(--cyan)">${svgI(r.veh==='auto'?'car':'moto')}</span><span><b>${dayName(r.date)} ${r.time} · ${r.ch}</b><small>Hasta ${Math.round(r.target*100)} % · ${fmt(r.kwh,1)} kWh · ${dur(r.mins)} · ${payLabel(r.pay)}</small></span><span class="chip c-info">Reservada</span></button>`).join('')||'<p class="mute">Aún no tenés reservas.</p>'}</div>
+  <div class="card" style="margin:16px 16px 0"><b>¿Por qué al 80 %?</b><p class="mute" style="margin:6px 0 0">Hasta el 80 % la batería acepta casi toda la potencia. Después el vehículo baja la potencia para proteger la batería, y cada punto tarda más. Cargar al 80 % en el día a día es lo más rápido, libera el cargador pa’ tus vecinos y cuida la batería. Dejá el 100 % pa’ los viajes largos.</p></div>
+  <div style="height:24px"></div>`};
+function sesBig(){const s=S.ses;if(!s)return '';const v=S.veh[s.veh],e80=est(s.veh,s.ch,s.soc,.8),e100=est(s.veh,s.ch,Math.max(s.soc,.8),1);
+  return `<div class="row"><b style="font:700 16px 'Plus Jakarta Sans'">${s.veh==='auto'?'Auto':'Moto'} cargando · ${s.ch}</b><span class="chip" style="background:#ffffff22;color:#fff">desde ${s.start}</span></div>
+  <div class="ringL" style="margin-top:8px">${ringSvg(s.soc,200,14,'#36d4e7')}<div><b>${Math.round(s.soc*100)}%</b><span style="font-size:13px;opacity:.9">${fmt(pw(s.veh,s.ch,s.soc),1)} kW ahora</span></div></div>
+  <dl class="sum" style="margin-top:8px;color:#fff"><dt style="color:#cfe9df">Energía cargada</dt><dd>${fmt(s.kwh,1)} kWh</dd><dt style="color:#cfe9df">Costo hasta ahora</dt><dd>${bs(sesCost())}</dd><dt style="color:#cfe9df">Al 80 % (lo más rápido)</dt><dd>${s.soc>=.8?'listo':'en '+dur(e80.mins)}</dd><dt style="color:#cfe9df">Del 80 % al 100 %</dt><dd>${dur(e100.mins)} más</dd><dt style="color:#cfe9df">Pago</dt><dd>${payLabel(s.pay)}</dd><dt style="color:#cfe9df">Se detiene en</dt><dd>${Math.round(s.target*100)} %</dd></dl>
+  <div style="display:grid;gap:10px;margin-top:12px"><div class="row"><span style="font-size:14px">Avisarme al llegar al 80 %</span><button class="toggle ${s.n80?'on':''}" data-a="sn80" aria-pressed="${s.n80}" aria-label="Avisar al 80 %"></button></div><div class="row"><span style="font-size:14px">Avisarme cuando termine</span><button class="toggle ${s.nFull?'on':''}" data-a="snf" aria-pressed="${s.nFull}" aria-label="Avisar al terminar"></button></div></div>
+  <div class="row" style="margin-top:12px;gap:8px"><button class="btn blk" style="background:#ffffff22;color:#fff" data-a="starget">${s.target<1?'Seguir hasta 100 %':'Parar en 80 %'}</button><button class="btn blk" style="background:#fff;color:#0e3626" data-a="sstop">Terminar</button></div>`}
+const payLabel=p=>({prepago:'Bolsa prepagada',expensa:'A mi cuenta de expensas',qr:'QR al terminar',card:'Tarjeta al terminar'}[p]);
+P.creserve=()=>{const d=S.cdraft,v=S.veh[d.veh];const chs=S.chargers.filter(c=>c.t===d.veh);const e=est(d.veh,d.ch,d.soc,d.target);const price=d.pay==='prepago'?0:r2(e.kwh*TAR);
+  const times=[];for(let m=6*60;m<=23*60+30;m+=30)times.push(hh(m));
+  const nowS=d.mode==='now';
+  return `${hdr(nowS?'Cargar ahora':'Reservar carga')}<div class="pad"><div class="duo"><button class="${d.veh==='auto'?'on':''}" data-a="cdv" data-v="auto">${svgI('car')}Auto</button><button class="${d.veh==='moto'?'on':''}" data-a="cdv" data-v="moto">${svgI('moto')}Moto</button></div>
+  <h3 style="margin:16px 0 8px">Cargador</h3><div class="form">${chs.map(c=>{const busy=nowS&&S.ses&&S.ses.ch===c.id;return `<button class="opt ${d.ch===c.id?'on':''}" data-a="cdch" data-v="${c.id}" ${busy?'disabled':''}><span class="rd"></span><span><b>${c.id} · ${fmt(c.kw,1)} kW</b><br><span class="mute">${c.n}${busy?' · ocupado':''}</span></span><span class="chip ${c.priv?'c-ok':''}">${c.priv?'Privado':'Común'}</span></button>`}).join('')}</div>
+  ${nowS?'':`<h3 style="margin:16px 0 8px">¿Cuándo?</h3><div class="seg" style="padding:0 0 10px">${[0,1,2].map(i=>{const ds=addD(TODAY,i);return `<button class="${d.date===ds?'on':''}" data-a="cdd" data-v="${ds}">${dayName(ds)}</button>`}).join('')}</div>
+  <div class="slots t4">${times.map(t=>{const tm=+t.slice(0,2)*60+ +t.slice(3);const past=d.date===TODAY&&tm<S.min;const bk=S.cbooked[d.ch+'|'+d.date+'|'+t];return `<button class="slot ${d.time===t?'on':''}" data-a="cdt" data-v="${t}" ${past||bk?'disabled':''}>${t}</button>`}).join('')}</div>`}
+  <h3 style="margin:16px 0 8px">¿Hasta cuánto?</h3><div class="duo"><button class="${d.target===.8?'on':''}" data-a="cdg" data-v=".8">80 % · más rápido</button><button class="${d.target===1?'on':''}" data-a="cdg" data-v="1">100 % · viaje largo</button></div>
+  <label class="field" for="cSoc" style="margin-top:12px">Batería actual aproximada: <b id="socv" style="color:var(--ink)">${Math.round(d.soc*100)} %</b><input id="cSoc" type="range" min="5" max="75" step="5" value="${Math.round(d.soc*100)}" data-k="soc" style="min-height:30px;padding:0;accent-color:var(--green)"></label>
+  <h3 style="margin:16px 0 8px">¿Cómo pagás?</h3><div class="form">${[['prepago',`Bolsa prepagada · te quedan ${fmt(S.wallet,1)} kWh`],['expensa','Cargar a mi cuenta de expensas'],['qr','QR interoperable al terminar'],['card','Tarjeta al terminar (proveedor autorizado)']].map(p=>`<button class="opt ${d.pay===p[0]?'on':''}" data-a="cdp" data-v="${p[0]}"><span class="rd"></span><span><b>${p[1]}</b></span><span></span></button>`).join('')}</div>
+  ${d.pay==='prepago'&&S.wallet<e.kwh?`<p class="mute" style="margin-top:8px">Tu bolsa no alcanza: lo que falte (${fmt(e.kwh-S.wallet,1)} kWh) se carga a tu cuenta a Bs ${fmt(TAR)}/kWh. <button class="btn sm" data-a="push" data-v="packs">Recargar bolsa</button></p>`:''}
+  <div class="card" style="margin-top:14px"><dl class="sum"><dt>Energía estimada</dt><dd>${fmt(e.kwh,1)} kWh</dd><dt>Tiempo estimado</dt><dd>${dur(e.mins)}</dd>${nowS?'':`<dt>Termina cerca de las</dt><dd>${d.time?hh((+d.time.slice(0,2)*60+ +d.time.slice(3))+e.mins):'–'}</dd>`}<dt>Avisos</dt><dd>al 80 % y al terminar</dd><dt class="tot">${d.pay==='prepago'?'Se descuenta de tu bolsa':'Costo estimado'}</dt><dd class="tot">${d.pay==='prepago'?fmt(Math.min(e.kwh,S.wallet),1)+' kWh':bs(price)}</dd></dl></div>
+  <button class="btn cy blk" style="margin-top:14px" data-a="cconf" ${(!nowS&&!d.time)||!d.ch?'disabled':''}>${nowS?svgI('bolt')+'Escaneá el QR del cargador y empezá':d.time?'Confirmar reserva':'Elegí una hora'}</button>
+  <p class="mute center" style="margin-top:8px">${nowS?'Simulación: en producción el cargador se habilita por OCPP al validar tu QR.':'Tu turno se guarda 15 minutos; te avisamos antes.'}</p></div><div style="height:24px"></div>`};
+P.packs=()=>`${hdr('Promos de carga')}<div class="pad"><div class="card" style="background:linear-gradient(120deg,#0e3626,#18764a);color:#fff;border:0"><span style="opacity:.9;font-size:13px">Tu bolsa prepagada</span><div class="money" style="color:#fff">${fmt(S.wallet,1)} kWh</div><span style="opacity:.9;font-size:13px">Se usa sola cuando elegís “bolsa prepagada” al cargar</span></div>
+  <h3 style="margin:18px 0 10px">Packs disponibles</h3><div class="packs">${PACKS.map(p=>`<button class="pack" data-a="buypack" data-v="${p.id}"><span class="k" style="background:${p.col}">${p.kwh}<small>kWh</small></span><span><b>${p.n}</b><br><span class="mute">${p.d}</span><br><span class="chip c-ok" style="margin-top:4px">Ahorrás ${bs(p.kwh*TAR-p.price)}</span></span><span class="pr"><b>${bs(p.price)}</b><span class="mute">${fmt(p.price/p.kwh)}/kWh</span></span></button>`).join('')}</div>
+  <p class="mute" style="margin-top:12px">Precios de ejemplo para el prototipo. El Pack Mediodía Solar vale solo de 10:00 a 15:00. La bolsa no vence en 6 meses.</p></div><div style="height:24px"></div>`;
+
+/* ---------- Reservas ---------- */
+P.reservas=()=>`<div class="big"><h1>Reservá</h1><p>Pa’l cumple, la churrasqueada o la reunión familiar</p></div>
+  <div class="list">${Object.keys(AREAS).map(k=>{const a=AREAS[k];return `<button class="space" style="width:100%" data-a="area" data-v="${k}"><div class="ph" style="height:170px">${spacePic(k)}</div><div class="t"><div class="row"><b>${a.n}</b><span class="chip">${a.price?bs(a.price):'Sin costo'}</span></div><span class="mute">${a.desc} Hasta ${a.cap} personas.</span></div></button>`}).join('')}</div>
+  ${S.myRes.length?`<div class="sec"><h3>Mis reservas</h3></div><div class="list">${S.myRes.map(r=>`<button class="item" data-a="respass" data-v="${r.id}"><span class="ico" style="color:var(--pink)">${svgI('cake')}</span><span><b>${AREAS[r.area].n}</b><small>${longDate(r.date)} · ${r.slot}</small></span><span class="chip c-ok">Confirmada</span></button>`).join('')}</div>`:''}<div style="height:24px"></div>`;
+P.reservar=()=>{const r=S.resDraft,a=AREAS[r.area];const [y,m]=[r.y,r.m];const first=new Date(Date.UTC(y,m,1)).getUTCDay(),dim=new Date(Date.UTC(y,m+1,0)).getUTCDate();const off=(first+6)%7;
+  let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
+  for(let d=1;d<=dim;d++){const ds=iso(y,m,d),n=a.slots.filter(s=>S.booked[r.area+'|'+ds+'|'+s]).length,past=ds<TODAY;const cls=past?'':n===0?'free':n<a.slots.length?'par':'full';cells+=`<button ${past||n===a.slots.length?'disabled':''} class="${cls} ${r.date===ds?'sel':''}" data-a="rday" data-v="${ds}" aria-label="${longDate(ds)}">${d}</button>`}
+  const canPrev=y*12+m>2026*12+10,canNext=y*12+m<2027*12+1,ph=S.photos[r.area]||[];
+  return `${hdr(a.n)}<div class="pad"><div class="space" style="width:100%;cursor:default"><div class="ph" style="height:180px">${spacePic(r.area)}</div></div>
+  <div class="gal">${ph.map((p,i)=>`<div><img src="${p}" alt="Foto ${i+1} de ${esc(a.n)}"></div>`).join('')}<label for="phIn">${svgI('camera').replace('<svg','<svg style="width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8"')}<span>Agregar fotos reales del espacio</span><input id="phIn" type="file" accept="image/*" multiple data-area="${r.area}"></label></div>
+  <p class="mute" style="margin:6px 0 14px">Las fotos quedan guardadas en este navegador para la demostración.</p>
+  <div class="cal"><div class="row" style="margin-bottom:8px"><button class="ib" data-a="rmon" data-v="-1" ${canPrev?'':'disabled'} aria-label="Mes anterior">${svgI('back')}</button><b style="font-family:'Plus Jakarta Sans';font-size:16px">${cap1(MON[m])} ${y}</b><button class="ib" data-a="rmon" data-v="1" ${canNext?'':'disabled'} aria-label="Mes siguiente" style="transform:scaleX(-1)">${svgI('back')}</button></div><div class="wd">${['L','M','M','J','V','S','D'].map(x=>`<span>${x}</span>`).join('')}</div><div class="days">${cells}</div><div class="row mute" style="margin-top:8px;justify-content:flex-start;gap:12px;font-size:12px;flex-wrap:wrap"><span><span class="chip c-ok">●</span> Libre</span><span><span class="chip c-wait">●</span> Un turno libre</span><span><span class="chip c-red">●</span> Lleno</span></div></div>
+  ${r.date?`<h3 style="margin:16px 0 8px">${cap1(longDate(r.date))}</h3><div class="slots">${a.slots.map(s=>{const bk=S.booked[r.area+'|'+r.date+'|'+s];return `<button class="slot ${r.slot===s?'on':''}" data-a="rslot" data-v="${s}" ${bk?'disabled':''}>${s}${bk?'<br><span class="mute">Ocupado</span>':''}</button>`}).join('')}</div>
+  <div class="form" style="margin-top:14px"><label class="field" for="rMot">Motivo<select id="rMot" data-k="motivo">${['Cumpleaños','Churrasqueada','Reunión familiar','Otro'].map(x=>`<option ${r.motivo===x?'selected':''}>${x}</option>`).join('')}</select></label><label class="field" for="rInv">Invitados (máximo ${a.cap})<input id="rInv" type="number" min="1" max="${a.cap}" value="${r.inv}" data-k="inv" inputmode="numeric"></label><label class="field" for="rHon">${r.motivo==='Cumpleaños'?'¿De quién es el cumple?':'Nombre del evento'}<input id="rHon" data-k="hon" value="${esc(r.hon)}" placeholder="${r.motivo==='Cumpleaños'?'Ej. Sofía, 8 años':'Ej. Almuerzo familiar'}"></label>
+  <span class="field">¿Cómo pagás la reserva?</span>${[['expensa','A mi cuenta de expensas'],['qr','QR interoperable ahora'],['card','Tarjeta ahora']].map(p=>`<button class="opt ${r.pay===p[0]?'on':''}" data-a="rpay" data-v="${p[0]}"><span class="rd"></span><span><b>${p[1]}</b></span><span></span></button>`).join('')}
+  <label class="chk"><input type="checkbox" data-k="ok" ${r.ok?'checked':''}> Acepto el reglamento del área y la devolución de la garantía tras la inspección</label></div>
+  <div class="card" style="margin-top:14px"><dl class="sum"><dt>Tarifa de uso</dt><dd>${a.price?bs(a.price):'Sin costo'}</dd><dt>Garantía (se devuelve)</dt><dd>${a.dep?bs(a.dep):'–'}</dd><dt>Cancelás con menos de 24 h</dt><dd>50 % de la tarifa</dd><dt class="tot">Total</dt><dd class="tot">${bs(a.price)}</dd></dl></div>
+  <button class="btn pri blk" style="margin-top:14px" data-a="rconf" ${r.slot?'':'disabled'}>${r.slot?'Confirmar reserva':'Elegí un turno'}</button>`:`<p class="mute center" style="margin-top:14px">Elegí una fecha en el calendario.</p>`}</div><div style="height:24px"></div>`};
+
+/* ---------- Agenda, más, servicios, paquetes, visitas, cámaras ---------- */
+P.agenda=()=>{const f=S.agf;const ev=S.events.filter(e=>e.d>=TODAY&&(f==='todo'||(f==='act'&&(e.kind==='actividad'||e.kind==='verde'))||(f==='avisos'&&(e.kind==='aviso'||e.kind==='asamblea'))||(f==='mios'&&(e.going||e.kind==='mio'||e.kind==='carga')))).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+  const g={};ev.forEach(e=>(g[e.d]=g[e.d]||[]).push(e));
+  return `${hdr('Agenda del condominio')}<div class="seg">${[['todo','Todo'],['act','Actividades'],['avisos','Avisos'],['mios','Mi agenda']].map(x=>`<button class="${f===x[0]?'on':''}" data-a="agf" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
+  ${Object.keys(g).map(d=>`<div class="sec" style="margin-top:8px"><h3 style="font-size:15px">${dayName(d)}${d===TODAY||d===addD(TODAY,1)?' · '+longDate(d):''}</h3></div><div class="list">${g[d].map(evItem).join('')}</div>`).join('')||'<p class="note center">Nada por aquí todavía.</p>'}<div style="height:24px"></div>`};
+P.mas=()=>`<div class="big"><h1>Más</h1><p>${esc(S.user.name)} · Casa ${S.user.unit}</p></div><div class="list">
+  ${[['agenda','agenda','Agenda del condominio','Actividades, avisos y asambleas'],['verde','leaf','Verde Toborochi','Carbono capturado y adopción de árboles'],['changos','kid','Rincón de los changos','Videos, juegos y normas pa’ changos y jóvenes'],['servicios','serv','Servicios pa’ tu casa','Lavandería, limpieza, jardinería y más'],['paquetes','box','Paquetes y delivery',pendPk()?pendPk()+' en portería':'Sin pendientes'],['visitas','visit','Visitas','Códigos QR temporales'],['camaras','cam','Cámaras','5 cámaras de áreas comunes'],['notas','bell','Notificaciones',unread()?unread()+' sin leer':'Al día'],['perfil','user','Mi perfil','Unidad, vehículos y avisos']].map(x=>`<button class="item" data-a="push" data-v="${x[0]}"><span class="ico">${svgI(x[1])}</span><span><b>${x[2]}</b><small>${x[3]}</small></span><span class="mute">›</span></button>`).join('')}</div>
+  <div class="card" style="margin:16px"><div class="row"><span><b>Portería 24 horas</b><br><span class="mute">Interno 100 · te atienden ahorita</span></span><button class="btn sm pri" data-a="callgate">Llamar</button></div></div>`;
+P.servicios=()=>`${hdr('Servicios')}<div class="list">${Object.keys(SERV).map(k=>{const s=SERV[k];return `<button class="item" data-a="svc" data-v="${k}"><span class="ico" style="color:var(--green)">${svgI(s.ic)}</span><span><b>${s.n}</b><small>${esc(s.prov)} · ${s.p?'desde '+bs(s.p):'cotización'} ${s.u}</small></span><span class="mute">›</span></button>`}).join('')}</div>
+  <div class="sec"><h3>Mis pedidos</h3></div><div class="list">${S.services.map(r=>`<div class="item static"><span class="ico">${svgI(SERV[r.svc].ic)}</span><span><b>${SERV[r.svc].n}</b><small>${shortD(r.date)} ${r.time} · ${esc(r.prov)}</small></span><span>${r.st==='Completado'?`<span class="chip c-ok">${r.rate?'★ '+r.rate:'Completado'}</span>`:`<span class="chip ${r.st==='Confirmado'?'c-info':'c-wait'}">${r.st}</span>`}${r.st==='Confirmado'?`<br><button class="btn sm" style="margin-top:6px" data-a="svcdone" data-v="${r.id}">Calificar</button>`:''}</span></div>`).join('')}</div>
+  <p class="note">Proveedores de ejemplo habilitados por la administración. Se paga al completar, a tu cuenta.</p><div style="height:24px"></div>`;
+P.paquetes=()=>`${hdr('Paquetes y delivery')}<div class="pad"><button class="btn pri blk" data-a="deliv">Autorizar un delivery</button></div>
+  <div class="list" style="margin-top:12px">${S.pkgs.map(p=>`<div class="item static"><span class="ico" style="color:${p.st==='portería'?'var(--sun)':'var(--mute)'}">${svgI('box')}</span><span><b>${esc(p.desc)}</b><small>${esc(p.at)} · ${esc(p.by)}</small></span><span>${p.st==='portería'?`<button class="btn sm pri" data-a="pkg" data-v="${p.id}">Retirar</button>`:p.st==='delivery'?'<span class="chip c-info">Autorizado</span>':'<span class="chip c-ok">Entregado</span>'}</span></div>`).join('')}</div>
+  <p class="note">Portería saca foto de cada paquete al recibirlo. Mostrá tu código en la caseta pa’ retirarlo.</p>`;
+P.visitas=()=>`${hdr('Visitas')}<div class="pad"><button class="btn pri blk" data-a="visit">Autorizar una visita</button></div><div class="list" style="margin-top:12px">${S.visits.map(v=>`<button class="item" data-a="vqr" data-v="${v.id}"><span class="ico" style="color:var(--cyan)">${svgI('qr')}</span><span><b>${esc(v.name)}</b><small>${v.type} · ${esc(v.when)} · vigencia ${esc(v.valid)}</small></span><span class="chip c-info">${v.st}</span></button>`).join('')}</div>`;
+P.camaras=()=>`${hdr('Cámaras')}<div class="cams">${CAMS.map((c,i)=>`<button class="cam ${i===0?'wide':''}" data-a="cam" data-v="${c[0]}" aria-label="Ver ${c[1]}">${camScene(c[0])}<span class="live">En vivo</span><span class="ov"><span><b>${c[1]}</b>${c[2]}</span><span data-live="ts">${hh(S.min)}:${String(S.sec).padStart(2,'0')}</span></span></button>`).join('')}</div>
+  <p class="note">Solo áreas comunes. Imágenes simuladas: en producción el video llega cifrado desde el grabador del condominio y cada visualización queda registrada.</p><div style="height:24px"></div>`;
+P.cam=k=>{const c=CAMS.find(x=>x[0]===k);return `${hdr(c[1])}<div class="camfull">${camScene(k)}<span class="live">En vivo</span><span class="ov" style="position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;color:#fff;font-size:13px;text-shadow:0 1px 3px #000c"><span>${c[2]}</span><span data-live="ts">${TODAY} ${hh(S.min)}:${String(S.sec).padStart(2,'0')}</span></span></div>
+  <div class="pad" style="margin-top:16px;display:grid;gap:10px"><button class="btn pri blk" data-a="callgate">${svgI('phone')}Hablar con portería</button><button class="btn blk" data-a="incident">Reportar algo en esta cámara</button></div>`};
+P.notas=()=>{S.notes.forEach(n=>n.read=true);setTimeout(renderTabs,0);return `${hdr('Notificaciones')}<div class="list">${S.notes.map(n=>`<div class="item static"><span class="ico">${svgI(n.k)}</span><span><b style="font-weight:500">${esc(n.m)}</b><small>${n.t}</small></span><span></span></div>`).join('')}</div>`};
+P.perfil=()=>`${hdr('Mi perfil')}<div class="pad"><div class="card"><b style="font-size:17px">${esc(S.user.name)}</b><p class="mute" style="margin:4px 0 10px">Propietaria · Casa ${S.user.unit} · ${S.user.condo}</p><dl class="sum"><dt>Coeficiente</dt><dd>${fmt(S.user.coef,3)} %</dd><dt>Auto</dt><dd>${S.veh.auto.n} · ${S.veh.auto.plate}</dd><dt>Moto</dt><dd>${S.veh.moto.plate}</dd><dt>Cargador privado</dt><dd>EV-05 · 7 kW</dd><dt>Changos registrados</dt><dd>${S.user.kids.map(k=>k.n+' ('+k.age+')').join(', ')}</dd></dl></div>
+  <h3 style="margin:18px 0 8px">Avisos que querés recibir</h3><div class="card" style="display:grid;gap:12px">${[['pagos','Pagos y vencimientos'],['paquetes','Paquetes y delivery'],['agenda','Actividades y asambleas'],['ev','Carga de auto y moto'],['verde','Riego de mi árbol adoptado'],['seguridad','Alertas de seguridad']].map(p=>`<div class="row"><span>${p[1]}</span><button class="toggle ${S.prefs[p[0]]?'on':''}" data-a="pref" data-v="${p[0]}" aria-pressed="${S.prefs[p[0]]}" aria-label="${p[1]}"></button></div>`).join('')}</div></div><div style="height:24px"></div>`;
+
+/* ---------- Verde Toborochi ---------- */
+function treeTotal(){return INV.reduce((a,x)=>a+x[2]*SP[x[1]].f,0)+S.trees.length*5}
+P.verde=()=>{const t=treeTotal(),sol=SOLAR.reduce((a,b)=>a+b,0)*EF,areas={};INV.forEach(x=>{areas[x[0]]=(areas[x[0]]||0)+x[2]*SP[x[1]].f});const mx=Math.max(...Object.values(areas));const nT=INV.reduce((a,x)=>a+x[2],0);
+  const mm=Math.max(...SOLAR.map(v=>v*EF+t/12000));
+  return `${hdr('Verde Toborochi')}<div class="co2"><svg class="lf" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2">${I.leaf}</svg><span style="font-size:13px;opacity:.9">Captura estimada de los árboles</span><div class="money">${fmt(t/1000,1)} t CO₂/año</div><span style="font-size:13px;opacity:.9">${nT} árboles en áreas comunes · 8 especies nativas</span>
+  <div class="row" style="margin-top:14px;gap:10px;align-items:stretch"><div style="flex:1;background:#ffffff1f;border-radius:16px;padding:10px"><span style="font-size:12px;opacity:.9">Evitado por el techo solar en 2026</span><br><b style="font:800 20px 'Plus Jakarta Sans'">${fmt(sol,1)} t CO₂</b></div><div style="flex:1;background:#ffffff1f;border-radius:16px;padding:10px"><span style="font-size:12px;opacity:.9">Equivale a</span><br><b style="font:800 20px 'Plus Jakarta Sans'">${fmt((t/1000+sol)/2.3,0)} autos</b><br><span style="font-size:11px;opacity:.85">un año sin circular, aprox.</span></div></div></div>
+  <div class="sec"><h3>Por área común</h3></div><div class="card" style="margin:0 16px"><div class="bars">${Object.keys(areas).map(a=>`<div class="bar"><span>${a}</span><div class="tr"><i style="width:${areas[a]/mx*100}%;background:var(--green)"></i></div><span style="white-space:nowrap;font-variant-numeric:tabular-nums">${fmt(areas[a],0)} kg</span></div>`).join('')}</div></div>
+  <div class="sec"><h3>Mes a mes · 2026</h3></div><div class="card" style="margin:0 16px"><div class="mbars">${SOLAR.map(v=>`<div><i style="height:${(t/12000)/mm*100}%;background:var(--green)"></i><i style="height:${v*EF/mm*100}%;background:var(--sun)"></i></div>`).join('')}</div><div class="mlab">${['E','F','M','A','M','J','J','A','S','O','N'].map(x=>`<span>${x}</span>`).join('')}</div><div class="row mute" style="justify-content:flex-start;gap:14px;margin-top:8px;font-size:12px"><span><span class="chip c-ok">■</span> Árboles</span><span><span class="chip c-wait">■</span> Solar evitado</span></div></div>
+  <div class="sec"><h3>Adoptá un árbol con tus changos</h3></div>
+  <div class="list">${S.trees.map(tr=>{const sp=SP[tr.sp],dd=daysBetween(tr.water,TODAY),th=Math.min(1,dd/5),h=tr.h[tr.h.length-1].v;return `<button class="item" data-a="tree" data-v="${tr.id}" style="grid-template-columns:72px minmax(0,1fr) auto"><span class="tv" style="width:72px;height:80px;border-radius:16px;background:linear-gradient(#e2f3e8,#c2e4cd);display:grid;place-items:end center;overflow:hidden">${treeArt(tr.sp,h)}</span><span><b>${sp.n} · ${tr.id}</b><small>${tr.area} · ${fmt(h,2)} m</small><small>${tr.kid?'Lo cuida '+esc(tr.kid):'Esperando guardián'}</small><span class="thirst"><i style="width:${Math.max(8,(1-th)*100)}%;background:${th>.6?'var(--red)':th>.3?'var(--sun)':'var(--cyan)'}"></i></span></span><span class="chip ${tr.kid?'c-ok':'c-pink'}">${tr.kid?'Adoptado':'Adoptar'}</span></button>`}).join('')}</div>
+  <div class="card" style="margin:14px 16px 0"><b>Especies del condominio</b><div style="display:grid;gap:6px;margin-top:8px">${Object.keys(SP).map(k=>`<div class="row" style="font-size:13px"><span><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${SP[k].col};margin-right:6px"></span>${SP[k].n} <i class="mute">${SP[k].sci}</i></span><span style="font-variant-numeric:tabular-nums;white-space:nowrap">${SP[k].f} kg/año</span></div>`).join('')}</div></div>
+  <p class="note">Estimación con factores ilustrativos por especie y árbol adulto; los árboles jóvenes se cuentan a 5 kg/año. Debe calibrarse con un inventario forestal (diámetro, altura y ecuaciones alométricas). Es un registro de gestión ambiental: no constituye créditos de carbono verificados. El factor de la red (${EF} kg CO₂/kWh) es un valor de ejemplo.</p><div style="height:24px"></div>`};
+P.tree=id=>{const tr=S.trees.find(x=>x.id===id),sp=SP[tr.sp],h=tr.h[tr.h.length-1].v,dd=daysBetween(tr.water,TODAY);const mxh=Math.max(...tr.h.map(x=>x.v))*1.15;
+  return `${hdr(sp.n+' '+tr.id)}<div class="pad"><div class="card" style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center"><span style="width:110px;height:120px;border-radius:20px;background:linear-gradient(#e2f3e8,#c2e4cd);display:grid;place-items:end center;overflow:hidden">${treeArt(tr.sp,h).replace('width="72" height="80"','width="110" height="120"')}</span><span><b style="font:800 19px 'Plus Jakarta Sans'">${sp.n}</b><br><i class="mute">${sp.sci}</i><br><span class="mute">${tr.area} · plantado ${tr.pl}</span><br><span class="chip ${dd>3?'c-red':'c-info'}" style="margin-top:6px">${dd===0?'Regado hoy':dd===1?'Regado ayer':'Sin agua hace '+dd+' días'}</span></span></div>
+  ${tr.kid?`<div class="card" style="margin-top:12px;background:linear-gradient(130deg,#fff6d6,#fde7f1);border:0;color:#1d2426"><div class="row"><span><span style="font-size:12px;font-weight:700;color:#7d5900">Carnet de guardián</span><br><b style="font:800 20px 'Plus Jakarta Sans'">${esc(tr.kid)}</b><br><span style="font-size:13px">Guardián del ${sp.n.toLowerCase()} ${tr.id}</span></span><span style="width:64px;height:64px">${animSvg(tr.sp==='toborochi'?'toborochi':'tajibo')}</span></div></div>`:`<div class="card" style="margin-top:12px"><b>Adoptá este árbol</b><p class="mute" style="margin:4px 0 10px">Tu chango será su guardián: lo riega, le pone hojarasca, lo mide cada mes y gana puntos.</p><div class="form"><label class="field" for="adK">¿Quién lo va a cuidar?<select id="adK">${S.user.kids.map(k=>`<option>${esc(k.n)}</option>`).join('')}</select></label><label class="field" for="adN">Ponele un nombre al árbol (opcional)<input id="adN" placeholder="Ej. Florcita"></label><button class="btn pri blk" data-a="adopt" data-v="${tr.id}">${svgI('tree')}Adoptar</button></div></div>`}
+  <h3 style="margin:18px 0 8px">Cuidados de hoy</h3><div class="form">${[['regar','drop','Regar','10 litros al pie · cada 3 días si no llueve',10],['hojas','leaf','Poner hojarasca','Guarda la humedad del suelo',15],['plagas','alert','Revisar hojas','¿Hay hormigas o manchas?',5]].map(c=>`<button class="opt" data-a="care" data-v="${tr.id}|${c[0]}" ${tr.kid?'':'disabled'}><span class="ico" style="width:40px;height:40px;color:var(--green)">${svgI(c[1])}</span><span><b>${c[2]}</b><br><span class="mute">${c[3]}</span></span><span class="chip c-ok">+${c[4]}</span></button>`).join('')}
+  <div class="opt" style="cursor:default"><span class="ico" style="width:40px;height:40px;color:var(--green)">${svgI('tree')}</span><span><b>Medir altura</b><div class="row" style="margin-top:6px;gap:6px"><input id="mH" type="number" step="0.01" min="0.1" max="20" placeholder="m" style="min-height:40px" ${tr.kid?'':'disabled'}><button class="btn sm pri" data-a="measure" data-v="${tr.id}" ${tr.kid?'':'disabled'}>Guardar</button></div></span><span class="chip c-ok">+20</span></div>
+  <label class="opt" for="tPh" style="${tr.kid?'':'opacity:.5;pointer-events:none'}"><span class="ico" style="width:40px;height:40px;color:var(--green)">${svgI('camera')}</span><span><b>Sacarle una foto</b><br><span class="mute">Pa’ ver cómo crece</span></span><span class="chip c-ok">+10</span><input id="tPh" type="file" accept="image/*" data-tree="${tr.id}" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
+  ${tr.photo?`<img src="${tr.photo}" alt="Foto del árbol" style="width:100%;border-radius:18px;margin-top:12px">`:''}
+  <h3 style="margin:18px 0 8px">Cómo va creciendo</h3><div class="card"><div style="display:flex;align-items:flex-end;gap:10px;height:110px">${tr.h.map(x=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px"><span style="font-size:12px;font-weight:700;white-space:nowrap">${fmt(x.v,2)} m</span><i style="display:block;width:100%;max-width:38px;height:${x.v/mxh*80}px;border-radius:8px 8px 3px 3px;background:var(--green)"></i><span class="mute" style="font-size:11px">${shortD(x.d)}</span></div>`).join('')}</div></div>
+  <h3 style="margin:18px 0 8px">Bitácora</h3><div class="led" style="margin:0">${tr.log.map(l=>`<div><span>${esc(l.a)}</span><b class="neg">+${l.p}</b><small>${shortD(l.d)}</small><small></small></div>`).join('')||'<div><span class="mute">Todavía sin cuidados registrados.</span><b></b></div>'}</div></div><div style="height:24px"></div>`};
+
+/* ---------- Rincón de los changos ---------- */
+const VIDEOS={
+  normas:{t:'Las normas del condominio en un ratito',for:'changuito',min:'1 min',col:'#18764a',sc:[['plaza','¡Hola, changos! Soy Tobo, el toborochi. Te cuento cómo convivimos en el condominio.'],['bici','En bici y en patineta, despacito: en las calles internas máximo 10 km por hora.'],['pool','A la piscina siempre con un adulto. Ducha antes de entrar, ¡y nada de correr en el borde!'],['night','Después de las 22:00 bajamos el volumen: los vecinos descansan.'],['trash','La basura va en su lugar, separada. ¡El condominio limpio es más lindo, pues!']]},
+  jichi:{t:'El jichi y el agua',for:'changuito',min:'1 min',col:'#06839a',sc:[['curichi','Cuentan los abuelos que el jichi cuida los curichis, los pozos y los ríos.'],['drop','Si desperdiciamos el agua, el jichi se va… y el agua se seca.'],['tap','Cerrá la pila mientras te cepillás los dientes: ahorrás hasta 12 litros.'],['tree','El agua de lluvia riega los árboles del condominio. ¡Ayudá al jichi cuidándolos!']]},
+  carga:{t:'¿Por qué cargamos al 80 %?',for:'joven',min:'1 min',col:'#1d5bc9',sc:[['bat','La batería de un auto eléctrico es como un vaso: al principio se llena rápido.'],['curve','Pasando el 80 %, el auto baja la potencia para cuidar las celdas; cada punto cuesta más tiempo.'],['share','Cargar al 80 % libera el cargador más pronto pa’ los vecinos.'],['sun','Y si cargás al mediodía, usás la energía del techo solar del condominio.']]},
+  convivencia:{t:'Convivencia: mascotas, ruido y espacios comunes',for:'joven',min:'1 min',col:'#cf3d84',sc:[['dog','Las mascotas pasean con correa y recogemos lo que dejan.'],['night','Música fuerte, solo hasta las 22:00. El respeto también se escucha.'],['vote','Desde los 16 podés participar en la asamblea juvenil y proponer ideas.'],['plaza','Los espacios comunes son de todos: cuidalos como cuidás tu casa.']]}
+};
+function vidScene(k,col){
+  const base=`<rect width="320" height="200" fill="#bfe8ef"/><rect y="150" width="320" height="50" fill="#43a96a"/>`;
+  const tobo=`<g class="bob"><path d="M60 170 C52 140 66 120 58 96" stroke="#8b9878" stroke-width="14" fill="none" stroke-linecap="round"/><ellipse cx="60" cy="150" rx="12" ry="20" fill="#8b9878"/><circle cx="56" cy="138" r="2.5" fill="#222"/><circle cx="66" cy="138" r="2.5" fill="#222"/><path d="M55 146 q6 5 12 0" stroke="#222" stroke-width="2" fill="none"/>${[...Array(12)].map((_,i)=>`<circle cx="${58+Math.cos(i/12*6.28)*24}" cy="${84+Math.sin(i/12*6.28)*15}" r="${8+(i%3)*2}" fill="${['#e0559a','#f08cbd','#c9407f'][i%3]}"/>`).join('')}</g>`;
+  const A={
+   plaza:base+tobo+`<rect x="150" y="96" width="140" height="56" fill="#f4f0e6"/><rect x="142" y="90" width="156" height="8" fill="#40474a"/>${[0,1,2,3].map(i=>`<path d="M${152+i*34} 88 l30 0 l-4 -12 l-30 0z" fill="#1d5bc9"/>`).join('')}`,
+   bici:base+`<rect y="150" width="320" height="50" fill="#9c9a94"/><g class="drive" style="animation-duration:6s"><circle cx="0" cy="170" r="14" fill="none" stroke="#222" stroke-width="4"/><circle cx="44" cy="170" r="14" fill="none" stroke="#222" stroke-width="4"/><path d="M0 170 l18 -24 h18 l8 24 M18 146 l-4 -10" stroke="#cf3d84" stroke-width="4" fill="none"/><circle cx="26" cy="116" r="8" fill="#6b4a32"/><rect x="22" y="124" width="10" height="20" rx="4" fill="#f5c142"/></g><g transform="translate(250 90)"><circle r="28" fill="#fff" stroke="#c03a22" stroke-width="7"/><text y="9" text-anchor="middle" font-size="26" font-weight="800" fill="#222">10</text></g>`,
+   pool:base+spaceSvg('piscina').replace(/^<svg[^>]*>|<\/svg>$/g,'').replace('<rect width="320" height="200" fill="#8fd0ea"/>',''),
+   night:`<rect width="320" height="200" fill="#16234a"/><circle cx="260" cy="44" r="20" fill="#ffe08a"/><circle cx="268" cy="38" r="18" fill="#16234a"/>${[...Array(18)].map((_,i)=>`<circle cx="${(i*53)%320}" cy="${(i*29)%110}" r="1.5" fill="#fff" class="pulse"/>`).join('')}<rect x="60" y="100" width="200" height="70" fill="#2a3560"/><rect x="80" y="116" width="34" height="24" fill="#ffe08a"/><rect x="200" y="116" width="34" height="24" fill="#3a4677"/><rect y="170" width="320" height="30" fill="#1b4d33"/><text x="160" y="80" text-anchor="middle" font-size="30" font-weight="800" fill="#fff">22:00</text>`,
+   trash:base+[['#18764a','Orgánico'],['#1d5bc9','Reciclable'],['#5b6266','No reciclable'],['#c03a22','Pilas']].map((b,i)=>`<g transform="translate(${30+i*70} 96)"><rect width="54" height="60" rx="8" fill="${b[0]}"/><rect x="-4" y="-8" width="62" height="10" rx="4" fill="${b[0]}"/><text x="27" y="38" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">${b[1]}</text></g>`).join(''),
+   curichi:`<rect width="320" height="200" fill="#bfe8ef"/><rect y="110" width="320" height="90" fill="#43a96a"/><ellipse cx="170" cy="160" rx="120" ry="28" fill="#1ea3c6"/><g class="shim"><path d="M90 160 h40 M170 152 h50 M200 170 h40" stroke="#c7f3ff" stroke-width="3"/></g><g class="bob" transform="translate(160 120)"><ellipse cx="0" cy="20" rx="22" ry="12" fill="#2a7a8c" opacity=".9"/><circle cx="-6" cy="14" r="3" fill="#fff"/><circle cx="6" cy="14" r="3" fill="#fff"/><path d="M-22 20 q-20 -10 -30 4 M22 20 q20 -10 30 4" stroke="#2a7a8c" stroke-width="5" fill="none"/></g>`,
+   drop:`<rect width="320" height="200" fill="#f2e2b8"/><path d="M0 150 Q80 140 160 152 T320 148 V200 H0Z" fill="#c9a46b"/><path d="M160 40 C190 80 200 100 200 120 A40 40 0 0 1 120 120 C120 100 130 80 160 40Z" fill="#1ea3c6" class="bob"/><path d="M100 168 l10 -6 l8 8 l12 -10" stroke="#8a6a3a" stroke-width="3" fill="none"/>`,
+   tap:`<rect width="320" height="200" fill="#e8f6f9"/><rect x="80" y="40" width="160" height="16" rx="8" fill="#9aa4a8"/><rect x="150" y="56" width="20" height="30" fill="#9aa4a8"/><g class="pulse"><path d="M160 92 c-6 10 -6 16 0 16 c6 0 6 -6 0 -16z" fill="#1ea3c6"/></g><rect x="90" y="130" width="140" height="40" rx="14" fill="#fff" stroke="#cfd8dc" stroke-width="3"/><text x="160" y="156" text-anchor="middle" font-size="16" font-weight="800" fill="#18764a">−12 litros</text>`,
+   tree:base+[0,1,2].map(i=>`<g transform="translate(${70+i*90} 150)"><rect x="-4" y="-50" width="8" height="50" fill="#7d6a4e"/><circle cx="0" cy="-60" r="26" fill="${['#9b59b6','#f5c142','#e0559a'][i]}"/></g>`).join('')+`<g class="pulse">${[...Array(12)].map((_,i)=>`<line x1="${(i*29)%320}" y1="${(i*17)%60}" x2="${(i*29)%320-6}" y2="${(i*17)%60+14}" stroke="#1ea3c6" stroke-width="2"/>`).join('')}</g>`,
+   bat:`<rect width="320" height="200" fill="#eaf1ff"/><rect x="70" y="60" width="160" height="80" rx="12" fill="none" stroke="#1d2426" stroke-width="6"/><rect x="232" y="84" width="14" height="32" rx="4" fill="#1d2426"/><rect x="80" y="70" width="112" height="60" rx="6" fill="#36d4e7" class="pulse"/><text x="150" y="108" text-anchor="middle" font-size="22" font-weight="800" fill="#0e3626">80 %</text>`,
+   curve:`<rect width="320" height="200" fill="#fff"/><path d="M40 160 H290 M40 160 V30" stroke="#5d6664" stroke-width="2"/><path d="M40 60 H200 Q230 60 250 110 T290 150" stroke="#1d5bc9" stroke-width="5" fill="none"/><line x1="200" y1="30" x2="200" y2="160" stroke="#cf3d84" stroke-dasharray="5 4" stroke-width="2"/><text x="200" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="#cf3d84">80 %</text><text x="50" y="52" font-size="12" fill="#5d6664">potencia</text><text x="290" y="178" text-anchor="end" font-size="12" fill="#5d6664">batería</text>`,
+   share:`<rect width="320" height="200" fill="#6f6d68"/>${[0,1,2].map(i=>`<g><rect x="${40+i*90}" y="40" width="14" height="30" rx="3" fill="#2b3134"/><circle cx="${47+i*90}" cy="50" r="3" fill="#36d4e7" class="blinkc"/><rect x="${30+i*90}" y="90" width="58" height="70" rx="12" fill="${['#e6e1d6','#2f4f8f','#cf3d84'][i]}"/></g>`).join('')}<g class="bob"><circle cx="160" cy="24" r="14" fill="#18764a"/><path d="M153 24 l5 5 9 -10" stroke="#fff" stroke-width="3" fill="none"/></g>`,
+   sun:`<rect width="320" height="200" fill="#9fd3f0"/><circle cx="160" cy="60" r="30" fill="#ffe08a" class="pulse"/>${[0,1,2,3,4].map(i=>`<path d="M${60+i*42} 150 l38 0 l-6 -20 l-38 0z" fill="#1d5bc9" stroke="#9cc0ff"/>`).join('')}<rect y="150" width="320" height="50" fill="#43a96a"/>`,
+   dog:base+`<g class="walk" style="animation-duration:10s"><ellipse cx="0" cy="150" rx="22" ry="11" fill="#b07a46"/><circle cx="20" cy="140" r="9" fill="#b07a46"/><rect x="-16" y="156" width="5" height="14" fill="#8a5a30"/><rect x="10" y="156" width="5" height="14" fill="#8a5a30"/><path d="M26 140 Q50 110 60 100" stroke="#c03a22" stroke-width="2" fill="none"/><circle cx="64" cy="70" r="8" fill="#6b4a32"/><rect x="58" y="78" width="12" height="40" rx="5" fill="#18764a"/><rect x="59" y="116" width="4" height="34" fill="#333"/><rect x="65" y="116" width="4" height="34" fill="#333"/></g>`,
+   vote:`<rect width="320" height="200" fill="#fdf3e4"/><rect x="110" y="70" width="100" height="90" rx="8" fill="#1d5bc9"/><rect x="130" y="64" width="60" height="8" rx="3" fill="#0e3a86"/><g class="bob"><rect x="140" y="30" width="40" height="48" rx="4" fill="#fff" stroke="#cfd8dc"/><path d="M150 54 l7 7 13 -15" stroke="#18764a" stroke-width="4" fill="none"/></g><text x="160" y="124" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">ASAMBLEA</text>`
+  };
+  return `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${A[k]||base}</svg>`;
+}
+const QUIZ={
+  changuito:[
+    {q:'Tu pelota cayó a la piscina y no hay ningún adulto. ¿Qué hacés?',o:['Me tiro a sacarla rapidito','Llamo a un adulto o al guardia','La dejo flotando pa’ siempre'],a:1,e:'¡Bien pues! Sin adulto no se entra a la piscina, ni pa’ sacar la pelota.'},
+    {q:'Terminaste tu jugo en el parque. ¿Dónde va la cajita?',o:['Al pasto, se hace abono','Al basurero de reciclables','Al curichi'],a:1,e:'Las cajitas de jugo van a reciclables. ¡El jichi te lo agradece!'},
+    {q:'Son las 22:30 y querés jugar a la pelota en la cancha.',o:['Juego nomás, pero gritando bajito','Mejor mañana: es hora de descanso','Prendo la música pa’ animarme'],a:1,e:'Después de las 22:00 el condominio descansa. Mañana la cancha te espera.'},
+    {q:'Ves que tu árbol adoptado tiene las hojas caídas y el suelo seco.',o:['Lo riego y aviso a mi guardián adulto','Le arranco las hojas feas','No es mi problema'],a:0,e:'¡Eso es ser guardián del toborochi! Regar y avisar a tiempo lo salva.'},
+    {q:'¿A qué velocidad se anda en bici en las calles del condominio?',o:['Lo más rápido posible','Máximo 10 km por hora','Solo en contramano'],a:1,e:'Despacito: hay changos, mascotas y vecinos caminando.'}],
+  joven:[
+    {q:'Tu familia tiene que cargar el auto y mañana no viajan lejos. ¿Hasta cuánto conviene?',o:['100 %, siempre lleno','80 %: más rápido y cuida la batería','20 % y listo'],a:1,e:'Al 80 % la carga es más rápida, la batería sufre menos y el cargador queda libre pa’ otros.'},
+    {q:'¿Cuándo produce más energía el techo solar del condominio?',o:['A medianoche','Entre las 10:00 y las 15:00','Solo cuando llueve'],a:1,e:'Al mediodía el sol cae más directo. Por eso existe el Pack Mediodía Solar.'},
+    {q:'Querés hacer una fiesta en el salón. ¿Qué es lo correcto?',o:['Reservar por la app y respetar el horario y el aforo','Entrar sin reservar si está vacío','Reservar a nombre de un vecino sin avisarle'],a:0,e:'La reserva, el aforo y la garantía son reglas que nos cuidan a todos.'},
+    {q:'¿Quién decide el presupuesto del condominio?',o:['Solo el guardia','La asamblea de copropietarios','El que más grita'],a:1,e:'La asamblea vota; cada unidad pesa según su coeficiente. Así funciona la democracia del condominio.'},
+    {q:'Un vecino deja la basura fuera de horario y se rompe la bolsa.',o:['Le grito desde la ventana','Lo reporto por la app con respeto','Subo un video burlándome'],a:1,e:'Reportar con respeto resuelve el problema sin pelear. La convivencia se cuida entre todos.'}]
+};
+const WASTE=[['Cáscara de plátano','org','<path d="M30 80 C40 40 70 30 90 30 C80 50 60 80 30 80Z" fill="#f5c142"/><path d="M88 30 l6 -6" stroke="#7d5900" stroke-width="4"/>'],['Botella de plástico','rec','<rect x="44" y="34" width="32" height="62" rx="10" fill="#9fdcf0" stroke="#4aa8c8" stroke-width="3"/><rect x="52" y="22" width="16" height="14" rx="3" fill="#1d5bc9"/>'],['Periódico','rec','<rect x="26" y="34" width="68" height="52" fill="#f1efe8" stroke="#999" stroke-width="2"/><path d="M34 46h52M34 56h52M34 66h30" stroke="#999" stroke-width="3"/>'],['Pila usada','pil','<rect x="46" y="30" width="28" height="60" rx="5" fill="#2b3134"/><rect x="46" y="30" width="28" height="18" rx="5" fill="#c98f00"/><rect x="54" y="24" width="12" height="7" rx="2" fill="#999"/>'],['Restos de comida','org','<ellipse cx="60" cy="72" rx="38" ry="12" fill="#fff" stroke="#ccc" stroke-width="2"/><circle cx="48" cy="66" r="8" fill="#c0392b"/><circle cx="66" cy="64" r="7" fill="#27ae60"/><circle cx="76" cy="70" r="5" fill="#f39c12"/>'],['Lata de refresco','rec','<rect x="42" y="30" width="36" height="60" rx="6" fill="#c03a22"/><rect x="42" y="30" width="36" height="8" rx="3" fill="#bbb"/><rect x="42" y="82" width="36" height="8" rx="3" fill="#bbb"/>'],['Vaso de plastoformo','no','<path d="M38 34 h44 l-8 56 h-28z" fill="#fff" stroke="#bbb" stroke-width="3"/>'],['Pañal usado','no','<path d="M26 40 h68 c0 30 -14 44 -34 44 s-34 -14 -34 -44z" fill="#eef3ff" stroke="#b7c4e0" stroke-width="3"/>'],['Celular viejo','pil','<rect x="42" y="22" width="36" height="70" rx="7" fill="#2b3134"/><rect x="46" y="30" width="28" height="50" rx="3" fill="#7ea8ff"/>']];
+const BINS=[['org','Orgánico','#18764a'],['rec','Reciclable','#1d5bc9'],['no','No reciclable','#5b6266'],['pil','Pilas y electrónicos','#c03a22']];
+const RULES=[['Piscina con un adulto, siempre','pool'],['Bici y patineta despacito, máximo 10 km/h','bici'],['Después de las 22:00, volumen bajito','night'],['La basura, separada y en su lugar','trash'],['Mascotas con correa y recogemos lo que dejan','dog'],['Los árboles se cuidan: no se trepan ni se cortan ramas','tree']];
+const G={vid:null,vi:0,vt:0,play:false,quiz:null,waste:null,mem:null};
+P.changos=()=>{const m=S.kmode;const vids=Object.keys(VIDEOS).filter(k=>VIDEOS[k].for===m);
+  return `<section class="kidhero"><svg viewBox="0 0 392 210" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="392" height="210" fill="#f5a623"/><circle cx="330" cy="40" r="60" fill="#ffd36b"/><path d="M0 170 Q100 140 200 162 T392 150 V210 H0Z" fill="#43a96a"/>${[...Array(8)].map((_,i)=>`<circle cx="${40+i*46}" cy="${170-(i%2)*10}" r="${12+(i%3)*4}" fill="${['#e0559a','#f5c142','#36d4e7','#9b59b6'][i%4]}" opacity=".85"/>`).join('')}</svg><div class="hi"><button class="ib" data-a="back" aria-label="Volver" style="background:#ffffff44;color:#fff;margin-bottom:8px">${svgI('back')}</button><h1>Rincón de los changos</h1><span class="pts">${svgI('star').replace('<svg','<svg style="width:18px;height:18px;stroke:#b88300;fill:#f5c142;stroke-width:1.5"')} ${S.pts} puntos de guardián</span></div></section>
+  <div class="pad" style="margin-top:14px"><div class="duo"><button class="${m==='changuito'?'on':''}" data-a="kmode" data-v="changuito">Changuitos 6–11</button><button class="${m==='joven'?'on':''}" data-a="kmode" data-v="joven">Jóvenes 12–17</button></div></div>
+  <div class="sec"><h3>Videos</h3></div><div class="list">${vids.map(k=>{const v=VIDEOS[k];return `<button class="item" data-a="video" data-v="${k}" style="grid-template-columns:96px minmax(0,1fr) auto"><span style="width:96px;height:62px;border-radius:14px;overflow:hidden;position:relative;display:block">${vidScene(v.sc[0][0])}<span style="position:absolute;inset:0;display:grid;place-items:center"><span style="width:30px;height:30px;border-radius:15px;background:#fffd;display:grid;place-items:center">${svgI('play').replace('<svg','<svg style="width:14px;height:14px;fill:#0e3626;stroke:none"')}</span></span></span><span><b>${v.t}</b><small>Video animado · ${v.min}</small></span><span class="chip c-ok">+30</span></button>`}).join('')}</div>
+  <div class="sec"><h3>Juegos</h3></div><div class="gcards">
+   <button class="gcard" style="background:#cf3d84" data-a="game" data-v="quiz">${svgI('star')}<b>${m==='joven'?'Reto ciudadano':'¿Qué harías vos?'}</b><small>${QUIZ[m].length} preguntas · +10 por acierto</small></button>
+   <button class="gcard" style="background:#1d5bc9" data-a="game" data-v="waste">${svgI('box')}<b>Separá la basura</b><small>${WASTE.length} objetos · +5 por acierto</small></button>
+   <button class="gcard" style="background:#18764a" data-a="game" data-v="mem">${svgI('leaf')}<b>Memoria del monte</b><small>Árboles y animales del oriente</small></button>
+   <button class="gcard" style="background:#b88300" data-a="push" data-v="verde">${svgI('tree')}<b>Mi árbol adoptado</b><small>Regalo, medilo y ganá puntos</small></button></div>
+  <div class="sec"><h3>Normas pa’ changos y jóvenes</h3></div><div class="list">${RULES.map(r=>`<div class="rule"><span style="width:62px;height:62px;border-radius:16px;overflow:hidden;display:block">${vidScene(r[1])}</span><b style="font-size:15px">${r[0]}</b></div>`).join('')}</div>
+  <div class="sec"><h3>Mis insignias</h3></div><div class="pad" style="display:flex;flex-wrap:wrap;gap:8px">${['Vecino nuevo','Amigo del jichi','Guardián del toborochi','Vecino 10 del Urubó'].map(b=>`<span class="chip ${S.badges.includes(b)?'c-wait':''}" style="padding:8px 12px;font-size:13px">${S.badges.includes(b)?'★':'☆'} ${b}</span>`).join('')}</div>
+  <p class="note">Contenido educativo de ejemplo. Los changos usan el perfil familiar del adulto responsable.</p><div style="height:24px"></div>`};
+P.video=k=>{const v=VIDEOS[k];const [sc,cap]=v.sc[G.vi];return `${hdr(v.t)}<div class="player" id="pl">${vidScene(sc)}</div><div class="prog"><i id="vprog" style="width:${((G.vi+G.vt/5)/v.sc.length)*100}%"></i></div>
+  <div class="cc" id="vcap" aria-live="polite">${esc(cap)}</div>
+  <div class="row pad" style="margin-top:12px;gap:8px"><button class="btn blk ${G.play?'':'pri'}" data-a="vplay">${svgI(G.play?'pause':'play')}${G.play?'Pausa':'Reproducir'}</button><button class="btn blk" data-a="vnext">Siguiente escena</button></div>
+  <p class="mute center" style="margin-top:8px">Escena ${G.vi+1} de ${v.sc.length}</p>`};
+P.quiz=()=>{const q=G.quiz,set=QUIZ[S.kmode];if(q.i>=set.length)return `${hdr('¡Terminaste!')}<div class="pad center"><div style="width:120px;margin:10px auto">${animSvg('paraba')}</div><h2>${q.ok} de ${set.length} correctas</h2><p class="mute">${q.ok>=4?'¡Sos un vecino 10, pues!':'Bien ahí. Probá de nuevo y sumá más puntos.'}</p><button class="btn pri blk" style="margin-top:14px" data-a="game" data-v="quiz">Jugar otra vez</button><button class="btn blk" style="margin-top:8px" data-a="back">Volver al rincón</button></div>`;
+  const it=set[q.i];return `${hdr(S.kmode==='joven'?'Reto ciudadano':'¿Qué harías vos?')}<div class="prog" style="margin-top:0"><i style="width:${q.i/set.length*100}%"></i></div><div class="pad" style="margin-top:14px"><span class="mute">Pregunta ${q.i+1} de ${set.length}</span><h2 style="margin:6px 0 14px;font-size:21px;line-height:1.2">${it.q}</h2><div class="form">${it.o.map((o,i)=>`<button class="opt ${q.sel===i?(i===it.a?'on':''):''}" style="${q.sel!==null&&i===it.a?'border-color:var(--green)':''}${q.sel===i&&i!==it.a?';border-color:var(--red)':''}" data-a="qans" data-v="${i}" ${q.sel!==null?'disabled':''}><span class="chip">${'ABC'[i]}</span><span><b>${o}</b></span><span>${q.sel!==null&&i===it.a?svgI('check').replace('<svg','<svg style="width:22px;height:22px;stroke:var(--green);fill:none;stroke-width:3"'):''}</span></button>`).join('')}</div>
+  ${q.sel!==null?`<div class="card" style="margin-top:14px;${q.sel===it.a?'':'border-color:var(--red)'}"><b>${q.sel===it.a?'¡Eso es!':'Casi…'}</b><p class="mute" style="margin:4px 0 0">${it.e}</p></div><button class="btn pri blk" style="margin-top:12px" data-a="qnext">Siguiente</button>`:''}</div>`};
+P.waste=()=>{const w=G.waste;if(w.i>=WASTE.length)return `${hdr('¡Basura separada!')}<div class="pad center"><div style="width:120px;margin:10px auto">${animSvg('peta')}</div><h2>${w.ok} de ${WASTE.length} bien separados</h2><p class="mute">La peta del curichi te agradece. Cada cosa en su lugar se puede reciclar o tratar bien.</p><button class="btn pri blk" style="margin-top:14px" data-a="game" data-v="waste">Jugar otra vez</button><button class="btn blk" style="margin-top:8px" data-a="back">Volver al rincón</button></div>`;
+  const it=WASTE[w.i];return `${hdr('Separá la basura')}<div class="prog" style="margin-top:0"><i style="width:${w.i/WASTE.length*100}%"></i></div><div class="pad" style="margin-top:14px"><div class="waste"><svg viewBox="0 0 120 120" aria-hidden="true">${it[2]}</svg><b style="font:800 20px 'Plus Jakarta Sans'">${it[0]}</b><span class="mute">${w.fb||'¿En qué basurero va?'}</span></div><div class="bins">${BINS.map(b=>`<button class="bin" style="background:${b[2]}" data-a="wbin" data-v="${b[0]}">${b[1]}</button>`).join('')}</div><p class="mute center" style="margin-top:10px">Aciertos: ${w.ok}</p></div>`};
+P.mem=()=>{const m=G.mem;const done=m.cards.every(c=>c.ok);const NM={toborochi:'Toborochi',tajibo:'Tajibo',paraba:'Paraba',peta:'Peta',jochi:'Jochi',tucan:'Tucán'};
+  return `${hdr('Memoria del monte')}<div class="pad"><p class="mute" style="margin:0 0 10px">Encontrá las parejas de árboles y animales del oriente cruceño. Intentos: ${m.tries}</p><div class="mem">${m.cards.map((c,i)=>`<button class="mc ${c.up||c.ok?'up':''} ${c.ok?'ok':''}" data-a="mflip" data-v="${i}" aria-label="${c.up||c.ok?NM[c.k]:'Carta tapada'}"><span class="bk">${svgI('leaf')}</span><span class="fc">${animSvg(c.k)}${NM[c.k]}</span></button>`).join('')}</div>
+  ${done?`<div class="card center" style="margin-top:14px"><b>¡Lo lograste en ${m.tries} intentos!</b><p class="mute" style="margin:4px 0 10px">El jochi esparce semillas y la paraba anida en árboles grandes: por eso cuidamos el monte.</p><button class="btn pri blk" data-a="game" data-v="mem">Jugar otra vez</button></div>`:''}</div><div style="height:24px"></div>`};
+
+/* ---------- Navegación ---------- */
+const TABS=[['home','home','Inicio'],['pagos','pay','Pagos'],['cargar','bolt','Cargar'],['reservas','cal','Reservar'],['mas','more','Más']];
+function renderTabs(){$('#tabs').innerHTML=TABS.map(t=>t[0]==='cargar'?`<button class="fab ${S.tab==='cargar'&&!S.stack.length?'on':''}" data-a="tab" data-v="cargar" aria-label="Cargar vehículo"><span class="f">${svgI('bolt')}</span>Cargar</button>`:`<button class="${S.tab===t[0]&&!S.stack.length?'on':''}" data-a="tab" data-v="${t[0]}" aria-label="${t[2]}">${svgI(t[1])}${t[2]}${t[0]==='mas'&&(unread()+pendPk())?`<span class="badge">${unread()+pendPk()}</span>`:''}</button>`).join('')}
+function render(keep){const top=S.stack[S.stack.length-1];const v=$('#view');const y=v.scrollTop;const name=top?top[0]:S.tab;v.innerHTML=top?P[top[0]](top[1]):P[S.tab]();v.scrollTop=keep?y:0;if(name==='home')carInit();const flush=name==='home'||name==='changos';v.classList.toggle('flush',flush);$('#status').classList.toggle('lt',flush&&v.scrollTop<200);renderTabs()}
+$('#view').addEventListener('scroll',()=>{const v=$('#view');$('#status').classList.toggle('lt',v.classList.contains('flush')&&v.scrollTop<200)});
+function push(n,p){S.stack.push([n,p]);render()}
+function back(){if(S.stack.length&&S.stack[S.stack.length-1][0]==='video')G.play=false;S.stack.pop();render()}
+function sheet(html){$('#sheet').innerHTML='<div class="grab"></div>'+html;$('#sheetw').hidden=false;const f=$('#sheet input');if(f)f.focus()}
+function closeSheet(){$('#sheetw').hidden=true;$('#sheet').innerHTML=''}
+const curView=()=>{const t=S.stack[S.stack.length-1];return t?t[0]:S.tab};
+
+/* ---------- Pagos genéricos ---------- */
+function paySheet(amt,concept,after){S._after=after;S._concept=concept;const m=S.payMethod;
+  if(m==='qr')sheet(`<h2>Pagá con QR interoperable</h2><p class="mute">${esc(concept)} · escaneá desde la app de tu banco. Monto fijo ${bs(amt)}.</p>${qrSvg('PAY'+amt+concept)}<p class="mute center">QR simulado · vence en 15 min</p><button class="btn pri blk" data-a="paid" data-v="${amt}">Ya pagué desde mi banco</button>`);
+  else if(m==='card')sheet(`<h2>Pago con tarjeta</h2><p class="mute">Te llevamos a la página segura del proveedor de pagos autorizado. SMART CHARGE no recibe ni guarda los datos de tu tarjeta.</p><div class="card" style="margin:14px 0"><dl class="sum"><dt>Concepto</dt><dd>${esc(concept)}</dd><dt>Monto</dt><dd>${bs(amt)}</dd></dl></div><button class="btn pri blk" data-a="paid" data-v="${amt}">Simular pago aprobado</button>`);
+  else if(m==='transfer')sheet(`<h2>Transferencia bancaria</h2><div class="card" style="margin:12px 0"><dl class="sum"><dt>Titular</dt><dd>Condominio Toborochi</dd><dt>Banco</dt><dd>Banco de ejemplo</dd><dt>Referencia</dt><dd>${S.user.unit}-NOV26</dd><dt>Monto</dt><dd>${bs(amt)}</dd></dl></div><p class="mute">Usá la referencia y se concilia solito.</p><button class="btn pri blk" data-a="paid" data-v="${amt}">Ya transferí</button>`);
+  else sheet(`<h2>Billetera electrónica</h2><p class="mute">Se abre tu billetera pa’ aprobar ${bs(amt)}.</p><button class="btn pri blk" style="margin-top:14px" data-a="paid" data-v="${amt}">Simular aprobación</button>`)}
+const MET={qr:'QR interoperable',card:'Tarjeta (proveedor)',transfer:'Transferencia',wallet:'Billetera electrónica'};
+
+/* ---------- Acciones ---------- */
+const A={
+  slact:v=>{const x=S.slides.find(y=>y.id==v);if(!x)return;S.carTouch=Date.now();const a=x.act||'';
+    if(a==='pagar')return push('pagar');
+    if(a.startsWith('area:'))return A.area(a.slice(5));
+    if(a.startsWith('event:')&&S.events.find(e=>e.id==a.slice(6)))return A.event(a.slice(6));
+    if(a==='interes')return sheet(`${x.photo?`<img src="${x.photo}" alt="" style="width:100%;border-radius:16px">`:''}<span class="chip c-pink" style="margin-top:10px">En alquiler</span><h2 style="margin:10px 0 4px">${esc(x.title)}</h2><p class="mute">${esc(x.sub)}</p><div class="card" style="margin:12px 0"><dl class="sum"><dt>Contrato</dt><dd>Mínimo 6 meses</dd><dt>Garantía</dt><dd>Un mes de alquiler</dd><dt>Pago</dt><dd>Junto a tus expensas</dd></dl></div><button class="btn pri blk" data-a="intok" data-v="${x.id}">Avisar a la administración que me interesa</button><button class="btn blk" style="margin-top:8px" data-a="close">Cerrar</button>`);
+    const det=x.detail||[];return sheet(`<span class="chip" style="background:${(STY[x.type]||STY.aviso)[1]};color:#fff">${(STY[x.type]||STY.aviso)[0]}</span><h2 style="margin:10px 0 4px">${esc(x.title)}</h2><p class="mute">${esc(x.sub)}</p>${x.prog!=null?`<div class="card" style="margin:12px 0"><div class="row"><b>Avance</b><b>${Math.round(x.prog*100)} %</b></div><div class="thirst" style="height:10px"><i style="width:${x.prog*100}%;background:var(--sun)"></i></div>${det.length?`<ol style="margin:12px 0 0;padding-left:20px;font-size:14px">${det.map((d,i)=>`<li style="margin-bottom:4px;${i/det.length<x.prog?'':'color:var(--mute)'}">${esc(d)}</li>`).join('')}</ol>`:''}${x.resp?`<p class="mute" style="margin:10px 0 0">Responsable: ${esc(x.resp)}</p>`:''}</div>`:''}<button class="btn blk" style="margin-top:8px" data-a="close">Cerrar</button>`)},
+  intok:v=>{const x=S.slides.find(y=>y.id==v);closeSheet();note(`La administración recibió tu interés en “${x.title}”. Te contactan ahorita.`,'check')},
+  carmv:v=>{S.carTouch=Date.now();carGo(S.carI+(+v),true)},
+  cargo:v=>{S.carTouch=Date.now();carGo(+v,true)},
+  adm:()=>sheet(`<h2>Portada de la app</h2><p class="mute" style="margin:4px 0 12px">Vista de la administración. Subí fotos reales, editá textos y elegí qué se muestra a los copropietarios.</p><div class="form">${S.slides.map(x=>`<div class="admrow"><span class="th">${slidePic(x)}</span><span><b>${esc(x.title)}</b><span class="mute">${(STY[x.type]||STY.aviso)[0]}${x.photo?' · con foto':' · imagen de ejemplo'}</span><span class="admacts"><label>Foto<input type="file" accept="image/*" data-slide="${x.id}"></label><button data-a="admed" data-v="${x.id}">Editar</button><button data-a="admdel" data-v="${x.id}" style="color:var(--red)">Quitar</button></span></span><button class="toggle ${x.show?'on':''}" data-a="admtog" data-v="${x.id}" aria-pressed="${x.show}" aria-label="Mostrar ${esc(x.title)}"></button></div>`).join('')}</div><button class="btn pri blk" style="margin-top:14px" data-a="admed" data-v="new">Nueva publicación</button><button class="btn blk" style="margin-top:8px" data-a="close">Listo</button><button class="admbtn" data-a="admreset">Restaurar publicaciones de ejemplo</button><p class="mute" style="margin-top:10px">En producción esto vive en el panel administrativo y se publica para todos los copropietarios. En la demostración queda guardado en este navegador.</p>`),
+  admtog:v=>{const x=S.slides.find(y=>y.id==v);x.show=!x.show;saveSlides();A.adm();render(true)},
+  admdel:v=>{S.slides=S.slides.filter(y=>y.id!=v);saveSlides();A.adm();render(true)},
+  admreset:()=>{S.slides=DEF_SLIDES.map(x=>({...x}));S.carI=0;saveSlides();A.adm();render(true)},
+  admed:v=>{const x=v==='new'?{id:'new',type:'evento',title:'',sub:'',cta:'',show:true}:S.slides.find(y=>y.id==v);sheet(`<h2>${v==='new'?'Nueva publicación':'Editar publicación'}</h2><div class="form" style="margin-top:12px"><label class="field" for="aT">Tipo<select id="aT">${Object.keys(STY).map(k=>`<option value="${k}" ${x.type===k?'selected':''}>${STY[k][0]}</option>`).join('')}</select></label><label class="field" for="aTi">Título<input id="aTi" maxlength="70" value="${esc(x.title)}" placeholder="Ej. Local comercial en alquiler"></label><label class="field" for="aS">Texto<textarea id="aS" maxlength="160" placeholder="Fecha, precio, horario o detalle">${esc(x.sub)}</textarea></label><label class="field" for="aC">Texto del botón (opcional)<input id="aC" maxlength="22" value="${esc(x.cta||'')}" placeholder="Ej. Me interesa"></label>${x.type==='obra'||v==='new'?`<label class="field" for="aP">Avance de obra en % (solo trabajos)<input id="aP" type="number" min="0" max="100" value="${x.prog!=null?Math.round(x.prog*100):''}"></label>`:''}<button class="btn pri blk" data-a="admsave" data-v="${x.id}">Publicar</button><button class="btn blk" data-a="adm">Volver</button></div>`)},
+  admsave:v=>{const t=$('#aTi').value.trim(),sub=$('#aS').value.trim();if(!t)return toast('Poné un título.','alert');const ty=$('#aT').value,cta=$('#aC').value.trim(),pe=$('#aP'),pv=pe&&pe.value!==''?Math.min(100,Math.max(0,+pe.value))/100:null;
+    if(v==='new'){const x={id:Date.now(),type:ty,art:null,title:t,sub,cta:cta||null,act:ty==='alquiler'?'interes':ty==='expensas'?'pagar':'',prog:ty==='obra'?pv:null,show:true,photo:null};S.slides.unshift(x);S.carI=0}
+    else{const x=S.slides.find(y=>y.id==v);Object.assign(x,{type:ty,title:t,sub,cta:cta||null,prog:ty==='obra'?pv:null})}
+    saveSlides();A.adm();render(true);toast('Publicación actualizada en la portada.','check')},
+  tab:v=>{S.tab=v;S.stack=[];render()},
+  push:v=>push(v),back:()=>back(),close:()=>closeSheet(),
+  payamt:v=>{S.payAmt=v;render(true)},paym:v=>{S.payMethod=v;render(true)},
+  paygo:v=>{const [a,c]=v.split('|');paySheet(+a,c,null)},
+  paid:v=>{const amt=+v,met=MET[S.payMethod];$('#sheet').innerHTML='<div class="grab"></div><p class="center" style="padding:40px 0">Confirmando con el banco…</p>';
+    setTimeout(()=>{const n='CMP-'+(20480+S.ledger.length);S.ledger.push({id:Date.now(),d:TODAY,c:'Pago '+met+(S._concept&&S._concept!=='Pago de expensas'?' · '+S._concept:''),a:-amt});const after=S._after;S._after=null;
+      if(after)after();else{S.stack=[];S.tab='pagos';render()}
+      sheet(`<div class="center"><span class="ico" style="margin:0 auto;width:66px;height:66px;border-radius:33px;background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">${svgI('check')}</span><h2 style="margin-top:12px">¡Listo, pagado!</h2><div class="money" style="margin:6px 0">${bs(amt)}</div><p class="mute">Comprobante ${n} · ${TODAY} ${hh(S.min)} · ${met}</p></div><button class="btn blk" data-a="copy" data-v="Comprobante ${n} · ${bs(amt)} · Casa ${S.user.unit} · ${met}">Copiar comprobante</button><button class="btn pri blk" style="margin-top:8px" data-a="close">Listo</button>`)},1300)},
+  copy:v=>{try{navigator.clipboard.writeText(v).then(()=>toast('Copiado.','check'),()=>toast('No se pudo copiar en este navegador.'))}catch(e){toast('No se pudo copiar en este navegador.')}},
+  /* reservas */
+  area:v=>{S.resDraft={area:v,y:2026,m:11,date:null,slot:null,inv:Math.min(25,AREAS[v].cap),motivo:'Cumpleaños',hon:'',ok:false,pay:'expensa'};push('reservar')},
+  rmon:v=>{const r=S.resDraft;let t=r.y*12+r.m+(+v);r.y=Math.floor(t/12);r.m=t%12;render(true)},
+  rday:v=>{S.resDraft.date=v;S.resDraft.slot=null;render(true)},
+  rslot:v=>{S.resDraft.slot=v;render(true)},rpay:v=>{S.resDraft.pay=v;render(true)},
+  rconf:()=>{const r=S.resDraft,a=AREAS[r.area];if(!r.ok)return toast('Aceptá el reglamento del área, porfa.','alert');const inv=Math.round(+r.inv);if(!(inv>=1&&inv<=a.cap))return toast(`Poné entre 1 y ${a.cap} invitados.`,'alert');
+    const done=()=>{S.booked[r.area+'|'+r.date+'|'+r.slot]=true;const id=Date.now(),tok=token();S.myRes.unshift({id,area:r.area,date:r.date,slot:r.slot,inv,tok,motivo:r.motivo,hon:r.hon});
+      if(a.price)S.ledger.push({id,d:TODAY,c:`Reserva ${a.n.toLowerCase()} ${shortD(r.date)}`,a:a.price});
+      S.events.push({id,d:r.date,t:r.slot,title:(r.motivo==='Cumpleaños'?'Cumple':r.motivo)+(r.hon.trim()?' de '+r.hon.trim():''),place:a.n+' · '+inv+' invitados',kind:'mio',going:true});
+      note(`Reserva confirmada: ${a.n}, ${shortD(r.date)} ${r.slot}.`,'cake');S.stack=[];S.tab='reservas';render();setTimeout(()=>A.respass(id),r.pay==='expensa'?0:1800)};
+    if(r.pay==='expensa'||!a.price)done();else{S.payMethod=r.pay;paySheet(a.price,'Reserva '+a.n,done)}},
+  respass:v=>{const r=S.myRes.find(x=>x.id==v),a=AREAS[r.area];sheet(`<h2>Pase pa’ tus invitados</h2><p class="mute">${a.n} · ${longDate(r.date)} · ${r.slot} · ${r.inv} invitados</p>${qrSvg(r.tok)}<p class="center"><b style="font-size:18px;letter-spacing:.08em">${r.tok}</b></p><p class="mute center">Portería valida este código pa’ ${r.inv} personas, solo en el turno reservado.</p><button class="btn pri blk" data-a="copy" data-v="${esc(`¡Te invito a ${r.hon?'el cumple de '+r.hon:r.motivo.toLowerCase()}! ${S.user.condo}, ${longDate(r.date)}, ${r.slot}. Código de ingreso: ${r.tok}`)}">Copiar invitación</button><button class="btn blk" style="margin-top:8px" data-a="close">Cerrar</button>`)},
+  /* carga */
+  cveh:v=>{S.cveh=v;render(true)},
+  cnew:v=>{const veh=S.cveh,ch=S.chargers.find(c=>c.t===veh&&!(S.ses&&S.ses.ch===c.id));S.cdraft={mode:v,veh,ch:ch?ch.id:null,date:TODAY,time:null,target:.8,soc:veh==='auto'?.3:.25,pay:S.wallet>2?'prepago':'expensa'};if(v==='now'&&S.ses&&S.ses.veh===veh)return toast(`Tu ${veh} ya está cargando.`,'bolt');push('creserve')},
+  cdv:v=>{const d=S.cdraft;d.veh=v;const ch=S.chargers.find(c=>c.t===v&&!(d.mode==='now'&&S.ses&&S.ses.ch===c.id));d.ch=ch?ch.id:null;d.time=null;render(true)},
+  cdch:v=>{S.cdraft.ch=v;S.cdraft.time=null;render(true)},cdd:v=>{S.cdraft.date=v;S.cdraft.time=null;render(true)},cdt:v=>{S.cdraft.time=v;render(true)},cdg:v=>{S.cdraft.target=+v;render(true)},cdp:v=>{S.cdraft.pay=v;render(true)},
+  cconf:()=>{const d=S.cdraft,e=est(d.veh,d.ch,d.soc,d.target);
+    if(d.mode==='now'){if(S.ses)return toast('Ya tenés una carga en curso. Terminala primero.','bolt');S.ses={veh:d.veh,ch:d.ch,soc:d.soc,target:d.target,kwh:0,pay:d.pay,n80:true,nFull:true,f80:d.soc>=.8,start:hh(S.min)};note(`Carga iniciada en ${d.ch}. Te avisamos al 80 %.`,'bolt');S.stack=[];S.tab='cargar';render();return}
+    const id=Date.now();S.cres.unshift({id,veh:d.veh,ch:d.ch,date:d.date,time:d.time,target:d.target,soc:d.soc,pay:d.pay,kwh:e.kwh,mins:e.mins});S.cbooked[d.ch+'|'+d.date+'|'+d.time]=1;
+    S.events.push({id,d:d.date,t:d.time,title:`Carga de ${d.veh} en ${d.ch}`,place:`Hasta ${Math.round(d.target*100)} % · ${payLabel(d.pay)}`,kind:'carga',going:true});
+    note(`Reserva de carga: ${dayName(d.date)} ${d.time} en ${d.ch}. Te avisamos 15 min antes.`,'bolt');S.stack=[];S.tab='cargar';render()},
+  cresv:v=>{const r=S.cres.find(x=>x.id==v);sheet(`<h2>Reserva de carga</h2><p class="mute">${dayName(r.date)} ${r.time} · ${r.ch} · ${r.veh==='auto'?S.veh.auto.n:S.veh.moto.n}</p><div class="card" style="margin:12px 0"><dl class="sum"><dt>Hasta</dt><dd>${Math.round(r.target*100)} %</dd><dt>Energía estimada</dt><dd>${fmt(r.kwh,1)} kWh</dd><dt>Tiempo</dt><dd>${dur(r.mins)}</dd><dt>Pago</dt><dd>${payLabel(r.pay)}</dd></dl></div>${qrSvg('CH'+r.id)}<p class="mute center">Escaneá este código en el cargador al llegar.</p><button class="btn blk" style="margin-top:8px;color:var(--red)" data-a="cdel" data-v="${r.id}">Cancelar reserva</button>`)},
+  cdel:v=>{const r=S.cres.find(x=>x.id==v);S.cres=S.cres.filter(x=>x!==r);delete S.cbooked[r.ch+'|'+r.date+'|'+r.time];S.events=S.events.filter(e=>e.id!==r.id);closeSheet();toast('Reserva cancelada. El cargador quedó libre.','check');render(true)},
+  sn80:()=>{S.ses.n80=!S.ses.n80;refreshLive()},snf:()=>{S.ses.nFull=!S.ses.nFull;refreshLive()},
+  starget:()=>{S.ses.target=S.ses.target<1?1:.8;if(S.ses.soc>=S.ses.target)finishSes();else{toast(S.ses.target===1?'Seguimos hasta el 100 %.':'Paramos en 80 %.','bolt');refreshLive()}},
+  sstop:()=>finishSes(),
+  buypack:v=>{const p=PACKS.find(x=>x.id===v);sheet(`<h2>${p.n}</h2><p class="mute">${p.kwh} kWh por ${bs(p.price)} (${fmt(p.price/p.kwh)}/kWh)${p.solar?' · válido de 10:00 a 15:00':''}</p><h3 style="margin:14px 0 8px">¿Cómo pagás?</h3><div class="form">${PM.map(m=>`<button class="opt ${S.payMethod===m[0]?'on':''}" data-a="ppm" data-v="${p.id}|${m[0]}"><span class="rd"></span><span><b>${m[1]}</b></span><span></span></button>`).join('')}<button class="opt ${S.payMethod==='expensa'?'on':''}" data-a="ppm" data-v="${p.id}|expensa"><span class="rd"></span><span><b>Cargar a mi cuenta de expensas</b></span><span></span></button></div><button class="btn cy blk" style="margin-top:14px" data-a="ppay" data-v="${p.id}">Comprar pack</button>`)},
+  ppm:v=>{const [id,m]=v.split('|');S.payMethod=m;A.buypack(id)},
+  ppay:v=>{const p=PACKS.find(x=>x.id===v);const add=()=>{S.wallet=r2(S.wallet+p.kwh);note(`¡Compraste el ${p.n}! Tu bolsa tiene ${fmt(S.wallet,1)} kWh.`,'gift');if(curView()==='packs'||curView()==='cargar'||curView()==='pagos')render(true)};
+    if(S.payMethod==='expensa'){S.ledger.push({id:Date.now(),d:TODAY,c:`${p.n} · ${p.kwh} kWh prepagados`,a:p.price});closeSheet();add();S.payMethod='qr'}
+    else{S.ledger.push({id:Date.now(),d:TODAY,c:`${p.n} · ${p.kwh} kWh prepagados`,a:p.price});paySheet(p.price,p.n,add)}},
+  /* agenda */
+  agf:v=>{S.agf=v;render(true)},
+  event:v=>{const e=S.events.find(x=>x.id==v);const act=e.kind==='actividad'||e.kind==='asamblea'||e.kind==='verde';sheet(`<span class="chip ${e.kind==='aviso'?'c-wait':e.kind==='mio'?'c-pink':e.kind==='verde'?'c-ok':'c-info'}">${{aviso:'Aviso',asamblea:'Asamblea',mio:'Mi reserva',actividad:'Actividad',carga:'Carga',verde:'Verde'}[e.kind]}</span><h2 style="margin:10px 0 4px">${esc(e.title)}</h2><p class="mute">${cap1(longDate(e.d))} · ${esc(e.t)}<br>${esc(e.place)}</p>${e.kind==='asamblea'?`<div class="card" style="margin:12px 0"><b>Orden del día</b><ol style="margin:8px 0 0;padding-left:20px;font-size:14px"><li>Informe de gestión y estados financieros</li><li>Presupuesto 2027</li><li>Más paneles solares y cargadores para motos</li><li>Varios</li></ol></div><p class="mute">Votás desde la app durante la asamblea; tu voto pesa según tu coeficiente (${fmt(S.user.coef,3)} %).</p>`:''}${e.kind==='aviso'?'<p class="mute" style="margin-top:10px">Te avisamos un día antes.</p>':''}${act?`<button class="btn ${e.going?'':'pri'} blk" style="margin-top:14px" data-a="going" data-v="${e.id}">${e.going?'Ya no voy':'¡Voy!'}</button>`:''}<button class="btn blk" style="margin-top:8px" data-a="close">Cerrar</button>`)},
+  going:v=>{const e=S.events.find(x=>x.id==v);e.going=!e.going;closeSheet();toast(e.going?'Agendado. ¡Nos vemos ahí!':'Lo sacamos de tu agenda.','agenda');render(true)},
+  /* servicios, paquetes, visitas */
+  svc:v=>{const s=SERV[v];sheet(`<h2>${s.n}</h2><p class="mute">${esc(s.prov)} · ${s.p?bs(s.p)+' '+s.u:'Precio según cotización'}</p><div class="form" style="margin-top:12px"><label class="field" for="sD">Fecha<input id="sD" type="date" min="${TODAY}" value="${addD(TODAY,1)}"></label><label class="field" for="sH">Hora<select id="sH">${['08:00','10:00','14:00','16:00','18:00'].map(x=>`<option>${x}</option>`).join('')}</select></label><label class="field" for="sN">Indicaciones<textarea id="sN" placeholder="Ej. dejar en portería"></textarea></label><button class="btn pri blk" data-a="svcreq" data-v="${v}">${s.p?'Pedir':'Pedir cotización'}</button></div>`)},
+  svcreq:v=>{const s=SERV[v],d=$('#sD').value||TODAY;if(d<TODAY)return toast('Elegí una fecha desde hoy.','alert');const r={id:Date.now(),svc:v,date:d,time:$('#sH').value,st:'Solicitado',prov:s.prov,price:s.p};S.services.unshift(r);closeSheet();toast('Pedido enviado a '+s.prov+'.','serv');if(curView()==='servicios')render(true);
+    setTimeout(()=>{r.st='Confirmado';note(`${s.prov} confirmó: ${shortD(r.date)} a las ${r.time}.`,'serv');if(curView()==='servicios'&&$('#sheetw').hidden)render(true)},6000)},
+  svcdone:v=>{const r=S.services.find(x=>x.id==v);sheet(`<h2 class="center">¿Qué tal el servicio?</h2><p class="mute center">${SERV[r.svc].n} · ${esc(r.prov)}</p><div class="stars" id="stars">${[1,2,3,4,5].map(i=>`<button data-a="star" data-v="${i}" aria-label="${i} estrellas">★</button>`).join('')}</div><button class="btn pri blk" style="margin-top:12px" data-a="rate" data-v="${r.id}">Confirmar servicio${r.price?' · '+bs(r.price):''}</button>`)},
+  star:v=>{document.querySelectorAll('#stars button').forEach((b,i)=>b.classList.toggle('on',i<+v));$('#stars').dataset.r=v},
+  rate:v=>{const r=S.services.find(x=>x.id==v),st=+($('#stars').dataset.r||0);if(!st)return toast('Elegí las estrellas.','star');r.st='Completado';r.rate=st;if(r.price)S.ledger.push({id:Date.now(),d:TODAY,c:SERV[r.svc].n,a:r.price});closeSheet();toast('¡Gracias! '+(r.price?bs(r.price)+' van a tu cuenta.':''),'check');render(true)},
+  pkg:v=>{const p=S.pkgs.find(x=>x.id==v);sheet(`<h2>Retirar paquete</h2><p class="mute">${esc(p.desc)} · llegó ${esc(p.at)}</p><svg viewBox="0 0 320 140" style="width:100%;border-radius:16px;margin:10px 0;background:#e9e4d8" role="img" aria-label="Foto de recepción simulada"><rect x="110" y="40" width="110" height="74" fill="#c9a46b"/><path d="M110 40 l20 -16 h110 l-20 16z" fill="#dcb87e"/><path d="M220 40 l20 -16 v74 l-20 16z" fill="#a9874f"/><rect x="128" y="70" width="40" height="22" fill="#fff"/></svg>${qrSvg(p.code)}<p class="center"><b style="font-size:18px">${p.code}</b></p><p class="mute center">Mostrá este código en portería.</p><button class="btn pri blk" data-a="pkgok" data-v="${p.id}">Simular retiro en portería</button>`)},
+  pkgok:v=>{const p=S.pkgs.find(x=>x.id==v);p.st='entregado';p.at='hoy '+hh(S.min);closeSheet();toast('Retiro confirmado.','check');render(true)},
+  deliv:()=>sheet(`<h2>Autorizar delivery</h2><div class="form" style="margin-top:12px"><label class="field" for="dN">Comercio o aplicación<input id="dN" placeholder="Ej. Salteñería del barrio"></label><label class="field" for="dW">Entrega<select id="dW"><option value="porteria">Dejar en portería</option><option value="puerta">Que entre hasta mi casa</option></select></label><label class="field" for="dV">Vigencia<select id="dV"><option>1 hora</option><option selected>2 horas</option><option>4 horas</option></select></label><button class="btn pri blk" data-a="delivok">Generar autorización</button></div>`),
+  delivok:()=>{const n=$('#dN').value.trim();if(!n)return toast('Poné el nombre del comercio.','alert');const tok=token();S.pkgs.unshift({id:Date.now(),desc:'Delivery · '+n,at:'hoy '+hh(S.min),by:$('#dW').value==='porteria'?'Se deja en portería':'Ingreso hasta C-07',st:'delivery',code:tok});sheet(`<h2>Delivery autorizado</h2><p class="mute">${esc(n)} · vigencia ${esc($('#dV').value)}</p>${qrSvg(tok)}<p class="center"><b style="font-size:18px">${tok}</b></p><p class="mute center">Pasale el código al repartidor; portería ya sabe.</p><button class="btn pri blk" data-a="close">Listo</button>`);render(true)},
+  visit:()=>sheet(`<h2>Autorizar visita</h2><div class="form" style="margin-top:12px"><label class="field" for="vN">Nombre<input id="vN" placeholder="Nombre y apellido"></label><label class="field" for="vP">Placa (opcional)<input id="vP" placeholder="1234ABC"></label><label class="field" for="vW">Cuándo<select id="vW"><option>Hoy</option><option>Mañana</option></select></label><label class="field" for="vV">Vigencia<select id="vV"><option>2 h</option><option selected>6 h</option><option>24 h</option></select></label><button class="btn pri blk" data-a="visitok">Generar código QR</button></div>`),
+  visitok:()=>{const n=$('#vN').value.trim();if(!n)return toast('Poné el nombre de tu visita.','alert');const v={id:Date.now(),name:n,type:'Visita',when:$('#vW').value,valid:$('#vV').value,token:token(),st:'Autorizada'};S.visits.unshift(v);render(true);A.vqr(v.id)},
+  vqr:v=>{const x=S.visits.find(y=>y.id==v);sheet(`<h2>${esc(x.name)}</h2><p class="mute">${x.type} · ${esc(x.when)} · vigencia ${esc(x.valid)}</p>${qrSvg(x.token)}<p class="center"><b style="font-size:18px">${x.token}</b></p><button class="btn pri blk" data-a="copy" data-v="${esc(`Tu ingreso a ${S.user.condo} (casa ${S.user.unit}) está autorizado. Código: ${x.token}`)}">Copiar pa’ compartir</button><button class="btn blk" style="margin-top:8px" data-a="close">Cerrar</button>`)},
+  cam:v=>push('cam',v),
+  callgate:()=>sheet(`<div class="center"><span class="ico" style="margin:10px auto;width:66px;height:66px;border-radius:33px;background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">${svgI('phone')}</span><h2>Llamando a portería…</h2><p class="mute">Llamada simulada por intercomunicador IP</p></div><button class="btn blk" style="margin-top:14px" data-a="close">Colgar</button>`),
+  incident:()=>sheet(`<h2>Reportar a seguridad</h2><div class="form" style="margin-top:10px"><label class="field" for="iT">Tipo<select id="iT"><option>Persona sospechosa</option><option>Auto mal estacionado</option><option>Daño en área común</option><option>Ruido</option><option>Otro</option></select></label><label class="field" for="iD">Detalle<textarea id="iD"></textarea></label><button class="btn pri blk" data-a="incok">Enviar a portería</button></div>`),
+  incok:()=>{closeSheet();note('Tu reporte llegó a portería con la imagen de la cámara.','alert')},
+  pref:v=>{S.prefs[v]=!S.prefs[v];render(true)},
+  /* verde */
+  tree:v=>push('tree',v),
+  adopt:v=>{const tr=S.trees.find(x=>x.id===v);tr.kid=$('#adK').value;const nm=$('#adN').value.trim();tr.log.unshift({d:TODAY,a:`${tr.kid} lo adoptó${nm?' y lo llamó “'+nm+'”':''}`,p:25});addPts(25,'adopción');S.events.push({id:Date.now(),d:addD(TODAY,2),t:'17:00',title:`Regar el ${SP[tr.sp].n.toLowerCase()} de ${tr.kid}`,place:tr.area+' · '+tr.id,kind:'verde',going:true});render(true)},
+  care:v=>{const [id,k]=v.split('|'),tr=S.trees.find(x=>x.id===id);const C={regar:['Regó con 10 litros',10],hojas:['Puso hojarasca al pie',15],plagas:['Revisó las hojas',5]}[k];if(k==='regar'){if(tr.water===TODAY)return toast('Ya lo regaron hoy. ¡No lo ahoguemos!','drop');tr.water=TODAY}tr.log.unshift({d:TODAY,a:C[0],p:C[1]});addPts(C[1],C[0].toLowerCase());render(true)},
+  measure:v=>{const tr=S.trees.find(x=>x.id===v),h=+$('#mH').value;if(!(h>0&&h<20))return toast('Poné la altura en metros, por ejemplo 1,45.','alert');tr.h.push({d:TODAY,v:h});if(tr.h.length>6)tr.h.shift();tr.log.unshift({d:TODAY,a:`Midió ${fmt(h,2)} m`,p:20});addPts(20,'medición');render(true)},
+  /* changos */
+  kmode:v=>{S.kmode=v;render(true)},
+  video:v=>{G.vid=v;G.vi=0;G.vt=0;G.play=true;push('video',v)},
+  vplay:()=>{G.play=!G.play;render(true)},
+  vnext:()=>{const v=VIDEOS[G.vid];G.vt=0;if(G.vi<v.sc.length-1){G.vi++;render(true)}else vidEnd()},
+  game:v=>{if(v==='quiz')G.quiz={i:0,ok:0,sel:null};if(v==='waste')G.waste={i:0,ok:0,fb:''};if(v==='mem'){const ks=Object.keys(ANIM),d=ks.concat(ks).map(k=>({k,up:false,ok:false}));for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}G.mem={cards:d,tries:0,lock:false}}const top=S.stack[S.stack.length-1];if(top&&top[0]===v){render()}else push(v)},
+  qans:v=>{const q=G.quiz,it=QUIZ[S.kmode][q.i];q.sel=+v;if(+v===it.a){q.ok++;addPts(10,'respuesta correcta')}render(true)},
+  qnext:()=>{G.quiz.i++;G.quiz.sel=null;render()},
+  wbin:v=>{const w=G.waste,it=WASTE[w.i];const ok=it[1]===v;const right=BINS.find(b=>b[0]===it[1])[1];if(ok){w.ok++;addPts(5,'basura bien separada')}w.fb=ok?'¡Eso! Va en '+right.toLowerCase()+'.':'Casi: va en '+right.toLowerCase()+'.';w.i++;render(true);if(w.i<WASTE.length)setTimeout(()=>{if(curView()==='waste'){w.fb=ok?'¡Bien! ¿Y este?':'Ahora este:';render(true)}},900)},
+  mflip:v=>{const m=G.mem,c=m.cards[+v];if(m.lock||c.up||c.ok)return;c.up=true;const up=m.cards.filter(x=>x.up&&!x.ok);if(up.length===2){m.tries++;if(up[0].k===up[1].k){up.forEach(x=>{x.ok=true;x.up=false});addPts(5,'pareja encontrada');render(true)}else{m.lock=true;render(true);setTimeout(()=>{up.forEach(x=>x.up=false);m.lock=false;if(curView()==='mem')render(true)},900)}}else render(true)}
+};
+function vidEnd(){G.play=false;addPts(30,'video completo');sheet(`<div class="center"><div style="width:110px;margin:0 auto">${animSvg('toborochi')}</div><h2>¡Video terminado!</h2><p class="mute">Ganaste 30 puntos de guardián.</p></div><button class="btn pri blk" style="margin-top:12px" data-a="close">Seguir</button>`);G.vi=0;G.vt=0;render(true)}
+function finishSes(){const s=S.ses;if(!s)return;S.ses=null;const kwh=r2(s.kwh);let msg='';const vn=s.veh==='auto'?'auto':'moto';
+  if(s.pay==='prepago'){const use=Math.min(S.wallet,kwh);S.wallet=r2(S.wallet-use);const rest=r2(kwh-use);if(rest>0)S.ledger.push({id:Date.now(),d:TODAY,c:`Carga ${vn} · ${s.ch} · ${fmt(rest,1)} kWh (excedente de bolsa)`,a:r2(rest*TAR)});msg=`Se descontaron ${fmt(use,1)} kWh de tu bolsa${rest>0?' y '+bs(rest*TAR)+' a tu cuenta':''}.`}
+  else if(s.pay==='expensa'){S.ledger.push({id:Date.now(),d:TODAY,c:`Carga ${vn} · ${s.ch} · ${fmt(kwh,1)} kWh`,a:r2(kwh*TAR)});msg=`${bs(kwh*TAR)} van a tu cuenta de expensas.`}
+  else{S.ledger.push({id:Date.now(),d:TODAY,c:`Carga ${vn} · ${s.ch} · ${fmt(kwh,1)} kWh`,a:r2(kwh*TAR)});S.payMethod=s.pay;msg='Pagá ahora para cerrar la sesión.'}
+  if(s.nFull)note(`Carga terminada en ${s.ch}: ${Math.round(s.soc*100)} %, ${fmt(kwh,1)} kWh. ${msg}`,'bolt');else toast(msg,'bolt');
+  if(curView()==='home'||curView()==='cargar'||curView()==='pagos')render(true);
+  if(s.pay==='qr'||s.pay==='card')paySheet(r2(kwh*TAR),`Carga ${vn} ${s.ch}`,()=>{if(curView()==='pagos'||curView()==='home')render(true)});
+}
+function refreshLive(){const a=document.querySelector('[data-live=sesbig]');if(a)a.innerHTML=sesBig();const b=document.querySelector('[data-live=evmini]');if(b)b.innerHTML=evMini()}
+$('#dev').addEventListener('click',e=>{if(e.target.id==='sheetw')return closeSheet();const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f)f(b.dataset.v)});
+$('#dev').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;if(k==='soc'&&S.cdraft){S.cdraft.soc=+e.target.value/100;const sv=$('#socv');if(sv)sv.textContent=e.target.value+' %';return}if(S.resDraft){S.resDraft[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(k==='motivo')render(true)}});
+$('#dev').addEventListener('change',e=>{if(e.target.dataset.k==='soc')render(true);
+  const fl=e.target.files;if(!fl||!fl.length)return;
+  const rd=f=>new Promise(res=>{const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),sc=Math.min(1,900/Math.max(img.width,img.height));c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.78))};img.onerror=()=>res(null);img.src=r.result};r.onerror=()=>res(null);r.readAsDataURL(f)});
+  if(e.target.dataset.area){const k=e.target.dataset.area;Promise.all([...fl].slice(0,6).map(rd)).then(arr=>{S.photos[k]=(S.photos[k]||[]).concat(arr.filter(Boolean)).slice(-6);const ok=store.set('photos',S.photos);toast(ok?'Fotos agregadas al espacio.':'Fotos agregadas (no se pudieron guardar en este navegador).','camera');render(true)})}
+  if(e.target.dataset.slide){const x=S.slides.find(y=>y.id==e.target.dataset.slide);rd(fl[0]).then(u=>{if(!u||!x)return;x.photo=u;saveSlides();A.adm();render(true);toast('Foto publicada en la portada.','camera')})}
+  if(e.target.dataset.tree){const tr=S.trees.find(x=>x.id===e.target.dataset.tree);rd(fl[0]).then(u=>{if(!u)return;tr.photo=u;tr.log.unshift({d:TODAY,a:'Le sacó una foto',p:10});addPts(10,'foto del árbol');render(true)})}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheetw').hidden)closeSheet()});
+
+/* ---------- Tiempo real simulado: 1 s = 1 min de carga ---------- */
+let tick=0,pkgDone=false;
+setInterval(()=>{
+  tick++;S.sec++;if(S.sec>=60){S.sec=0;S.min++}
+  $('#sclk').textContent=hh(S.min);
+  document.querySelectorAll('[data-live=ts]').forEach(el=>{el.textContent=(el.textContent.length>10?TODAY+' ':'')+hh(S.min)+':'+String(S.sec).padStart(2,'0')});
+  if(tick%5===0&&curView()==='home'&&$('#sheetw').hidden&&!reduceMo()&&Date.now()-S.carTouch>8000)carGo(S.carI+1,true);
+  const s=S.ses;
+  if(s){const v=S.veh[s.veh],p=pw(s.veh,s.ch,s.soc),dk=p/60;s.kwh+=dk;s.soc=Math.min(1,s.soc+dk*.92/v.cap);
+    if(!s.f80&&s.soc>=.8){s.f80=true;if(s.n80){note(`¡Tu ${s.veh} llegó al 80 %! Es el punto más rápido: ${fmt(s.kwh,1)} kWh, ${bs(sesCost())}.`,'bolt');if(s.target>.8&&$('#sheetw').hidden)sheet(`<div class="center"><span class="ringL" style="width:120px;height:120px;display:block;margin:0 auto"><svg viewBox="0 0 120 120" style="width:120px;height:120px;transform:rotate(-90deg)"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="10"/><circle cx="60" cy="60" r="52" fill="none" stroke="#06839a" stroke-width="10" stroke-linecap="round" stroke-dasharray="${2*Math.PI*52*.8} 999"/></svg></span><h2 style="margin-top:8px">¡Ya está al 80 %!</h2><p class="mute">Desde aquí la carga va más lenta. Si no viajás lejos, terminá ahorita, cuidás la batería y liberás el cargador pa’ los vecinos.</p></div><button class="btn cy blk" data-a="sstop80">Terminar en 80 %</button><button class="btn blk" style="margin-top:8px" data-a="close">Seguir hasta 100 %</button>`)}}
+    if(s.soc>=s.target-1e-9)finishSes();else refreshLive()}
+  if(G.play&&curView()==='video'){G.vt++;const v=VIDEOS[G.vid];if(G.vt>=5){G.vt=0;if(G.vi<v.sc.length-1){G.vi++;render(true)}else vidEnd()}else{const pr=$('#vprog');if(pr)pr.style.width=((G.vi+G.vt/5)/v.sc.length*100)+'%'}}
+  if(!pkgDone&&tick===40){pkgDone=true;S.pkgs.unshift({id:3,desc:'Bolsa · Delivery farmacia',at:hh(S.min),by:'Portería · Juan C.',st:'portería',code:'P-4833'});note('Te llegó un delivery de farmacia a portería.','box');if(curView()==='home'&&$('#sheetw').hidden)render(true)}
+},1000);
+A.sstop80=()=>{closeSheet();finishSes()};
+render();
+}
+</script>
+</body>
+</html>

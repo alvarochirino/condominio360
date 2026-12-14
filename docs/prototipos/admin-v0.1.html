@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMART CHARGE 2.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: consola operativa para administradores de condominios, sobria y exacta
+   IDEA el tablero de control de un condominio cruceño con techo solar, BESS y parqueo de carga
+   PICTURE diagrama vivo de flujo de potencia sol/red/BESS/condominio/EV y curva de 24 h
+   COLOUR blanco cálido, verde naturaleza dominante, azul energético, cian tecnológico, gris hormigón, grafito
+   TYPE Plus Jakarta Sans + Inter
+   LAYOUT barra lateral verde + barra superior; en móvil navegación horizontal y bloques apilados */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0d1411);--panel:light-dark(#ffffff,#141e1a);--soft:light-dark(#efeee9,#1b2722);--line:light-dark(#dcdad3,#2a3a33);--ink:light-dark(#23292b,#e8eeeb);--mute:light-dark(#5c6563,#9db0a8);--green:light-dark(#1b7a4b,#43c383);--leaf:light-dark(#0f3a29,#0a1f17);--blue:light-dark(#1f5fcf,#76a3ff);--cyan:light-dark(#07849a,#35d3e6);--sun:light-dark(#c98f00,#f5c142);--red:light-dark(#c23a22,#ff846d);--graph:light-dark(#3b4245,#c9d1ce)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.1;text-wrap:balance}
+h2{font-size:17px}
+h3{font-size:15px}
+button,input,select{font:inherit}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside{background:var(--leaf);color:#eaf4ee;padding:20px 14px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 18px}
+.brand b{font:800 17px "Plus Jakarta Sans",sans-serif;letter-spacing:-.02em;display:block}
+.brand small{color:#a9cdb8;font-size:12px}
+nav a{display:flex;align-items:center;gap:10px;color:#d5e9dd;text-decoration:none;padding:10px 10px;border-radius:10px;min-height:42px;font-weight:500}
+nav a:hover{background:#ffffff14}
+nav a.on{background:#ffffff22;color:#fff}
+nav a svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8}
+.side-foot{margin-top:18px;padding:12px 10px;border-top:1px solid #ffffff22;font-size:12px;color:#a9cdb8}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px max(2.4vw,16px);border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.top label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:2px}
+.top select{min-height:38px}
+.clock{display:flex;align-items:center;gap:10px;margin-left:auto}
+.clock b{font:700 22px "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums}
+.clock small{color:var(--mute);font-size:12px;display:block;line-height:1.2}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);padding:0 10px;min-height:36px;cursor:pointer;font-size:13px}
+.seg button.on{background:var(--green);color:#fff}
+.simtag{font-size:12px;color:var(--mute);background:var(--soft);border-radius:999px;padding:4px 10px}
+main{padding:22px max(2.4vw,16px) 48px;display:grid;gap:18px;max-width:1360px}
+.vh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;align-items:end}
+.sub{margin:6px 0 0;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.tag{font-size:12px;background:var(--soft);color:var(--mute);border-radius:999px;padding:3px 10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi span{display:block;font-size:13px;color:var(--mute)}
+.kpi b{display:block;font:700 clamp(20px,2.2vw,26px) "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.02em}
+.kpi b small{font-size:14px;font-weight:600;color:var(--mute);margin-left:3px}
+.kpi em{font-style:normal;font-size:12px;color:var(--mute)}
+.k-sun b{color:var(--sun)}.k-green b{color:var(--green)}.k-cyan b{color:var(--cyan)}.k-blue b{color:var(--blue)}.k-red b{color:var(--red)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px}
+.grid2e{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.fig{position:relative;min-height:340px}
+.fig.short{min-height:280px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:Inter,sans-serif}
+.flow{stroke-dasharray:2 12;stroke-linecap:round;animation:flow 1s linear infinite;fill:none}
+.flow.rev{animation-direction:reverse}
+.flow.off{opacity:0}
+@keyframes flow{to{stroke-dashoffset:-14}}
+@media(prefers-reduced-motion:reduce){.flow{animation:none;stroke-dasharray:none}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.feed li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.feed li:last-child{border:0}
+.feed time{color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--mute)}
+.d-ev{background:var(--cyan)}.d-fail{background:var(--red)}.d-pay{background:var(--green)}.d-acc{background:var(--blue)}.d-en{background:var(--sun)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;border-bottom:1px solid var(--line);padding:8px 8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--soft)}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap;background:var(--soft);color:var(--mute)}
+.chip.libre,.chip.ok,.chip.cerrada,.chip.dentro{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
+.chip.cargando,.chip.encurso,.chip.autorizada{background:color-mix(in srgb,var(--cyan) 16%,transparent);color:var(--cyan)}
+.chip.falla,.chip.mora,.chip.vencido,.chip.alta{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.chip.reservado,.chip.abierta,.chip.proximo,.chip.pendiente{background:color-mix(in srgb,var(--sun) 18%,transparent);color:light-dark(#8a6200,var(--sun))}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:0 14px;min-height:40px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--green);border-color:var(--green);color:#fff}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.warn{color:var(--red)}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+.form label,.fl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+input,select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;min-height:42px;font-size:16px;width:100%}
+input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--green)}
+.chk{flex-direction:row!important;align-items:center;gap:8px!important;color:var(--ink)!important;font-size:14px!important}
+.chgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.chg{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px;background:var(--panel)}
+.chg.st-falla{border-color:color-mix(in srgb,var(--red) 50%,var(--line))}
+.chg-h{display:flex;justify-content:space-between;align-items:center}
+.chg-h b{font:700 17px "Plus Jakarta Sans",sans-serif}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.mute{color:var(--mute);font-size:13px}
+.meter{position:relative;height:10px;background:var(--soft);border-radius:6px;overflow:visible}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--cyan);border-radius:6px}
+.meter em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--graph)}
+.empty{color:var(--mute);font-size:14px;padding:12px 0}
+.wn{font-size:13px;color:light-dark(#8a6200,var(--sun))}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(90px,10em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--green);border-radius:7px}
+.qr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;background:var(--soft);border-radius:14px;padding:14px;margin-top:14px}
+.qr svg{width:120px;height:120px;background:#fff;border-radius:8px;padding:6px}
+.modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:50;padding:16px}
+.modal[hidden]{display:none}
+.sheet{background:var(--panel);color:var(--ink);border-radius:18px;max-width:720px;width:100%;max-height:88vh;overflow:auto;padding:20px}
+.sheet .ph{margin-bottom:14px}
+#toast{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:60;max-width:min(360px,calc(100vw - 32px))}
+#toast div{background:var(--graph);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:14px;box-shadow:0 6px 20px #0003}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;font-size:14px;margin:0}
+.dl dt{color:var(--mute)}.dl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.phase{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.phase:last-child{border:0}
+.phase b{font-family:"Plus Jakarta Sans",sans-serif}
+@media(max-width:1100px){.grid2,.grid2e{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside{position:static;height:auto;padding:10px 12px}.brand{padding:4px 4px 8px}nav{display:flex;overflow-x:auto;gap:4px;padding-bottom:4px}nav a{flex:none;padding:8px 10px}.side-foot{display:none}.top{position:static}.clock{margin-left:0}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.stack td:empty{display:none}.qr{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(70px,7em) minmax(0,1fr) auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').rows[0];c.dataset.l=(h&&h.cells[i]&&h.cells[i].textContent)||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#1b7a4b"/><path d="M19 5 9 19h7l-2 10 11-15h-7z" fill="#35d3e6"/></svg>
+      <div><b>SMART CHARGE</b><small>ARQPLAN SOLAR · v2.0</small></div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="side-foot">Prototipo funcional con datos simulados. Ningún equipo físico está conectado.</div>
+  </aside>
+  <div>
+    <div class="top">
+      <label for="tsel">Organización<select id="tsel"></select></label>
+      <label for="rsel">Perfil<select id="rsel"><option value="corp">Administrador corporativo</option><option value="local">Administrador local</option></select></label>
+      <span class="simtag">Datos simulados</span>
+      <div class="clock">
+        <div><b id="clk">--:--</b><small id="clkd"></small></div>
+        <div class="seg" id="speed" role="group" aria-label="Velocidad de simulación"></div>
+      </div>
+    </div>
+    <main id="main"></main>
+  </div>
+</div>
+<div class="modal" id="modal" hidden><div class="sheet" id="mbody" role="dialog" aria-modal="true"></div></div>
+<div id="toast" aria-live="polite"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seed=20261127;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const fmt=(n,d=0)=>Number(n||0).toLocaleString('es-BO',{minimumFractionDigits:d,maximumFractionDigits:d});
+const bs=n=>'Bs '+fmt(n,2);
+const pct=v=>fmt((v||0)*100,0)+'%';
+const r2=n=>Math.round(n*100)/100;
+const g=(x,m,s)=>Math.exp(-((x-m)**2)/(2*s*s));
+const MES=['ene.','feb.','mar.','abr.','may.','jun.','jul.','ago.','sep.','oct.','nov.','dic.'];
+const FIRST=['Mariana','Carlos','Lucía','Jorge','Valeria','Rodrigo','Daniela','Fernando','Paola','Ricardo','Gabriela','Andrés','Camila','Marcelo','Natalia','Sergio','Carla','Diego','Verónica','Hugo','Sofía','Mauricio'];
+const LAST=['Suárez','Rojas','Vaca','Gutiérrez','Justiniano','Áñez','Saucedo','Roca','Melgar','Paz','Antelo','Ribera','Moreno','Chávez','Hurtado','Egüez','Parada','Salvatierra','Landívar','Cuéllar'];
+const VEH=[{m:'BYD Dolphin',cap:45,ac:7},{m:'BYD Yuan Plus',cap:60,ac:7},{m:'Renault Kwid E-Tech',cap:27,ac:7},{m:'BYD Seal',cap:82,ac:11},{m:'JAC E-JS4',cap:55,ac:7},{m:'BYD Dolphin Mini',cap:38,ac:7}];
+const METH=['QR interoperable','Transferencia','Tarjeta (proveedor)','Billetera electrónica'];
+const AREAS={piscina:{n:'Piscina',max:6,price:0,dep:0,slots:['08:00–12:00','12:00–16:00','16:00–20:00'],rule:'Cupo de 6 reservas por turno; menores con adulto.'},churrasquera:{n:'Churrasquera',max:1,price:150,dep:200,slots:['11:00–16:00','18:00–23:00'],rule:'Garantía devuelta tras inspección; ruido hasta 23:00.'},salon:{n:'Salón de eventos',max:1,price:450,dep:500,slots:['10:00–15:00','18:00–00:00'],rule:'Máximo 60 personas; limpieza incluida.'},cancha:{n:'Cancha polifuncional',max:1,price:40,dep:0,slots:['07:00–09:00','17:00–19:00','19:00–21:00'],rule:'Iluminación nocturna incluida en la tarifa.'},gimnasio:{n:'Gimnasio',max:4,price:0,dep:0,slots:['06:00–09:00','17:00–20:00','20:00–22:00'],rule:'Cupo de 4 por turno.'}};
+const ALLMODS=[['community','Comunidad'],['pay','Pagos'],['access','Accesos'],['ev','Movilidad EV'],['energy','Energía'],['facility','Mantenimiento'],['analytics','Indicadores']];
+
+const S={tid:'T1',role:'corp',min:0,day:0,speed:5,view:'control',audit:[],nid:1,warm:true,tenants:[]};
+const nid=()=>S.nid++;
+const T=()=>S.tenants.find(x=>x.id===S.tid);
+const has=(t,m)=>t.mods.includes(m);
+const hhmm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.floor(m%60)).padStart(2,'0');
+const dateStr=(off=0)=>new Date(Date.UTC(2026,10,27+S.day+off)).toISOString().slice(0,10);
+const dateAbs=n=>dateStr(n-S.day);
+const stamp=()=>dateStr()+' '+hhmm(S.min);
+const perLabel=p=>{const [y,m]=p.split('-');return MES[+m-1]+' '+y};
+
+const DEF=[
+ {id:'T1',name:'Condominio Toborochi',short:'Toborochi',loc:'Urubó, Porongo',utype:'Casa',nUnits:36,budget:54000,pkg:'SMART COMPLETE',mods:ALLMODS.map(m=>m[0]),
+  ems:{pv:60,bk:100,bp:50,grid:80,evMax:40,base:38,reserve:.3,mode:'solar',evBess:false,export:false,alloc:'prioridad',tg:.8,tev:1.8,ef:.45},
+  ch:[['EV-01','AC 7 kW',7,'compartido'],['EV-02','AC 7 kW',7,'compartido'],['EV-03','AC 7 kW',7,'compartido'],['EV-04','AC 22 kW',22,'compartido'],['EV-05','AC 7 kW',7,'privado','C-07'],['EV-06','AC 7 kW',7,'privado','C-21']],
+  areas:['piscina','churrasquera','salon','cancha','gimnasio']},
+ {id:'T2',name:'Torre Cupesí',short:'Cupesí',loc:'Equipetrol Norte, Santa Cruz de la Sierra',utype:'Depto.',nUnits:48,budget:82000,pkg:'SMART COMPLETE',mods:ALLMODS.map(m=>m[0]),
+  ems:{pv:40,bk:60,bp:30,grid:110,evMax:28,base:62,reserve:.35,mode:'tarifa',evBess:false,export:false,alloc:'equitativo',tg:.8,tev:1.8,ef:.45},
+  ch:[['EV-01','AC 7 kW',7,'compartido'],['EV-02','AC 7 kW',7,'compartido'],['EV-03','AC 7 kW',7,'compartido'],['EV-04','AC 7 kW',7,'compartido']],
+  areas:['piscina','salon','gimnasio','churrasquera']},
+ {id:'T3',name:'Urbanización Motacú',short:'Motacú',loc:'Zona norte, km 9',utype:'Lote',nUnits:30,budget:26000,pkg:'SMART COMMUNITY',mods:['community','pay','access','facility','analytics'],
+  ems:{pv:0,bk:0,bp:0,grid:60,evMax:0,base:18,reserve:.3,mode:'solar',evBess:false,export:false,alloc:'prioridad',tg:.8,tev:1.8,ef:.45},
+  ch:[],areas:['cancha','churrasquera','salon']}
+];
+
+function mkTenant(o){
+  const t={id:o.id,name:o.name,short:o.short,loc:o.loc,pkg:o.pkg,mods:o.mods.slice(),budget:o.budget,ems:{...o.ems},areas:o.areas,per:'2026-11',
+    units:[],ledger:[],chargers:[],sessions:[],done:[],visits:[],pkgs:[],res:[],assets:[],orders:[],events:[],hist:[],lastSlot:-1,soc:o.ems.bk?.62:0,cloud:.9,outage:false,
+    day:{pv:0,load:0,ev:0,grid:0,exp:0,curt:0,bin:0,bout:0,cost:0,evRev:0,ses:0},yday:null,now:{pv:0,load:0,ev:0,grid:0,exp:0,curt:0,bch:0,bdis:0,uns:0}};
+  for(let i=0;i<o.nUnits;i++){
+    let id,area;
+    if(o.utype==='Depto.'){id='D-'+(Math.floor(i/4)+1)+'0'+(i%4+1);area=75+Math.round(rnd()*85)}
+    else if(o.utype==='Casa'){id='C-'+String(i+1).padStart(2,'0');area=180+Math.round(rnd()*140)}
+    else{id='L-'+String(i+1).padStart(2,'0');area=360+Math.round(rnd()*240)}
+    t.units.push({id,type:o.utype,area,owner:pick(FIRST)+' '+pick(LAST)+' '+pick(LAST),occ:rnd()<.24?'Inquilino':'Propietario',park:o.utype==='Depto.'?1+(rnd()<.3?1:0):2,coef:0});
+  }
+  const tot=t.units.reduce((a,u)=>a+u.area,0);
+  t.units.forEach(u=>u.coef=u.area/tot);
+  t.units.forEach(u=>{
+    const e1=r2(o.budget*u.coef);
+    t.ledger.push({id:nid(),date:'2026-10-05',unit:u.id,kind:'expensa',desc:'Expensa ordinaria oct. 2026',amt:e1,per:'2026-10'});
+    if(rnd()<.88)t.ledger.push({id:nid(),date:'2026-10-'+(8+Math.floor(rnd()*18)),unit:u.id,kind:'pago',desc:'Pago expensa oct. 2026',amt:-e1,per:'2026-10',method:pick(METH),conc:true});
+    t.ledger.push({id:nid(),date:'2026-11-05',unit:u.id,kind:'expensa',desc:'Expensa ordinaria nov. 2026',amt:e1,per:'2026-11'});
+    if(rnd()<.64)t.ledger.push({id:nid(),date:'2026-11-'+(8+Math.floor(rnd()*18)),unit:u.id,kind:'pago',desc:'Pago expensa nov. 2026',amt:-e1,per:'2026-11',method:pick(METH),conc:rnd()<.7});
+  });
+  o.ch.forEach(c=>t.chargers.push({id:c[0],model:c[1],kw:c[2],mode:c[3],unit:c[4]||null,status:'libre'}));
+  const A=[['Bomba de agua principal','Agua',90],['Tanque elevado 40 m³','Agua',180],['Sistema hidroneumático','Agua',90],['Iluminación de vías y áreas comunes','Electricidad',120],['Generador diésel de respaldo','Electricidad',60],['Equipo de filtrado de piscina','Piscina',30],['Sistema de riego por goteo','Áreas verdes',60],['Cámaras CCTV de portería','Seguridad',120],['Barrera vehicular de acceso','Seguridad',90]];
+  if(o.utype==='Depto.')A.push(['Ascensor 1','Transporte vertical',30],['Ascensor 2','Transporte vertical',30]);
+  if(o.ems.pv)A.push(['Planta FV '+o.ems.pv+' kWp','Energía',180],['Inversor Huawei SUN2000','Energía',180],['BESS Huawei LUNA2000 · '+o.ems.bk+' kWh','Energía',180],['Smart Power Sensor','Energía',365]);
+  t.chargers.forEach(c=>A.push(['Cargador FusionCharge '+c.id,'Movilidad',180]));
+  A.forEach((a,i)=>{const last=-(10+Math.floor(rnd()*(a[2]+25)));t.assets.push({id:'A-'+String(i+1).padStart(2,'0'),name:a[0],cat:a[1],period:a[2],last,next:last+a[2],warranty:rnd()<.4?'Vigente':'Vencida'})});
+  const pr=['Mantenimiento Integral SRL','Hidrotec Oriente','ElectroSur Servicios','ARQPLAN SOLAR O&M'];
+  [['Revisión de presión del hidroneumático','preventivo','media','abierta'],['Cambio de luminarias LED en vía 2','correctivo','media','encurso'],['Limpieza de filtros de piscina','preventivo','baja','abierta']].forEach((x,i)=>t.orders.push({id:'OT-'+o.id.slice(1)+String(i+1).padStart(3,'0'),asset:t.assets[[2,3,5][i]].name,title:x[0],type:x[1],prio:x[2],status:x[3],prov:pick(pr),created:dateStr(-i-1),ch:null}));
+  [['Rosa Cuéllar','visita',true],['Courier Express','delivery',false],['Hidrotec Oriente','proveedor',true],['Mudanzas Oriente','mudanza',false]].forEach((v,i)=>{const u=pick(t.units);t.visits.push({id:nid(),name:v[0],type:v[1],unit:u.id,plate:v[1]==='delivery'?'':(3000+Math.floor(rnd()*6999))+pick(['ABC','KTR','PLM','GHD']),token:token(),from:hhmm(8*60+i*70),valid:6,status:i<2?'dentro':'autorizada'})});
+  ['Caja mediana · Courier Express','Sobre · DHL','Bolsa · Delivery farmacia'].forEach((p,i)=>t.pkgs.push({id:nid(),unit:pick(t.units).id,desc:p,at:hhmm(9*60+i*55),status:i===0?'entregado':'pendiente'}));
+  for(let i=0;i<4;i++){const a=pick(o.areas),u=pick(t.units);t.res.push({id:nid(),area:a,unit:u.id,date:dateStr(1+i),slot:pick(AREAS[a].slots),price:AREAS[a].price,dep:AREAS[a].dep})}
+  return t;
+}
+function token(){let s='';for(let i=0;i<8;i++)s+='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(rnd()*32)];return s}
+function ev(t,type,msg){t.events.unshift({t:hhmm(S.min),type,msg});if(t.events.length>60)t.events.pop()}
+function audit(msg,t){t=t||T();S.audit.unshift({t:stamp(),user:S.role==='corp'?'Adm. corporativo':'Adm. local '+T().short,tenant:t.short,msg});if(S.audit.length>300)S.audit.pop()}
+function toast(msg){if(S.warm)return;const d=document.createElement('div');d.textContent=msg;$('#toast').appendChild(d);setTimeout(()=>d.remove(),4200)}
+const bal=(t,u)=>t.ledger.reduce((a,l)=>a+(l.unit===u?l.amt:0),0);
+const curCharges=(t,u)=>t.ledger.reduce((a,l)=>a+(l.unit===u&&l.per===t.per&&l.amt>0?l.amt:0),0);
+const inMora=(t,u)=>bal(t,u)-curCharges(t,u)>.5;
+
+/* ---------- Motor EMS ---------- */
+function startSession(t,c,o){
+  const v=o.veh;
+  const s={id:nid(),ch:c.id,unit:o.unit,veh:v.m,cap:v.cap,vmax:Math.min(v.ac,c.kw),soc:o.soc,target:o.target,prio:o.prio,start:S.day*1440+S.min,kwh:0,p:0};
+  t.sessions.push(s);c.status='cargando';
+  ev(t,'ev',`${c.id}: inicia carga ${v.m} · ${o.unit}`);
+}
+function finish(t,s,reason){
+  t.sessions=t.sessions.filter(x=>x!==s);
+  const c=t.chargers.find(x=>x.id===s.ch);if(c&&c.status==='cargando')c.status='libre';
+  const amt=r2(s.kwh*t.ems.tev);
+  if(s.kwh>.05){t.ledger.push({id:nid(),date:dateStr(),unit:s.unit,kind:'ev',desc:`Carga EV ${s.ch} · ${fmt(s.kwh,1)} kWh`,amt,per:t.per});t.day.evRev+=amt;t.day.ses++}
+  t.done.unshift({...s,end:hhmm(S.min),amt,reason});if(t.done.length>80)t.done.pop();
+  ev(t,'ev',`${s.ch}: ${reason==='completa'?'carga completa':reason==='falla'?'carga interrumpida por falla':'carga detenida'} · ${fmt(s.kwh,1)} kWh → ${bs(amt)} a ${s.unit}`);
+  if(t.id===S.tid&&reason==='completa')toast(`Carga completa en ${s.ch} (${s.unit}): ${fmt(s.kwh,1)} kWh, ${bs(amt)} cargados al estado de cuenta.`);
+}
+function fault(t,c,msg){
+  const s=t.sessions.find(x=>x.ch===c.id);if(s)finish(t,s,'falla');
+  c.status='falla';
+  const id='OT-'+t.id.slice(1)+String(t.orders.length+1).padStart(3,'0');
+  t.orders.unshift({id,asset:'Cargador FusionCharge '+c.id,title:msg,type:'correctivo',prio:'alta',status:'abierta',prov:'ARQPLAN SOLAR O&M',created:dateStr(),ch:c.id,auto:true});
+  ev(t,'fail',`${c.id}: ${msg}. ${id} creada automáticamente`);
+  if(t.id===S.tid)toast(`${c.id} fuera de servicio. Se creó la orden ${id}.`);
+}
+function repair(t,c){
+  c.status='libre';
+  t.orders.forEach(o=>{if(o.ch===c.id&&o.status!=='cerrada')o.status='cerrada'});
+  ev(t,'ok',`${c.id}: reparado y disponible`);
+}
+function step(t,dtH,hour){
+  const e=t.ems;
+  t.cloud=Math.min(1,Math.max(.35,t.cloud+(rnd()-.5)*.1*Math.sqrt(dtH*12)));
+  const sun=hour>6.1&&hour<18.6?Math.sin(Math.PI*(hour-6.1)/12.5):0;
+  const pv=has(t,'energy')?e.pv*.82*Math.pow(Math.max(0,sun),1.2)*t.cloud:0;
+  const fullLoad=e.base*(.42+.3*g(hour,7.5,1.3)+.75*g(hour,20.3,1.8)+.22*g(hour,13,2.5))*(.95+rnd()*.1);
+  const crit=e.base*.26;
+  const out=t.outage;
+  const load=out?crit:fullLoad;
+  const bk=has(t,'energy')?e.bk:0;
+  const room=bk?(1-t.soc)*bk:0;
+  const peak=hour>=18&&hour<23;
+  const canDis=out||(e.mode==='solar')||(e.mode==='tarifa'&&peak);
+  const floor=out?.05:e.reserve;
+  const bDisMax=bk&&canDis?Math.min(e.bp,Math.max(0,t.soc-floor)*bk/dtH):0;
+  const bChMax=bk?Math.min(e.bp,room/dtH/.95):0;
+  const gridCap=out?0:e.grid;
+  /* asignación dinámica a cargadores */
+  const req=t.sessions.map(s=>({s,r:s.vmax*(s.soc>.8?Math.max(.35,(1-s.soc)/.2):1),a:0}));
+  const bessForEv=e.evBess?bDisMax:0;
+  let rem=out||!has(t,'ev')?0:Math.min(e.evMax||999,Math.max(0,gridCap+pv+bessForEv-load));
+  if(e.alloc==='equitativo'){
+    let open=req.slice();
+    while(open.length&&rem>1e-6){const sh=rem/open.length;let used=0;open=open.filter(q=>{const d=Math.min(sh,q.r-q.a);q.a+=d;used+=d;return q.r-q.a>1e-6});rem-=used;if(used<1e-6)break}
+  }else{
+    req.slice().sort((a,b)=>b.s.prio-a.s.prio||a.s.start-b.s.start).forEach(q=>{q.a=Math.min(q.r,rem);rem-=q.a});
+  }
+  let evP=0;req.forEach(q=>{if(q.a<1.4)q.a=0;q.s.p=q.a;evP+=q.a});
+  /* balance */
+  let net=load+evP-pv,bch=0,bdis=0,grid=0,exp=0,curt=0,uns=0;
+  if(net<0){bch=Math.min(-net,bChMax);net+=bch;if(net<0){if(e.export&&!out)exp=-net;else curt=-net}}
+  else{
+    const cover=e.evBess||out?net:Math.min(net,Math.max(0,load-pv));
+    bdis=Math.min(cover,bDisMax);net-=bdis;grid=Math.min(net,gridCap);uns=net-grid;
+  }
+  if(e.mode==='respaldo'&&!out&&bk&&t.soc<.9){const x=Math.max(0,Math.min(bChMax-bch,gridCap-grid,e.bp*.4));bch+=x;grid+=x}
+  if(bk)t.soc=Math.min(1,Math.max(0,t.soc+(bch*.95-bdis/.95)*dtH/bk));
+  /* sesiones */
+  const fin=[];
+  t.sessions.forEach(s=>{s.kwh+=s.p*dtH;s.soc=Math.min(1,s.soc+s.p*dtH*.92/s.cap);if(s.soc>=s.target)fin.push(s)});
+  fin.forEach(s=>finish(t,s,'completa'));
+  const d=t.day;
+  d.pv+=pv*dtH;d.load+=load*dtH;d.ev+=evP*dtH;d.grid+=grid*dtH;d.exp+=exp*dtH;d.curt+=curt*dtH;d.bin+=bch*dtH;d.bout+=bdis*dtH;d.cost+=grid*dtH*e.tg;
+  t.now={pv,load,ev:evP,grid,exp,curt,bch,bdis,uns,shed:out?fullLoad-crit:0};
+  /* eventos aleatorios */
+  if(has(t,'ev')&&t.chargers.length&&!out){
+    const lam=(.2+1.5*g(hour,19.2,2.2)+.45*g(hour,8,1.2))*t.chargers.length/5;
+    if(rnd()<lam*dtH){
+      const free=t.chargers.filter(c=>c.status==='libre');
+      if(free.length){const c=pick(free);const v=pick(VEH);startSession(t,c,{unit:c.mode==='privado'?c.unit:pick(t.units).id,veh:v,soc:.15+rnd()*.35,target:pick([.8,.85,.9]),prio:rnd()<.12?2:1})}
+    }
+    t.chargers.forEach(c=>{if(c.status!=='falla'&&rnd()<.012*dtH)fault(t,c,pick(['Pérdida de comunicación OCPP','Falla de aislamiento detectada','Conector bloqueado']))});
+  }
+  const slot=Math.floor(S.min/15);
+  if(slot!==t.lastSlot){t.lastSlot=slot;t.hist.push({h:hour,pv,load,ev:evP,grid,soc:t.soc})}
+}
+function advance(dtMin){
+  S.min+=dtMin;
+  if(S.min>=1440){S.min-=1440;S.day++;S.tenants.forEach(t=>{t.yday=t.day;t.day={pv:0,load:0,ev:0,grid:0,exp:0,curt:0,bin:0,bout:0,cost:0,evRev:0,ses:0};t.hist=[];t.lastSlot=-1})}
+  const h=S.min/60;S.tenants.forEach(t=>step(t,dtMin/60,h));
+}
+
+/* ---------- Iconos y navegación ---------- */
+const IC={control:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',comunidad:'<path d="M3 21V9l9-6 9 6v12M9 21v-6h6v6"/>',finanzas:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',reservas:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',accesos:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',ev:'<path d="M5 17h14l-1.5-6.5A2 2 0 0 0 15.6 9H8.4a2 2 0 0 0-1.9 1.5L5 17zM7 17v2M17 17v2M12 4l-2 3h4l-2 3"/>',energia:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',facility:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>',analytics:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',plataforma:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'};
+const NAV=[['control','Control Room',null],['comunidad','Copropietarios','community'],['finanzas','Expensas y pagos','pay'],['reservas','Áreas comunes','community'],['accesos','Accesos y paquetería','access'],['ev','Movilidad eléctrica','ev'],['energia','Energía · EMS','energy'],['facility','Mantenimiento','facility'],['analytics','Indicadores','analytics'],['plataforma','Plataforma','corp']];
+const allowed=n=>n[2]===null||(n[2]==='corp'?S.role==='corp':has(T(),n[2]));
+function renderNav(){$('#nav').innerHTML=NAV.filter(allowed).map(n=>`<a href="#${n[0]}" class="${S.view===n[0]?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[n[0]]}</svg>${n[1]}</a>`).join('')}
+function renderTop(){
+  const ts=$('#tsel');ts.innerHTML=S.tenants.map(t=>`<option value="${t.id}" ${t.id===S.tid?'selected':''}>${esc(t.name)}</option>`).join('');ts.disabled=S.role==='local';
+  $('#speed').innerHTML=[[0,'Pausa'],[1,'1 min/s'],[5,'5 min/s'],[15,'15 min/s']].map(s=>`<button data-act="speed" data-id="${s[0]}" class="${S.speed===s[0]?'on':''}">${s[1]}</button>`).join('');
+}
+function clock(){$('#clk').textContent=hhmm(S.min);$('#clkd').textContent=dateStr()+' · simulado'}
+
+/* ---------- Componentes ---------- */
+const kpi=(l,v,u,note,cls)=>`<div class="kpi ${cls||''}"><span>${l}</span><b>${v}${u?`<small>${u}</small>`:''}</b>${note?`<em>${note}</em>`:''}</div>`;
+let ROs=[];
+function observe(sel,fn){const el=$(sel);if(!el)return;const ro=new ResizeObserver(()=>fn());ro.observe(el);ROs.push(ro)}
+const FLOWC={solar:'var(--sun)',red:'var(--graph)',bess:'var(--blue)',cond:'var(--green)',ev:'var(--cyan)'};
+function flowBuild(){
+  const svg=$('#flow');if(!svg)return;const t=T();
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const nar=W<520,bw=nar?100:136,bh=nar?52:60;
+  const P={solar:[W*.18,H*.2],red:[W*.18,H*.78],cond:[W*.82,H*.2],ev:[W*.82,H*.78],bess:[W*.5,H-bh/2-6],hub:[W*.5,H*.42]};
+  const en=has(t,'energy'),evm=has(t,'ev')&&t.chargers.length;
+  const nodes=[['solar','Solar FV',en],['red','Red eléctrica',true],['bess','BESS',en&&t.ems.bk],['cond','Condominio',true],['ev','Cargadores EV',evm]].filter(n=>n[2]);
+  const [hx,hy]=P.hub;
+  const path=k=>{const [x,y]=P[k];if(k==='bess')return `M${x} ${y-bh/2}L${hx} ${hy+22}`;const src=k==='solar'||k==='red';const mx=(x+hx)/2;return src?`M${x} ${y}C${mx} ${y} ${mx} ${hy} ${hx} ${hy}`:`M${hx} ${hy}C${mx} ${hy} ${mx} ${y} ${x} ${y}`};
+  let s='';
+  nodes.forEach(n=>{s+=`<path d="${path(n[0])}" stroke="var(--line)" stroke-width="7" fill="none"/><path id="fl-${n[0]}" class="flow off" d="${path(n[0])}" stroke="${FLOWC[n[0]]}" stroke-width="4.5"/>`});
+  s+=`<circle cx="${hx}" cy="${hy}" r="24" fill="var(--leaf)"/><text x="${hx}" y="${hy+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">EMS</text>`;
+  nodes.forEach(n=>{const [x,y]=P[n[0]];s+=`<g><rect x="${x-bw/2}" y="${y-bh/2}" width="${bw}" height="${bh}" rx="12" fill="var(--panel)" stroke="var(--line)"/><circle cx="${x-bw/2+14}" cy="${y-bh/2+17}" r="5" fill="${FLOWC[n[0]]}"/><text x="${x-bw/2+25}" y="${y-bh/2+21}" font-size="${nar?11:12.5}" fill="var(--mute)">${n[1]}</text><text id="fv-${n[0]}" x="${x-bw/2+12}" y="${y+bh/2-12}" font-size="${nar?14:17}" font-weight="700" fill="var(--ink)">–</text></g>`});
+  svg.innerHTML=s;flowUpdate();
+}
+function setFlow(k,p,rev){const el=$('#fl-'+k);if(!el)return;const on=p>.05;el.classList.toggle('off',!on);el.classList.toggle('rev',!!rev);const d=on?Math.max(.35,1.6-p/30).toFixed(2)+'s':'1s';if(el.style.animationDuration!==d)el.style.animationDuration=d}
+function setTxt(id,v){const el=document.getElementById(id);if(el)el.textContent=v}
+function flowUpdate(){
+  const t=T(),n=t.now;
+  setTxt('fv-solar',fmt(n.pv,1)+' kW');
+  setTxt('fv-red',t.outage?'Sin servicio':n.exp>.05?'−'+fmt(n.exp,1)+' kW':fmt(n.grid,1)+' kW');
+  setTxt('fv-bess',pct(t.soc)+' · '+(n.bdis>.05?'−'+fmt(n.bdis,1):n.bch>.05?'+'+fmt(n.bch,1):'0')+' kW');
+  setTxt('fv-cond',fmt(n.load,1)+' kW');
+  setTxt('fv-ev',fmt(n.ev,1)+' kW · '+t.sessions.length);
+  setFlow('solar',n.pv);setFlow('red',n.grid+n.exp,n.exp>.05&&n.grid<.05);setFlow('bess',n.bch+n.bdis,n.bch>n.bdis);setFlow('cond',n.load);setFlow('ev',n.ev);
+}
+function niceStep(v){const p=Math.pow(10,Math.floor(Math.log10(v)));const f=v/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
+function drawChart(id){
+  const svg=$(id);if(!svg)return;const t=T();
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const nar=W<520,m={l:42,r:nar?14:112,t:14,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const h=t.hist,en=has(t,'energy');
+  const mx=Math.max(10,...h.map(p=>Math.max(p.pv,p.load+p.ev,p.grid)));
+  const st=niceStep(mx/4),top=Math.ceil(mx*1.05/st)*st;
+  const x=v=>m.l+v/24*iw,y=v=>m.t+ih-v/top*ih;
+  let s='';
+  for(let v=0;v<=top+1e-9;v+=st)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(v)}</text>`;
+  s+=`<text x="${m.l-6}" y="${m.t-2}" text-anchor="end" font-size="11" fill="var(--mute)">kW</text>`;
+  (nar?[0,6,12,18,24]:[0,3,6,9,12,15,18,21,24]).forEach(v=>s+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${String(v).padStart(2,'0')}h</text>`);
+  if(h.length>1){
+    const L=f=>h.map((p,i)=>(i?'L':'M')+x(p.h).toFixed(1)+' '+y(f(p)).toFixed(1)).join('');
+    if(en)s+=`<path d="M${x(h[0].h)} ${y(0)}${L(p=>p.pv).replace('M','L')}L${x(h[h.length-1].h)} ${y(0)}Z" fill="color-mix(in srgb,var(--sun) 28%,transparent)" stroke="var(--sun)" stroke-width="2"/>`;
+    s+=`<path d="${L(p=>p.load+p.ev)}" fill="none" stroke="var(--green)" stroke-width="2.4"/>`;
+    if(has(t,'ev'))s+=`<path d="${L(p=>p.ev)}" fill="none" stroke="var(--cyan)" stroke-width="2"/>`;
+    s+=`<path d="${L(p=>p.grid)}" fill="none" stroke="var(--graph)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+    if(en&&t.ems.bk)s+=`<path d="${h.map((p,i)=>(i?'L':'M')+x(p.h).toFixed(1)+' '+(m.t+ih-p.soc*ih).toFixed(1)).join('')}" fill="none" stroke="var(--blue)" stroke-width="1.6"/>`;
+    const lp=h[h.length-1],nx=x(lp.h);
+    s+=`<line x1="${nx}" x2="${nx}" y1="${m.t}" y2="${m.t+ih}" stroke="var(--mute)" stroke-dasharray="2 3"/>`;
+    if(!nar){
+      const labs=[];
+      if(en)labs.push([y(lp.pv),'Solar '+fmt(lp.pv,0),'var(--sun)']);
+      labs.push([y(lp.load+lp.ev),'Demanda '+fmt(lp.load+lp.ev,0),'var(--green)']);
+      if(has(t,'ev'))labs.push([y(lp.ev),'EV '+fmt(lp.ev,0),'var(--cyan)']);
+      labs.push([y(lp.grid),'Red '+fmt(lp.grid,0),'var(--graph)']);
+      if(en&&t.ems.bk)labs.push([m.t+ih-lp.soc*ih,'SOC '+pct(lp.soc),'var(--blue)']);
+      labs.sort((a,b)=>a[0]-b[0]);
+      for(let i=1;i<labs.length;i++)if(labs[i][0]-labs[i-1][0]<15)labs[i][0]=labs[i-1][0]+15;
+      const over=labs.length?labs[labs.length-1][0]-(m.t+ih):0;if(over>0)labs.forEach(l=>l[0]-=over);
+      labs.forEach(l=>s+=`<text x="${W-m.r+8}" y="${l[0]+4}" font-size="12" font-weight="600" fill="${l[2]}">${l[1]}</text>`);
+    }
+  }
+  svg.innerHTML=s;
+}
+const legend=t=>`<div class="legend">${has(t,'energy')?'<span><i style="background:var(--sun)"></i>Generación solar</span>':''}<span><i style="background:var(--green)"></i>Demanda total</span>${has(t,'ev')?'<span><i style="background:var(--cyan)"></i>Carga EV</span>':''}<span><i style="background:var(--graph)"></i>Importación de red</span>${has(t,'energy')&&t.ems.bk?'<span><i style="background:var(--blue)"></i>Estado de carga BESS (0–100 %)</span>':''}</div>`;
+function cobranza(t){let em=0,pa=0;t.ledger.forEach(l=>{if(l.per!==t.per)return;if(l.kind==='expensa'||l.kind==='extra')em+=l.amt;if(l.kind==='pago')pa-=l.amt});return {em,pa,r:em?Math.min(1,pa/em):0}}
+function dayCover(t){const d=t.day,dem=d.load+d.ev;return dem?Math.max(0,(dem-d.grid))/dem:0}
+const pvSelf=t=>Math.max(0,t.day.pv-t.day.exp-t.day.curt);
+function modal(html){$('#mbody').innerHTML=html;$('#modal').hidden=false;const f=$('#mbody input,#mbody select');if(f)f.focus()}
+function closeModal(){$('#modal').hidden=true;$('#mbody').innerHTML=''}
+const unitOpts=(t,sel)=>t.units.map(u=>`<option value="${u.id}" ${u.id===sel?'selected':''}>${u.id} · ${esc(u.owner)}</option>`).join('');
+
+/* ---------- Vistas ---------- */
+const V={};
+V.control={
+  render(){const t=T();return `
+  <header class="vh"><div><h1 id="cTitle"></h1><p class="sub">${esc(t.name)} · ${esc(t.loc)} · ${t.units.length} unidades · ${esc(t.pkg)}</p></div></header>
+  <div class="kpis" id="cK"></div>
+  <div class="grid2">
+    <section class="panel"><div class="ph"><h2>Flujo de potencia en tiempo real</h2><span class="tag" id="cMode"></span></div><div class="fig"><svg id="flow" aria-label="Diagrama de flujo de potencia"></svg></div></section>
+    <section class="panel"><div class="ph"><h2>Novedades del día</h2><a href="#facility" class="tag">Órdenes de trabajo</a></div><ul class="feed" id="cFeed"></ul></section>
+  </div>
+  <section class="panel"><div class="ph"><h2>Curva de potencia · ${dateStr()}</h2><span class="tag">Muestras cada 15 min</span></div><div class="fig short"><svg id="ch"></svg></div>${legend(t)}</section>`},
+  mount(){observe('#flow',flowBuild);observe('#ch',()=>drawChart('#ch'))},
+  live(){
+    const t=T(),n=t.now,c=cobranza(t),mora=t.units.filter(u=>inMora(t,u.id)).length,en=has(t,'energy');
+    setTxt('cTitle',en?`Hoy la energía propia cubre ${pct(dayCover(t))} de la demanda`:`Cobranza de ${perLabel(t.per)}: ${pct(c.r)} · ${mora} ${mora===1?'unidad':'unidades'} en mora`);
+    const pend=t.orders.filter(o=>o.status!=='cerrada').length,fails=t.chargers.filter(x=>x.status==='falla').length;
+    $('#cK').innerHTML=(en?kpi('Solar ahora',fmt(n.pv,1),'kW',fmt(t.day.pv,0)+' kWh hoy','k-sun'):'')+kpi('Consumo condominio',fmt(n.load,1),'kW',t.outage?'Corte de red: solo cargas críticas':fmt(t.day.load,0)+' kWh hoy','k-green')+(has(t,'ev')?kpi('Carga EV',fmt(n.ev,1),'kW',t.sessions.length+' vehículos · '+fails+' en falla','k-cyan'):'')+(en&&t.ems.bk?kpi('BESS',pct(t.soc),'',n.bdis>.05?'Descargando '+fmt(n.bdis,1)+' kW':n.bch>.05?'Cargando '+fmt(n.bch,1)+' kW':'En reposo','k-blue'):'')+kpi('Red eléctrica',t.outage?'Corte':fmt(n.grid,1),t.outage?'':'kW','Límite contratado '+t.ems.grid+' kW',t.outage?'k-red':'')+kpi('Cobranza '+perLabel(t.per),pct(c.r),'',mora+' en mora · '+pend+' OT abiertas');
+    setTxt('cMode',en?({solar:'Modo autoconsumo solar',tarifa:'Modo ahorro en punta',respaldo:'Modo respaldo'}[t.ems.mode]):'Sin módulo de energía');
+    $('#cFeed').innerHTML=t.events.slice(0,9).map(e=>`<li><time>${e.t}</time><span><span class="dot d-${e.type}"></span>${esc(e.msg)}</span></li>`).join('')||'<li><span></span><span class="mute">Sin novedades todavía.</span></li>';
+    flowUpdate();drawChart('#ch');
+  }
+};
+V.comunidad={
+  q:'',f:'todos',
+  render(){const t=T();return `
+  <header class="vh"><div><h1>Copropietarios y unidades</h1><p class="sub">${t.units.length} unidades · coeficientes de copropiedad calculados por superficie · clic en una fila para ver el estado de cuenta</p></div></header>
+  <section class="panel">
+    <div class="form" style="margin-bottom:12px"><label for="uq">Buscar unidad o propietario<input id="uq" value="${esc(this.q)}" placeholder="Ej. C-07 o Rojas"></label><label for="uf">Filtro<select id="uf"><option value="todos">Todas</option><option value="mora" ${this.f==='mora'?'selected':''}>En mora</option><option value="Inquilino" ${this.f==='Inquilino'?'selected':''}>Con inquilino</option></select></label></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Unidad</th><th>Propietario</th><th>Ocupación</th><th class="num">Superficie</th><th class="num">Coeficiente</th><th class="num">Parqueos</th><th class="num">Saldo</th><th>Estado</th></tr></thead><tbody id="uTab"></tbody></table></div>
+  </section>`},
+  mount(){const me=this;$('#uq').addEventListener('input',e=>{me.q=e.target.value;me.table()});$('#uf').addEventListener('change',e=>{me.f=e.target.value;me.table()});this.table()},
+  table(){
+    const t=T(),q=this.q.toLowerCase();
+    const rows=t.units.filter(u=>(!q||u.id.toLowerCase().includes(q)||u.owner.toLowerCase().includes(q))&&(this.f==='todos'||(this.f==='mora'?inMora(t,u.id):u.occ===this.f)));
+    $('#uTab').innerHTML=rows.map(u=>{const b=bal(t,u.id),m=inMora(t,u.id);return `<tr class="click" data-act="stmt" data-id="${u.id}" tabindex="0"><td><b>${u.id}</b></td><td>${esc(u.owner)}</td><td>${u.occ}</td><td class="num">${u.area} m²</td><td class="num">${fmt(u.coef*100,3)} %</td><td class="num">${u.park}</td><td class="num">${bs(b)}</td><td><span class="chip ${m?'mora':b>.5?'pendiente':'ok'}">${m?'En mora':b>.5?'Mes pendiente':'Al día'}</span></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Ninguna unidad coincide con la búsqueda.</td></tr>';
+  }
+};
+function openStatement(uid){
+  const t=T(),u=t.units.find(x=>x.id===uid);let run=0;
+  const rows=t.ledger.filter(l=>l.unit===uid).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id).map(l=>{run+=l.amt;return `<tr><td>${l.date}</td><td>${esc(l.desc)}${l.method?` <span class="mute">· ${l.method}</span>`:''}</td><td class="num">${l.amt>0?bs(l.amt):''}</td><td class="num">${l.amt<0?bs(-l.amt):''}</td><td class="num">${bs(run)}</td></tr>`}).join('');
+  const b=bal(t,uid);
+  modal(`<div class="ph"><div><h2>Estado de cuenta · ${u.id}</h2><p class="sub">${esc(u.owner)} · ${u.occ} · coeficiente ${fmt(u.coef*100,3)} %</p></div><button class="btn sm" data-act="close">Cerrar</button></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Concepto</th><th class="num">Cargo</th><th class="num">Abono</th><th class="num">Saldo</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <form id="fPay" class="form" style="margin-top:16px"><input type="hidden" name="unit" value="${uid}"><label for="pAmt">Monto a registrar (Bs)<input id="pAmt" name="amt" type="number" step="0.01" min="0.01" value="${Math.max(0,b).toFixed(2)}" required></label><label for="pMet">Medio de pago<select id="pMet" name="method">${METH.map(m=>`<option>${m}</option>`).join('')}</select></label><button class="btn pri" type="submit">Registrar pago</button></form>
+  <p class="note">Los pagos con tarjeta se procesan mediante un proveedor autorizado; la plataforma no almacena datos de tarjetas.</p>`);
+}
+V.finanzas={
+  render(){const t=T(),c=cobranza(t),[y,m]=t.per.split('-').map(Number),np=m===12?`${y+1}-01`:`${y}-${String(m+1).padStart(2,'0')}`;
+  const deuda=t.units.reduce((a,u)=>a+Math.max(0,bal(t,u.id)),0),mora=t.units.filter(u=>inMora(t,u.id));
+  const by={expensa:0,extra:0,ev:0,reserva:0};t.ledger.forEach(l=>{if(l.per===t.per&&l.amt>0&&by[l.kind]!==undefined)by[l.kind]+=l.amt});
+  const mx=Math.max(1,...Object.values(by));const pend=t.ledger.filter(l=>l.kind==='pago'&&!l.conc).length;
+  const lab={expensa:'Expensas ordinarias',extra:'Cuotas extraordinarias',ev:'Energía EV',reserva:'Reservas'};
+  return `
+  <header class="vh"><div><h1>Expensas y pagos · ${perLabel(t.per)}</h1><p class="sub">Una sola cuenta corriente por unidad: expensas, energía EV y reservas se cargan al mismo libro.</p></div></header>
+  <div class="kpis">${kpi('Emitido del período',bs(c.em),'','Expensas y cuotas')}${kpi('Cobrado del período',bs(c.pa),'',pct(c.r)+' de cobranza','k-green')}${kpi('Saldo por cobrar',bs(deuda),'',t.units.filter(u=>bal(t,u.id)>.5).length+' unidades con saldo')}${kpi('Unidades en mora',mora.length,'','Deuda de períodos anteriores','k-red')}${kpi('Pagos por conciliar',pend,'','Contra extracto bancario')}</div>
+  <div class="grid2e">
+    <section class="panel"><div class="ph"><h2>Emitir expensas de ${perLabel(np)}</h2></div>
+      <form id="fExp" class="form"><input type="hidden" name="per" value="${np}"><label for="eBud">Presupuesto mensual (Bs)<input id="eBud" name="bud" type="number" min="1" step="1" value="${t.budget}" required></label><button class="btn pri" type="submit">Emitir a ${t.units.length} unidades</button></form>
+      <p class="note">Prorrateo por coeficiente de copropiedad. Al emitir, el período activo pasa a ${perLabel(np)}.</p>
+      <div class="ph" style="margin-top:18px"><h2>Cuota extraordinaria</h2></div>
+      <form id="fExtra" class="form"><label for="xC">Concepto<input id="xC" name="c" value="Impermeabilización de cubierta del salón" required></label><label for="xM">Monto total (Bs)<input id="xM" name="m" type="number" min="1" value="18000" required></label><button class="btn" type="submit">Prorratear</button></form>
+    </section>
+    <section class="panel"><div class="ph"><h2>Cargos del período por concepto</h2><button class="btn sm" data-act="conc">Conciliar ${pend} pagos</button></div>
+      <div class="bars">${Object.keys(by).map(k=>`<div class="bar"><span>${lab[k]}</span><div class="tr"><i style="width:${by[k]/mx*100}%"></i></div><span class="num">${bs(by[k])}</span></div>`).join('')}</div>
+      <p class="note">La conciliación simulada empareja pagos QR y transferencias con el extracto por monto, fecha y referencia.</p>
+    </section>
+  </div>
+  <section class="panel"><div class="ph"><h2>Últimos movimientos</h2></div><div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Unidad</th><th>Concepto</th><th>Medio</th><th class="num">Monto</th><th>Conciliación</th></tr></thead><tbody>${t.ledger.slice().sort((a,b)=>b.id-a.id).slice(0,14).map(l=>`<tr><td>${l.date}</td><td>${l.unit}</td><td>${esc(l.desc)}</td><td>${l.method||''}</td><td class="num">${bs(l.amt)}</td><td>${l.kind==='pago'?`<span class="chip ${l.conc?'ok':'pendiente'}">${l.conc?'Conciliado':'Pendiente'}</span>`:''}</td></tr>`).join('')}</tbody></table></div></section>`}
+};
+V.reservas={
+  render(){const t=T();const a0=t.areas[0];return `
+  <header class="vh"><div><h1>Áreas comunes y reservas</h1><p class="sub">Cupos, turnos, garantías y penalizaciones configurables por área. El costo se carga al estado de cuenta de la unidad.</p></div></header>
+  <div class="grid2e">
+    <section class="panel"><div class="ph"><h2>Nueva reserva</h2></div>
+      <form id="fRes" class="form"><label for="rA">Área<select id="rA" name="area">${t.areas.map(a=>`<option value="${a}">${AREAS[a].n}</option>`).join('')}</select></label><label for="rU">Unidad<select id="rU" name="unit">${unitOpts(t)}</select></label><label for="rD">Fecha<input id="rD" name="date" type="date" min="${dateStr()}" value="${dateStr(1)}" required></label><label for="rS">Turno<select id="rS" name="slot">${AREAS[a0].slots.map(s=>`<option>${s}</option>`).join('')}</select></label><button class="btn pri" type="submit">Reservar</button></form>
+      <p class="note" id="rMsg">${esc(AREAS[a0].rule)}</p>
+    </section>
+    <section class="panel"><div class="ph"><h2>Reglamento por área</h2></div><div class="scroll"><table class="stack"><thead><tr><th>Área</th><th class="num">Cupo/turno</th><th class="num">Tarifa</th><th class="num">Garantía</th></tr></thead><tbody>${t.areas.map(a=>`<tr><td>${AREAS[a].n}</td><td class="num">${AREAS[a].max}</td><td class="num">${AREAS[a].price?bs(AREAS[a].price):'Sin costo'}</td><td class="num">${AREAS[a].dep?bs(AREAS[a].dep):'–'}</td></tr>`).join('')}</tbody></table></div><p class="note">Cancelación con menos de 24 h: penalización del 50 % de la tarifa.</p></section>
+  </div>
+  <section class="panel"><div class="ph"><h2>Próximas reservas</h2></div><div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Turno</th><th>Área</th><th>Unidad</th><th class="num">Tarifa</th><th class="num">Garantía</th><th></th></tr></thead><tbody>${t.res.slice().sort((a,b)=>a.date<b.date?-1:1).map(r=>`<tr><td>${r.date}</td><td>${r.slot}</td><td>${AREAS[r.area].n}</td><td>${r.unit}</td><td class="num">${r.price?bs(r.price):'–'}</td><td class="num">${r.dep?bs(r.dep):'–'}</td><td><button class="btn sm warn" data-act="resDel" data-id="${r.id}">Cancelar</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Sin reservas.</td></tr>'}</tbody></table></div></section>`},
+  mount(){$('#rA').addEventListener('change',e=>{const a=AREAS[e.target.value];$('#rS').innerHTML=a.slots.map(s=>`<option>${s}</option>`).join('');$('#rMsg').textContent=a.rule})}
+};
+function qrSvg(tok){
+  let h=0;for(const c of tok)h=(h*31+c.charCodeAt(0))>>>0;let s2=h||7;const rr=()=>(s2=s2*16807%2147483647)/2147483647;
+  const N=21;let r='';const fin=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7" fill="#111"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#111"/>`;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const inF=(x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12);if(!inF&&rr()<.48)r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#111"/>`}
+  return `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" aria-label="Código QR simulado">${r}${fin(0,0)}${fin(14,0)}${fin(0,14)}</svg>`;
+}
+V.accesos={
+  last:null,
+  render(){const t=T(),lv=this.last&&t.visits.find(v=>v.id===this.last);const TY={visita:'Visita',delivery:'Delivery',proveedor:'Proveedor',mudanza:'Mudanza'};return `
+  <header class="vh"><div><h1>Accesos, visitas y paquetería</h1><p class="sub">${t.visits.filter(v=>v.status==='dentro').length} personas dentro · ${t.pkgs.filter(p=>p.status==='pendiente').length} paquetes por entregar</p></div></header>
+  <div class="grid2e">
+    <section class="panel"><div class="ph"><h2>Autorizar ingreso con QR temporal</h2></div>
+      <form id="fVis" class="form"><label for="vN">Nombre del visitante<input id="vN" name="name" required placeholder="Nombre y apellido"></label><label for="vT">Tipo<select id="vT" name="type">${Object.keys(TY).map(k=>`<option value="${k}">${TY[k]}</option>`).join('')}</select></label><label for="vU">Unidad que autoriza<select id="vU" name="unit">${unitOpts(t)}</select></label><label for="vP">Placa (opcional)<input id="vP" name="plate" placeholder="1234ABC"></label><label for="vH">Vigencia<select id="vH" name="valid"><option value="2">2 horas</option><option value="6" selected>6 horas</option><option value="24">24 horas</option></select></label><button class="btn pri" type="submit">Generar QR</button></form>
+      ${lv?`<div class="qr">${qrSvg(lv.token)}<div><h3>${esc(lv.name)}</h3><p class="sub">${TY[lv.type]} · ${lv.unit} · válido ${lv.valid} h desde ${lv.from}</p><p class="mute">Código ${lv.token}. QR simulado: en producción lo valida el controlador local de portería, que registra la apertura y admite apertura manual de contingencia.</p></div></div>`:''}
+    </section>
+    <section class="panel"><div class="ph"><h2>Recepción de paquetes</h2></div>
+      <form id="fPkg" class="form"><label for="kU">Unidad destinataria<select id="kU" name="unit">${unitOpts(t)}</select></label><label for="kD">Descripción<input id="kD" name="desc" required placeholder="Caja pequeña · Courier"></label><button class="btn pri" type="submit">Registrar y notificar</button></form>
+      <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Hora</th><th>Unidad</th><th>Paquete</th><th>Estado</th><th></th></tr></thead><tbody>${t.pkgs.map(p=>`<tr><td>${p.at}</td><td>${p.unit}</td><td>${esc(p.desc)}</td><td><span class="chip ${p.status==='entregado'?'ok':'pendiente'}">${p.status==='entregado'?'Entregado':'En portería'}</span></td><td>${p.status==='pendiente'?`<button class="btn sm" data-act="pkgOk" data-id="${p.id}">Entregar</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+    </section>
+  </div>
+  <section class="panel"><div class="ph"><h2>Registro de visitas</h2></div><div class="scroll"><table class="stack"><thead><tr><th>Desde</th><th>Visitante</th><th>Tipo</th><th>Unidad</th><th>Placa</th><th>Código</th><th>Estado</th><th></th></tr></thead><tbody>${t.visits.map(v=>`<tr><td>${v.from}</td><td>${esc(v.name)}</td><td>${TY[v.type]}</td><td>${v.unit}</td><td>${esc(v.plate)||'–'}</td><td>${v.token}</td><td><span class="chip ${v.status}">${{autorizada:'Autorizada',dentro:'Dentro',salio:'Salió'}[v.status]}</span></td><td>${v.status==='autorizada'?`<button class="btn sm" data-act="visIn" data-id="${v.id}">Registrar ingreso</button>`:v.status==='dentro'?`<button class="btn sm" data-act="visOut" data-id="${v.id}">Registrar salida</button>`:''}</td></tr>`).join('')}</tbody></table></div></section>`}
+};
+V.ev={
+  render(){const t=T(),e=t.ems;return `
+  <header class="vh"><div><h1>Movilidad eléctrica</h1><p class="sub">${t.chargers.length} cargadores Huawei FusionCharge · gestión dinámica de potencia coordinada con el EMS</p></div></header>
+  <div class="kpis" id="evK"></div>
+  <section class="panel"><div class="ph"><h2>Cargadores</h2><span class="tag" id="evLim"></span></div><div class="chgs" id="evC"></div></section>
+  <div class="grid2e">
+    <section class="panel"><div class="ph"><h2>Tarifas y políticas de uso</h2></div>
+      <form id="fEvPol" class="form"><label for="pT">Tarifa EV (Bs/kWh)<input id="pT" name="tev" type="number" step="0.05" min="0" value="${e.tev}"></label><label for="pL">Límite total EV (kW)<input id="pL" name="evMax" type="number" step="1" min="0" value="${e.evMax}"></label><label for="pA">Asignación de potencia<select id="pA" name="alloc"><option value="prioridad" ${e.alloc==='prioridad'?'selected':''}>Por prioridad y orden de llegada</option><option value="equitativo" ${e.alloc==='equitativo'?'selected':''}>Reparto equitativo</option></select></label><button class="btn pri" type="submit">Aplicar</button></form>
+      <p class="note">Cargadores privados: el costo se asigna a la unidad propietaria. Compartidos: a la unidad del conductor. Por debajo de 1,4 kW (6 A) la carga AC se pausa.</p>
+    </section>
+    <section class="panel"><div class="ph"><h2>Sesiones recientes</h2></div><div class="scroll"><table class="stack"><thead><tr><th>Fin</th><th>Cargador</th><th>Unidad</th><th>Vehículo</th><th class="num">kWh</th><th class="num">Monto</th></tr></thead><tbody id="evH"></tbody></table></div></section>
+  </div>
+  <p class="note">Capacidades de batería y potencias de cargador a bordo aproximadas, solo para la simulación.</p>`},
+  live(){
+    const t=T(),n=t.now,e=t.ems;if(!$('#evC'))return;
+    $('#evK').innerHTML=kpi('Vehículos cargando',t.sessions.length,'',t.chargers.filter(c=>c.status==='libre').length+' cargadores libres','k-cyan')+kpi('Potencia EV',fmt(n.ev,1),'kW','Límite '+e.evMax+' kW')+kpi('Energía entregada hoy',fmt(t.day.ev,1),'kWh',t.day.ses+' sesiones cerradas')+kpi('Ingresos EV hoy',bs(t.day.evRev),'','Tarifa '+bs(e.tev)+'/kWh','k-green')+kpi('En falla',t.chargers.filter(c=>c.status==='falla').length,'','OT automática al detectarse',t.chargers.some(c=>c.status==='falla')?'k-red':'');
+    setTxt('evLim',t.outage?'Corte de red: cargas suspendidas':`Disponible para EV ahora: ${fmt(Math.max(0,Math.min(e.evMax,e.grid+n.pv-n.load)),1)} kW`);
+    const L={libre:'Disponible',cargando:'Cargando',falla:'Fuera de servicio'};
+    $('#evC').innerHTML=t.chargers.map(c=>{const s=t.sessions.find(x=>x.ch===c.id);return `<article class="chg st-${c.status}"><div class="chg-h"><b>${c.id}</b><span class="chip ${c.status}">${L[c.status]}</span></div><div class="mute">FusionCharge ${c.model} · ${c.mode==='privado'?'Privado de '+c.unit:'Uso compartido'}</div>${s?`<div class="row"><span>${s.veh} · ${s.unit}</span><span class="num">${fmt(s.p,1)} kW</span></div><div class="meter" title="Batería del vehículo"><i style="width:${s.soc*100}%"></i><em style="left:${s.target*100}%"></em></div><div class="row mute"><span>Batería ${pct(s.soc)} → ${pct(s.target)}</span><span class="num">${fmt(s.kwh,1)} kWh · ${bs(s.kwh*e.tev)}</span></div>${s.p===0?'<div class="wn">En pausa: límite de potencia del condominio</div>':s.prio===2?'<div class="wn">Prioridad alta (flota)</div>':''}`:`<div class="empty">${c.status==='falla'?'Orden correctiva abierta en Mantenimiento.':'Sin vehículo conectado'}</div>`}<div class="acts">${c.status==='libre'?`<button class="btn sm pri" data-act="evStart" data-id="${c.id}">Iniciar carga</button>`:''}${c.status==='cargando'?`<button class="btn sm" data-act="evStop" data-id="${c.id}">Detener</button>`:''}${c.status!=='falla'?`<button class="btn sm warn" data-act="evFail" data-id="${c.id}">Reportar falla</button>`:`<button class="btn sm" data-act="evFix" data-id="${c.id}">Marcar reparado</button>`}</div></article>`}).join('');
+    $('#evH').innerHTML=t.done.slice(0,10).map(d=>`<tr><td>${d.end}</td><td>${d.ch}</td><td>${d.unit}</td><td>${d.veh}</td><td class="num">${fmt(d.kwh,1)}</td><td class="num">${bs(d.amt)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Aún no hay sesiones cerradas hoy.</td></tr>';
+  }
+};
+V.energia={
+  render(){const t=T(),e=t.ems;return `
+  <header class="vh"><div><h1>Gestión energética · EMS</h1><p class="sub">FV ${e.pv} kWp · BESS ${e.bk} kWh / ${e.bp} kW · límite de red ${e.grid} kW</p></div><button class="btn ${t.outage?'pri':'warn'}" data-act="outage">${t.outage?'Restablecer red':'Simular corte de red'}</button></header>
+  <div class="kpis" id="emK"></div>
+  <div class="grid2">
+    <section class="panel"><div class="ph"><h2>Curva de potencia del día</h2></div><div class="fig short"><svg id="ch2"></svg></div>${legend(t)}</section>
+    <section class="panel"><div class="ph"><h2>Balance instantáneo</h2></div><dl class="dl" id="emNow"></dl><div class="ph" style="margin-top:16px"><h2>Acumulado del día</h2></div><dl class="dl" id="emDay"></dl></section>
+  </div>
+  <div class="grid2e">
+    <section class="panel"><div class="ph"><h2>Reglas de prioridad y despacho</h2></div>
+      <form id="fEms" class="form">
+        <label for="eM">Modo de operación<select id="eM" name="mode"><option value="solar" ${e.mode==='solar'?'selected':''}>Autoconsumo solar</option><option value="tarifa" ${e.mode==='tarifa'?'selected':''}>Ahorro en punta (BESS 18–23 h)</option><option value="respaldo" ${e.mode==='respaldo'?'selected':''}>Respaldo (BESS ≥ 90 %)</option></select></label>
+        <label for="eR">Reserva mínima BESS (%)<input id="eR" name="reserve" type="number" min="5" max="90" value="${Math.round(e.reserve*100)}"></label>
+        <label for="eG">Límite de importación (kW)<input id="eG" name="grid" type="number" min="5" value="${e.grid}"></label>
+        <label for="eTg">Tarifa de red (Bs/kWh)<input id="eTg" name="tg" type="number" step="0.01" min="0" value="${e.tg}"></label>
+        <label class="chk"><input type="checkbox" name="evBess" ${e.evBess?'checked':''}>El BESS puede alimentar cargadores EV</label>
+        <label class="chk"><input type="checkbox" name="export" ${e.export?'checked':''}>Inyectar excedentes a la red</label>
+        <button class="btn pri" type="submit">Aplicar reglas</button>
+      </form>
+      <p class="note">Orden de prioridad: 1) servicios críticos (bombas, iluminación común, seguridad); 2) consumos comunes y residenciales; 3) carga EV, ajustada en tiempo real al margen disponible. Ante un corte, el BESS sostiene solo las cargas críticas y se suspende la carga EV. La tarifa de red y el factor de emisión ${e.ef} kg CO₂/kWh son parámetros de ejemplo que deben verificarse con la distribuidora y la autoridad competente.</p>
+    </section>
+    <section class="panel"><div class="ph"><h2>Integración de equipos</h2><span class="tag">Simulado</span></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>Equipo</th><th>Protocolo previsto</th><th>Estado</th></tr></thead><tbody>
+      <tr><td>Inversor Huawei SUN2000</td><td>Modbus TCP vía SmartLogger / API Northbound FusionSolar</td><td><span class="chip ok">Simulador</span></td></tr>
+      <tr><td>BESS Huawei LUNA2000</td><td>Modbus TCP (a través del inversor)</td><td><span class="chip ok">Simulador</span></td></tr>
+      <tr><td>Smart Power Sensor</td><td>Modbus RTU al inversor</td><td><span class="chip ok">Simulador</span></td></tr>
+      <tr><td>Cargadores FusionCharge</td><td>OCPP 1.6J sobre WebSocket</td><td><span class="chip ok">Simulador</span></td></tr>
+      <tr><td>Medidores por sector</td><td>Modbus RTU → gateway MQTT</td><td><span class="chip ok">Simulador</span></td></tr>
+      </tbody></table></div>
+      <p class="note">Los protocolos deben confirmarse con la documentación vigente del fabricante para cada modelo y versión de firmware.</p>
+    </section>
+  </div>`},
+  mount(){observe('#ch2',()=>drawChart('#ch2'))},
+  live(){
+    const t=T(),n=t.now,d=t.day,e=t.ems;if(!$('#emNow'))return;
+    const self=pvSelf(t);
+    $('#emK').innerHTML=kpi('Generación solar hoy',fmt(d.pv,0),'kWh',pct(d.pv?self/d.pv:0)+' autoconsumida','k-sun')+kpi('Energía propia',pct(dayCover(t)),'','de la demanda del día','k-green')+kpi('Importación de red',fmt(d.grid,0),'kWh','Costo '+bs(d.cost))+kpi('Ahorro estimado',bs(self*e.tg),'','Energía solar no comprada','k-green')+kpi('Emisiones evitadas',fmt(self*e.ef,0),'kg CO₂','Estimación con factor de ejemplo','k-blue');
+    const row=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
+    $('#emNow').innerHTML=row('Generación FV',fmt(n.pv,1)+' kW')+row('Consumo condominio',fmt(n.load,1)+' kW')+row('Carga EV',fmt(n.ev,1)+' kW')+row('BESS',n.bdis>.05?'descarga '+fmt(n.bdis,1)+' kW':n.bch>.05?'carga '+fmt(n.bch,1)+' kW':'reposo')+row('Estado de carga BESS',pct(t.soc))+row('Red',t.outage?'sin servicio':n.exp>.05?'inyección '+fmt(n.exp,1)+' kW':'importación '+fmt(n.grid,1)+' kW')+(n.curt>.05?row('Excedente recortado',fmt(n.curt,1)+' kW'):'')+(t.outage?row('Carga no crítica desconectada',fmt(n.shed,1)+' kW'):'');
+    $('#emDay').innerHTML=row('Consumo total',fmt(d.load+d.ev,0)+' kWh')+row('Entregado a EV',fmt(d.ev,1)+' kWh')+row('BESS cargado / descargado',fmt(d.bin,0)+' / '+fmt(d.bout,0)+' kWh')+row('Excedente inyectado / recortado',fmt(d.exp,0)+' / '+fmt(d.curt,0)+' kWh');
+    drawChart('#ch2');
+  }
+};
+V.facility={
+  render(){const t=T();return `
+  <header class="vh"><div><h1>Infraestructura y mantenimiento</h1><p class="sub">${t.assets.length} activos · ${t.assets.filter(a=>a.next<S.day).length} con mantenimiento vencido · ${t.orders.filter(o=>o.status!=='cerrada').length} órdenes abiertas</p></div></header>
+  <section class="panel"><div class="ph"><h2>Órdenes de trabajo</h2></div>
+    <form id="fOT" class="form" style="margin-bottom:12px"><label for="oA">Activo<select id="oA" name="asset">${t.assets.map(a=>`<option>${esc(a.name)}</option>`).join('')}</select></label><label for="oT">Trabajo<input id="oT" name="title" required placeholder="Describa el trabajo"></label><label for="oY">Tipo<select id="oY" name="type"><option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option></select></label><label for="oP">Prioridad<select id="oP" name="prio"><option>baja</option><option selected>media</option><option>alta</option></select></label><button class="btn pri" type="submit">Crear orden</button></form>
+    <div class="scroll"><table class="stack"><thead><tr><th>Orden</th><th>Activo</th><th>Trabajo</th><th>Tipo</th><th>Prioridad</th><th>Proveedor</th><th>Estado</th><th></th></tr></thead><tbody>${t.orders.map(o=>`<tr><td><b>${o.id}</b>${o.auto?' <span class="mute">auto</span>':''}</td><td>${esc(o.asset)}</td><td>${esc(o.title)}</td><td>${o.type}</td><td><span class="chip ${o.prio==='alta'?'alta':''}">${o.prio}</span></td><td>${esc(o.prov)}</td><td><span class="chip ${o.status}">${{abierta:'Abierta',encurso:'En curso',cerrada:'Cerrada'}[o.status]}</span></td><td>${o.status!=='cerrada'?`<button class="btn sm" data-act="otNext" data-id="${o.id}">${o.status==='abierta'?'Iniciar':'Cerrar'}</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">Al cerrar una orden de cargador, el equipo vuelve a quedar disponible en Movilidad eléctrica.</p>
+  </section>
+  <section class="panel"><div class="ph"><h2>Inventario de activos</h2></div><div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Activo</th><th>Sistema</th><th class="num">Frecuencia</th><th>Último</th><th>Próximo</th><th>Garantía</th><th></th></tr></thead><tbody>${t.assets.map(a=>`<tr><td>${a.id}</td><td>${esc(a.name)}</td><td>${a.cat}</td><td class="num">${a.period} días</td><td>${dateAbs(a.last)}</td><td><span class="chip ${a.next<S.day?'vencido':a.next<S.day+15?'proximo':'ok'}">${dateAbs(a.next)}</span></td><td>${a.warranty}</td><td><button class="btn sm" data-act="otFor" data-id="${a.id}">Programar</button></td></tr>`).join('')}</tbody></table></div></section>`}
+};
+V.analytics={
+  render(){
+    const t=T(),c=cobranza(t),d=t.day,self=pvSelf(t),mora=t.units.filter(u=>inMora(t,u.id));
+    const occ=t.chargers.length?t.sessions.length/t.chargers.length:0,avail=t.chargers.length?t.chargers.filter(x=>x.status!=='falla').length/t.chargers.length:1;
+    const avgT=t.done.length?t.done.reduce((a,s)=>a+((S.day*1440+toMin(s.end))-s.start+1440)%1440,0)/t.done.length:0;
+    const users=new Set(t.done.concat(t.sessions).map(s=>s.unit)).size;
+    const block=(h,rows)=>`<section class="panel"><div class="ph"><h2>${h}</h2></div><dl class="dl">${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl></section>`;
+    const tens=S.role==='corp'?S.tenants:[t];
+    const cmp=(lab,f,fm)=>{const v=tens.map(x=>f(x)),mx=Math.max(1e-9,...v);return `<h3 style="margin:14px 0 8px">${lab}</h3><div class="bars">${tens.map((x,i)=>`<div class="bar"><span>${esc(x.short)}</span><div class="tr"><i style="width:${v[i]/mx*100}%"></i></div><span class="num">${fm(v[i])}</span></div>`).join('')}</div>`};
+    return `
+    <header class="vh"><div><h1>Indicadores de ${esc(t.short)}</h1><p class="sub">Calculados en vivo desde el mismo libro contable, el EMS y los registros operativos · ${stamp()}</p></div><button class="btn" data-act="refresh">Actualizar</button></header>
+    <div class="grid2e">
+      ${block('Administración',[['Emitido '+perLabel(t.per),bs(c.em)],['Cobrado',bs(c.pa)],['Porcentaje de cobranza',pct(c.r)],['Unidades en mora',mora.length+' de '+t.units.length],['Deuda en mora',bs(mora.reduce((a,u)=>a+bal(t,u.id)-curCharges(t,u.id),0))],['Presupuesto mensual',bs(t.budget)]])}
+      ${has(t,'energy')?block('Energía · hoy',[['kWh generados',fmt(d.pv,0)],['kWh consumidos',fmt(d.load+d.ev,0)],['Solar autoconsumida',pct(d.pv?self/d.pv:0)],['Energía importada',fmt(d.grid,0)+' kWh'],['Energía almacenada (BESS)',fmt(d.bin,0)+' kWh'],['Ahorro económico',bs(self*t.ems.tg)],['Emisiones evitadas (estimadas)',fmt(self*t.ems.ef,0)+' kg CO₂']]):block('Energía',[['Módulo SMART ENERGY','No contratado'],['Importación de red hoy',fmt(d.grid,0)+' kWh']])}
+      ${has(t,'ev')?block('Movilidad · hoy',[['Cargas realizadas',d.ses],['kWh suministrados',fmt(d.ev,1)],['Ocupación actual de cargadores',pct(occ)],['Ingresos',bs(d.evRev)],['Usuarios activos',users],['Tiempo promedio de carga',avgT?fmt(avgT/60,1)+' h':'–']]):''}
+      ${block('Operaciones',[['Incidencias del día',t.events.filter(e=>e.type==='fail').length],['Mantenimientos vencidos',t.assets.filter(a=>a.next<S.day).length],['Órdenes pendientes',t.orders.filter(o=>o.status!=='cerrada').length],['Disponibilidad de cargadores',pct(avail)],['Visitas registradas',t.visits.length],['Paquetes en portería',t.pkgs.filter(p=>p.status==='pendiente').length]])}
+    </div>
+    ${S.role==='corp'?`<section class="panel"><div class="ph"><h2>Comparación entre condominios</h2><span class="tag">Vista corporativa</span></div>${cmp('Cobranza del período',x=>cobranza(x).r,pct)}${cmp('Energía propia sobre demanda (hoy)',dayCover,pct)}${cmp('Energía entregada a EV hoy (kWh)',x=>x.day.ev,v=>fmt(v,1))}</section>`:''}`}
+};
+const toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+V.plataforma={
+  render(){return `
+  <header class="vh"><div><h1>Plataforma multicondominio</h1><p class="sub">Una instalación, datos aislados por organización, módulos contratables por separado y auditoría de cada acción.</p></div></header>
+  <section class="panel"><div class="ph"><h2>Organizaciones y módulos contratados</h2></div><div class="scroll"><table><thead><tr><th>Organización</th><th>Paquete</th>${ALLMODS.map(m=>`<th>${m[1]}</th>`).join('')}</tr></thead><tbody>${S.tenants.map(t=>`<tr><td><b>${esc(t.name)}</b><br><span class="mute">${esc(t.loc)} · ${t.units.length} unidades</span></td><td>${esc(t.pkg)}</td>${ALLMODS.map(m=>`<td><input type="checkbox" aria-label="${m[1]} en ${esc(t.short)}" data-act="mod" data-id="${t.id}|${m[0]}" ${has(t,m[0])?'checked':''} ${(m[0]==='energy'&&!t.ems.pv)||(m[0]==='ev'&&!t.chargers.length)?'disabled title="Sin infraestructura instalada"':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="note">El perfil “Administrador local” solo ve su organización y no accede a esta pantalla. Paquetes: SMART COMMUNITY, SMART ENERGY, SMART EV y SMART COMPLETE.</p></section>
+  <div class="grid2e">
+    <section class="panel"><div class="ph"><h2>Hoja de ruta</h2></div>
+      ${[['Fase 1','SMART COMMUNITY: unidades, expensas, pagos, reservas, visitas','Prototipo'],['Fase 2','SMART EV: cargadores, sesiones, tarifas, cobro a unidad','Prototipo'],['Fase 3','SMART ENERGY: FV, BESS, medición y gestión de potencia','Simulador'],['Fase 4','SMART ACCESS y FACILITY: controladores, activos, OT','Prototipo'],['Fase 5','SMART SERVICES: marketplace de proveedores','Pendiente'],['Fase 6','SMART ANALYTICS: predicción e inteligencia energética','Parcial']].map(p=>`<div class="phase"><b>${p[0]}</b><span>${p[1]}</span><span class="chip ${p[2]==='Pendiente'?'pendiente':p[2]==='Parcial'?'proximo':'ok'}">${p[2]}</span></div>`).join('')}
+    </section>
+    <section class="panel"><div class="ph"><h2>Auditoría</h2><span class="tag">${S.audit.length} registros</span></div><div class="scroll"><table class="stack"><thead><tr><th>Momento</th><th>Usuario</th><th>Organización</th><th>Acción</th></tr></thead><tbody>${S.audit.slice(0,25).map(a=>`<tr><td>${a.t}</td><td>${esc(a.user)}</td><td>${esc(a.tenant)}</td><td>${esc(a.msg)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Todavía no hay acciones registradas en esta sesión.</td></tr>'}</tbody></table></div></section>
+  </div>`}
+};
+
+/* ---------- Acciones ---------- */
+function rerender(){const v=V[S.view];$('#main').innerHTML=v.render();ROs.forEach(r=>r.disconnect());ROs=[];v.mount&&v.mount();v.live&&v.live()}
+const ACT={
+  speed:id=>{S.speed=+id;renderTop()},
+  close:()=>closeModal(),
+  stmt:id=>openStatement(id),
+  conc:()=>{const t=T();let n=0;t.ledger.forEach(l=>{if(l.kind==='pago'&&!l.conc){l.conc=true;n++}});audit(`Conciliación automática de ${n} pagos`);toast(`${n} pagos conciliados.`);rerender()},
+  resDel:id=>{const t=T(),r=t.res.find(x=>x.id==id);if(!r)return;const late=r.date<=dateStr(1);t.res=t.res.filter(x=>x!==r);if(late&&r.price){t.ledger.push({id:nid(),date:dateStr(),unit:r.unit,kind:'reserva',desc:'Penalización por cancelación tardía · '+AREAS[r.area].n,amt:r2(r.price*.5),per:t.per})}
+    if(r.price){t.ledger.push({id:nid(),date:dateStr(),unit:r.unit,kind:'reserva',desc:'Anulación de reserva · '+AREAS[r.area].n,amt:-r.price,per:t.per})}
+    audit(`Reserva cancelada: ${AREAS[r.area].n} ${r.date} (${r.unit})${late?' con penalización':''}`);toast(late&&r.price?'Reserva cancelada con penalización del 50 %.':'Reserva cancelada.');rerender()},
+  visIn:id=>{const t=T(),v=t.visits.find(x=>x.id==id);v.status='dentro';v.from=hhmm(S.min);ev(t,'acc',`Ingreso de ${v.name} → ${v.unit}`);audit(`Ingreso registrado: ${v.name}`);rerender()},
+  visOut:id=>{const t=T(),v=t.visits.find(x=>x.id==id);v.status='salio';ev(t,'acc',`Salida de ${v.name}`);audit(`Salida registrada: ${v.name}`);rerender()},
+  pkgOk:id=>{const t=T(),p=t.pkgs.find(x=>x.id==id);p.status='entregado';audit(`Paquete entregado a ${p.unit}`);rerender()},
+  evStart:id=>{const t=T(),c=t.chargers.find(x=>x.id===id);modal(`<div class="ph"><h2>Iniciar carga en ${c.id}</h2><button class="btn sm" data-act="close">Cerrar</button></div>
+    <form id="fEvStart" class="form"><input type="hidden" name="ch" value="${c.id}"><label for="sU">Unidad${c.mode==='privado'?' (cargador privado)':''}<select id="sU" name="unit" ${c.mode==='privado'?'disabled':''}>${unitOpts(t,c.unit)}</select></label><label for="sV">Vehículo<select id="sV" name="veh">${VEH.map((v,i)=>`<option value="${i}">${v.m} · ${v.cap} kWh</option>`).join('')}</select></label><label for="sS">Batería inicial (%)<input id="sS" name="soc" type="number" min="1" max="95" value="25"></label><label for="sT">Objetivo (%)<input id="sT" name="target" type="number" min="10" max="100" value="85"></label><label for="sP">Prioridad<select id="sP" name="prio"><option value="1">Residente</option><option value="2">Alta (flota o urgencia)</option><option value="0">Visitante</option></select></label><button class="btn pri" type="submit">Autorizar e iniciar</button></form>
+    <p class="note">La autorización simula el envío de RemoteStartTransaction (OCPP) al cargador.</p>`)},
+  evStop:id=>{const t=T(),s=t.sessions.find(x=>x.ch===id);if(s){finish(t,s,'manual');audit(`Carga detenida manualmente en ${id}`)}V.ev.live()},
+  evFail:id=>{const t=T();fault(t,t.chargers.find(x=>x.id===id),'Falla reportada por el operador');audit(`Falla reportada en ${id}`);V.ev.live()},
+  evFix:id=>{const t=T();repair(t,t.chargers.find(x=>x.id===id));audit(`Cargador ${id} marcado como reparado`);V.ev.live()},
+  outage:()=>{const t=T();t.outage=!t.outage;ev(t,t.outage?'fail':'ok',t.outage?'Corte de red: BESS sostiene cargas críticas':'Red eléctrica restablecida');audit(t.outage?'Simulación de corte de red':'Red restablecida');rerender()},
+  otNext:id=>{const t=T(),o=t.orders.find(x=>x.id===id);o.status=o.status==='abierta'?'encurso':'cerrada';if(o.status==='cerrada'){if(o.ch){const c=t.chargers.find(x=>x.id===o.ch);if(c&&c.status==='falla')repair(t,c)}const a=t.assets.find(x=>x.name===o.asset);if(a&&o.type==='preventivo'){a.last=S.day;a.next=S.day+a.period}}audit(`${o.id} → ${o.status}`);rerender()},
+  otFor:id=>{const a=T().assets.find(x=>x.id===id);$('#oA').value=a.name;$('#oT').value='Mantenimiento preventivo programado';$('#oT').focus();$('#oT').scrollIntoView({block:'center'})},
+  mod:id=>{const [tid,m]=id.split('|'),t=S.tenants.find(x=>x.id===tid);t.mods=has(t,m)?t.mods.filter(x=>x!==m):t.mods.concat(m);audit(`Módulo ${m} ${has(t,m)?'activado':'desactivado'}`,t);renderNav()},
+  refresh:()=>rerender()
+};
+const FORM={
+  fPay:(f)=>{const t=T(),u=f.get('unit'),a=r2(+f.get('amt'));if(!(a>0))return;const m=f.get('method');t.ledger.push({id:nid(),date:dateStr(),unit:u,kind:'pago',desc:'Pago registrado',amt:-a,per:t.per,method:m,conc:m==='Tarjeta (proveedor)'});ev(t,'pay',`Pago de ${bs(a)} · ${u} (${m})`);audit(`Pago ${bs(a)} registrado a ${u}`);toast(`Pago de ${bs(a)} registrado. Comprobante emitido a ${u}.`);openStatement(u);if(V[S.view].table)V[S.view].table()},
+  fExp:(f)=>{const t=T(),per=f.get('per'),bud=+f.get('bud');if(t.ledger.some(l=>l.per===per&&l.kind==='expensa'))return toast('Ese período ya fue emitido.');t.budget=bud;t.units.forEach(u=>t.ledger.push({id:nid(),date:dateStr(),unit:u.id,kind:'expensa',desc:'Expensa ordinaria '+perLabel(per),amt:r2(bud*u.coef),per}));t.per=per;audit(`Expensas ${perLabel(per)} emitidas: ${bs(bud)}`);toast(`Expensas de ${perLabel(per)} emitidas y notificadas a ${t.units.length} unidades.`);rerender()},
+  fExtra:(f)=>{const t=T(),c=f.get('c'),m=+f.get('m');if(!(m>0))return;t.units.forEach(u=>t.ledger.push({id:nid(),date:dateStr(),unit:u.id,kind:'extra',desc:'Cuota extraordinaria · '+c,amt:r2(m*u.coef),per:t.per}));audit(`Cuota extraordinaria "${c}" ${bs(m)}`);toast('Cuota extraordinaria prorrateada.');rerender()},
+  fRes:(f)=>{const t=T(),a=f.get('area'),d=f.get('date'),sl=f.get('slot'),u=f.get('unit'),A=AREAS[a];if(d<dateStr())return toast('La fecha ya pasó.');const n=t.res.filter(r=>r.area===a&&r.date===d&&r.slot===sl).length;if(n>=A.max)return toast(`${A.n} sin cupo para ese turno.`);t.res.push({id:nid(),area:a,unit:u,date:d,slot:sl,price:A.price,dep:A.dep});if(A.price)t.ledger.push({id:nid(),date:dateStr(),unit:u,kind:'reserva',desc:`Reserva ${A.n} ${d}`,amt:A.price,per:t.per});audit(`Reserva ${A.n} ${d} ${sl} para ${u}`);toast(`Reserva confirmada${A.price?' y cargada a '+u:''}.`);rerender()},
+  fVis:(f)=>{const t=T(),v={id:nid(),name:f.get('name').trim(),type:f.get('type'),unit:f.get('unit'),plate:f.get('plate').trim().toUpperCase(),token:token(),from:hhmm(S.min),valid:+f.get('valid'),status:'autorizada'};if(!v.name)return;t.visits.unshift(v);V.accesos.last=v.id;ev(t,'acc',`QR emitido para ${v.name} → ${v.unit}`);audit(`QR temporal emitido: ${v.name} (${v.unit})`);rerender()},
+  fPkg:(f)=>{const t=T(),p={id:nid(),unit:f.get('unit'),desc:f.get('desc').trim(),at:hhmm(S.min),status:'pendiente'};if(!p.desc)return;t.pkgs.unshift(p);audit(`Paquete recibido para ${p.unit}`);toast(`Notificación enviada a ${p.unit}.`);rerender()},
+  fEvStart:(f)=>{const t=T(),c=t.chargers.find(x=>x.id===f.get('ch'));if(c.status!=='libre'){closeModal();return toast('El cargador ya no está disponible.')}const soc=Math.min(95,Math.max(1,+f.get('soc')))/100,tg=Math.min(100,Math.max(10,+f.get('target')))/100;if(tg<=soc)return toast('El objetivo debe superar la batería inicial.');const unit=c.mode==='privado'?c.unit:f.get('unit');startSession(t,c,{unit,veh:VEH[+f.get('veh')],soc,target:tg,prio:+f.get('prio')});audit(`Carga autorizada en ${c.id} para ${unit}`);closeModal();V.ev.live()},
+  fEvPol:(f)=>{const e=T().ems;e.tev=Math.max(0,+f.get('tev'));e.evMax=Math.max(0,+f.get('evMax'));e.alloc=f.get('alloc');audit(`Política EV: ${bs(e.tev)}/kWh, límite ${e.evMax} kW, ${e.alloc}`);toast('Políticas de carga aplicadas.');V.ev.live()},
+  fEms:(f)=>{const e=T().ems;e.mode=f.get('mode');e.reserve=Math.min(.9,Math.max(.05,+f.get('reserve')/100));e.grid=Math.max(5,+f.get('grid'));e.tg=Math.max(0,+f.get('tg'));e.evBess=f.get('evBess')==='on';e.export=f.get('export')==='on';audit(`Reglas EMS: modo ${e.mode}, reserva ${pct(e.reserve)}, límite ${e.grid} kW`);toast('Reglas del EMS aplicadas.');V.energia.live()},
+  fOT:(f)=>{const t=T(),id='OT-'+t.id.slice(1)+String(t.orders.length+1).padStart(3,'0');t.orders.unshift({id,asset:f.get('asset'),title:f.get('title').trim(),type:f.get('type'),prio:f.get('prio'),status:'abierta',prov:'Por asignar',created:dateStr(),ch:null});audit(`${id} creada: ${f.get('title')}`);toast(`${id} creada.`);rerender()}
+};
+document.addEventListener('click',e=>{if(e.target.id==='modal')return closeModal();const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f){if(b.tagName==='A')e.preventDefault();f(b.dataset.id,b)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal();if(e.key==='Enter'&&e.target.matches('tr[data-act]'))ACT[e.target.dataset.act](e.target.dataset.id)});
+document.addEventListener('submit',e=>{const f=FORM[e.target.id];if(f){e.preventDefault();f(new FormData(e.target),e.target)}});
+$('#tsel').addEventListener('change',e=>{S.tid=e.target.value;go()});
+$('#rsel').addEventListener('change',e=>{S.role=e.target.value;renderTop();go()});
+
+function go(){
+  let v=(location.hash||'#control').slice(1);const n=NAV.find(x=>x[0]===v);if(!n||!allowed(n))v='control';
+  S.view=v;closeModal();rerender();renderNav();
+}
+window.addEventListener('hashchange',go);
+
+/* ---------- Arranque ---------- */
+S.tenants=DEF.map(mkTenant);
+S.min=0;for(let i=0;i<128;i++)advance(5);
+[['T1',['EV-01','EV-04','EV-05']],['T2',['EV-02','EV-03']]].forEach(([tid,ids])=>{const t=S.tenants.find(x=>x.id===tid);ids.forEach((id,i)=>{const c=t.chargers.find(x=>x.id===id);if(c.status==='libre')startSession(t,c,{unit:c.mode==='privado'?c.unit:t.units[3+i*5].id,veh:VEH[i%VEH.length],soc:.3+i*.1,target:.85,prio:i===1?2:1})})});
+S.warm=false;
+renderTop();clock();go();
+setInterval(()=>{if(!S.speed)return;advance(S.speed);clock();const v=V[S.view];if(v.live&&$('#modal').hidden)v.live()},1000);
+}
+</script>
+</body>
+</html>

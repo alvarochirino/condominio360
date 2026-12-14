@@ -1,0 +1,68 @@
+# Plan de paridad con los prototipos
+
+Objetivo: que el panel web y la app móvil queden **idénticos** a `docs/prototipos/admin-v0.1.html` y
+`docs/prototipos/app-residente-v0.3.html`, con toda la lógica real (API + base de datos).
+Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incompleta) · ❌ falta.
+
+## A. Panel web (prototipo admin v0.1)
+
+| # | Vista del prototipo (`NAV`) | Secciones del prototipo | Estado actual | Qué falta |
+|---|---|---|---|---|
+| W0 | Marco general | Barra lateral con íconos `IC`, barra superior con selector de condominio, perfil corporativo/local, reloj y velocidad de simulación, toasts, modales | 🟡 | Rehacer `Layout` con el HTML/CSS exacto; selector corporativo↔local según rol; toasts; modal genérico igual |
+| W1 | Control Room | Flujo de potencia en tiempo real (`flowBuild/flowUpdate`), Novedades del día, Curva de potencia (`drawChart`), KPIs (`kpi`) | 🟡 (sólo KPIs) | Vista nueva; flujo de potencia y curva salen del módulo Energía (W7) y de sesiones EV; novedades desde auditoría + notificaciones |
+| W2 | Copropietarios | Copropietarios y unidades, Estado de cuenta (`openStatement`) | 🟡 | Tabla y modal idénticos; alta/edición de copropietarios como en el prototipo |
+| W3 | Expensas y pagos | Selector de período, Emitir expensas, **Cuota extraordinaria**, Cargos por concepto, Últimos movimientos, cobranza (`cobranza`, `inMora`) | 🟡 | API: `POST /finance/charges/extraordinary` prorrateada por coeficiente; agregados por concepto y período; mora por unidad; interfaz idéntica |
+| W4 | Áreas comunes | Nueva reserva (desde administración), **Reglamento por área**, Próximas reservas | 🟡 | Campo `rules` (texto) y fotos en `CommonArea`; reserva a nombre de una unidad; interfaz idéntica |
+| W5 | Accesos y paquetería | Autorizar ingreso con QR temporal (`qrSvg`), Recepción de paquetes, Registro de visitas | 🟡 (separado en 2 páginas) | Unificar en una vista idéntica; QR generado por administración |
+| W6 | Movilidad eléctrica | Cargadores (iniciar carga desde administración, `startSession`), **Tarifas y políticas de uso**, Sesiones recientes, falla → OT (`fault`, `repair`) | 🟡 | Modelo `ChargingPolicy` (duración máxima, tolerancia, tarifa por ocupación, cupo por unidad); inicio asistido por administración; interfaz idéntica |
+| W7 | Energía · EMS | Curva de potencia del día, Balance instantáneo, Acumulado del día, **Reglas de prioridad y despacho**, Integración de equipos, modos y corte de red | ❌ | Módulo `SMART_ENERGY` completo (ver C.1) con proveedor simulado y adaptador Huawei pendiente |
+| W8 | Mantenimiento | Órdenes de trabajo, **Inventario de activos** | 🟡 | Modelo `Asset` (equipo, ubicación, estado, próxima mantención); OT ligada a activo |
+| W9 | Indicadores | Indicadores del condominio, **Comparación entre condominios** (vista corporativa) | ❌ | `GET /analytics/condominium` y `GET /analytics/organization` (cobranza, mora, reservas, energía, EV, tickets) |
+| W10 | Plataforma | Organizaciones y módulos contratados (`mkTenant`), Hoja de ruta, Auditoría (`audit`) | 🟡 | Vista corporativa de organizaciones/condominios/módulos; alta de condominio; auditoría con filtros |
+
+## B. App móvil (prototipo app v0.3)
+
+| # | Pantalla del prototipo | Elementos | Estado | Qué falta |
+|---|---|---|---|---|
+| M0 | Marco | `TABS` Inicio/Pagos/**Cargar (fab)**/Reservar/Más con insignia de no leídos, pila de pantallas (`push/back`), hojas (`sheet`), toasts (`toast`/`note`), modo oscuro | 🟡 | Barra, fab y hojas idénticas; fuentes Plus Jakarta Sans + Inter (`@expo-google-fonts`) |
+| M1 | Inicio | Saludo, carrusel administrado (`carHtml/carInit/carGo`, `slideArt/slidePic`), “Lo que viene”, sesión en curso mini (`evMini`), accesos | 🟡 | Ilustraciones y estilo exactos del carrusel; tarjeta “Cargá al mediodía con el sol del techo” |
+| M2 | Pagos | Estado de cuenta, desglose pendiente (`pendBreak`), **hoja de pago** (`paySheet`: QR interoperable, tarjeta, transferencia, billetera), “¡Listo, pagado!” | 🟡 | Hoja de métodos idéntica; QR interoperable vía proveedor de pagos (interfaz + webhook ya existen) |
+| M3 | Cargar | “Cargá tu vehículo”, auto/moto, ¿Cuándo?, ¿Hasta cuánto?, ¿Cómo pagás?, estimación (`est`), sesión grande con anillo (`sesBig`, `ringSvg`), aviso “¡Ya está al 80 %!”, reservas de carga, Packs (`PACKS` con colores) | 🟡 | Interfaz idéntica (anillo, chips, hojas); lógica ya implementada |
+| M4 | Reservar | Áreas con galería de fotos (`spacePic/spaceSvg`), días (`dayName`), franjas, pago de reserva, pase para invitados (`respass`), Mis reservas | 🟡 | Galería y estilo; pase QR de la reserva |
+| M5 | Más → Agenda | “Lo que viene” (expensas, reservas, eventos, obras) | ❌ | `GET /agenda` que combina fuentes |
+| M6 | Más → Avisos | “Avisos que querés recibir” (`pref`) | ❌ | Modelo `NotificationPreference`; filtrar envíos por categoría |
+| M7 | Más → Visitas y portería | Autorizar visita, **Autorizar delivery**, Retirar paquete, **Llamando a portería**, **Reportar a seguridad** | 🟡 | Tipo de pase `DELIVERY`; modelo `SecurityIncident`; llamada (enlace `tel:` a portería configurada) |
+| M8 | Más → Servicios y pedidos | Mis pedidos, solicitud de servicio (`svc/svcreq`), “¿Qué tal el servicio?” (calificación) | ❌ | Modelos `ServiceCatalog`, `ServiceRequest` con calificación |
+| M9 | Más → Cámaras | Escena de cámaras (`camScene`) | ❌ | Interfaz idéntica con proveedor simulado; integración NVR/streaming cifrado en fase posterior |
+| M10 | Verde Toborochi | Adoptá un árbol con tus changos, Cuidados de hoy, Cómo va creciendo (`treeArt`), Bitácora, Mes a mes (`treeTotal`), carnet | ❌ | Modelos `Tree`, `TreeAdoption`, `TreeCareLog`, `CarbonFactor`; texto: estimación, no crédito verificado |
+| M11 | Rincón de los changos | Videos (`vidScene`), Juegos (quiz, memoria, separación de residuos), Normas, Mis insignias, puntos (`addPts`) | ❌ | Modelos `KidsContent`, `KidsProgress`, `Badge`; consentimiento del adulto |
+| M12 | Portada (administración) | Editor de publicaciones (`adm`, `admed`, `admreset`) | ✅ en web | En la app sólo para rol administración, si se desea |
+
+## C. Modelos y endpoints nuevos (resumen)
+
+1. **SMART ENERGY**: `EnergySite`, `EnergyAsset` (FV, BESS, medidor, red, cargadores), `EnergyReading`
+   (potencias W y energía Wh por intervalo), `DispatchRule` (prioridad, modo, umbrales), `GridEvent` (corte).
+   Proveedor `EnergyProvider` con `SimulatedProvider` (curva solar, consumo, BESS, EV) y `HuaweiFusionSolarProvider`
+   (pendiente: API Northbound / Modbus TCP). Endpoints: `/energy/live`, `/energy/curve?date`, `/energy/totals`,
+   `/energy/rules`, `/energy/assets`, `/energy/mode`.
+2. **Finanzas**: cuota extraordinaria prorrateada; agregados por concepto/período; métodos de pago en la hoja.
+3. **Áreas**: `rules`, fotos; reserva con pase QR para invitados.
+4. **EV**: `ChargingPolicy`; inicio asistido.
+5. **Mantenimiento**: `Asset`.
+6. **Analítica**: condominio y organización.
+7. **Comunidad**: `NotificationPreference`, `SecurityIncident`, pase `DELIVERY`, `ServiceRequest`, agenda.
+8. **Verde Toborochi** y **Rincón de los changos**.
+
+## D. Fases (una rama y un PR por fase)
+
+| Fase | Alcance | Criterio de aceptación |
+|---|---|---|
+| 0 | Tokens, fuentes, componentes base web y móvil, script `scripts/compare-screens.mjs` | Capturas del marco iguales en claro/oscuro |
+| 1 | W0 + W1 (Control Room con datos EV; energía simulada) | Captura igual; datos reales |
+| 2 | W2 + W3 + W4 + W5 | Flujos de cobro, reservas y accesos completos contra la API |
+| 3 | W6 + W8 | Políticas EV y activos funcionando; OT por falla ligada a activo |
+| 4 | W7 (SMART ENERGY simulado) + W9 + W10 | EMS con curva, balance y reglas; comparación corporativa |
+| 5 | M0 + M1 + M2 + M3 | App: inicio, pagos y carga idénticos |
+| 6 | M4 + M5 + M6 + M7 + M8 + M9 | Reservas, agenda, avisos, portería, servicios, cámaras |
+| 7 | M10 + M11 | Verde Toborochi y Rincón de los changos con consentimiento |
+| 8 | Prueba E2E ampliada + revisión visual final | `smoke-test.mjs` cubre todo; 0 diferencias visibles |
