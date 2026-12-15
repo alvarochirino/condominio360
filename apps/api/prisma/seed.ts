@@ -433,6 +433,103 @@ async function main() {
     }
   }
 
+  // ---------- Fase 7: Verde Toborochi y Rincón de los changos (prototipo app: SP, INV, S.trees, VIDEOS, QUIZ, RULES) ----------
+  if ((await prisma.carbonFactor.count({ where: { condominiumId: cid } })) === 0) {
+    const DAYF = 86_400_000;
+    const ago = (d: number, h = 17) => new Date(`${new Date(nowMs - 4 * 3_600_000 - d * DAYF).toISOString().slice(0, 10)}T${String(h).padStart(2, '0')}:00:00-04:00`);
+    // Factores de captura ilustrativos (kg CO₂/año por árbol adulto), configurables desde el panel.
+    const SP: [string, string, string, number, string][] = [
+      ['toborochi', 'Toborochi', 'Ceiba speciosa', 22, '#e0559a'],
+      ['tajibo', 'Tajibo morado', 'Handroanthus impetiginosus', 18, '#9b59b6'],
+      ['tajiboa', 'Tajibo amarillo', 'Handroanthus serratifolius', 18, '#f5c142'],
+      ['paquio', 'Paquió', 'Hymenaea courbaril', 28, '#2f8f57'],
+      ['ochoo', 'Ochoó', 'Hura crepitans', 32, '#3fa765'],
+      ['bibosi', 'Bibosi', 'Ficus sp.', 38, '#1b6b40'],
+      ['motacu', 'Motacú', 'Attalea phalerata', 9, '#6aa84f'],
+      ['cupesi', 'Cupesí', 'Prosopis sp.', 14, '#8a9a5b'],
+    ];
+    const sp: Record<string, string> = {};
+    for (const [key, name, scientific, kgPerYear, color] of SP)
+      sp[key] = (await prisma.carbonFactor.create({ data: { condominiumId: cid, key, name, scientific, kgPerYear, color } })).id;
+    const INV: [string, string, number][] = [
+      ['Parque central', 'toborochi', 8], ['Parque central', 'bibosi', 4], ['Parque central', 'paquio', 6],
+      ['Sendero norte', 'tajibo', 14], ['Sendero norte', 'tajiboa', 10], ['Sendero norte', 'ochoo', 5],
+      ['Plaza de ingreso', 'motacu', 12], ['Plaza de ingreso', 'toborochi', 4],
+      ['Área de juegos', 'paquio', 3], ['Área de juegos', 'cupesi', 6],
+      ['Borde del curichi', 'ochoo', 7], ['Borde del curichi', 'bibosi', 3], ['Borde del curichi', 'tajibo', 9],
+      ['Áreas de vías', 'cupesi', 18], ['Áreas de vías', 'motacu', 20],
+    ];
+    await prisma.tree.createMany({ data: INV.map(([area, k, count]) => ({ condominiumId: cid, speciesId: sp[k], stage: 'ADULTO' as const, area, count })) });
+    // Changos de C-07 con consentimiento registrado del adulto responsable.
+    const consent = { consentAt: ago(60), consentText: 'Soy el adulto responsable de este chango y autorizo que use el Rincón de los changos y Verde Toborochi con mi perfil familiar.' };
+    const sofia = await prisma.kidProfile.create({ data: { condominiumId: cid, userId: residente.id, name: 'Sofía', age: 7, ...consent } });
+    const mateo = await prisma.kidProfile.create({ data: { condominiumId: cid, userId: residente.id, name: 'Mateo', age: 13, ...consent } });
+    // Árboles jóvenes adoptables: [código, especie, área, plantado, alturas [días atrás, m], riego (días atrás), chango, bitácora].
+    const YOUNG: [string, string, string, string, [number, number][], number, typeof sofia | null, [number, 'REGAR' | 'HOJAS' | 'MEDIR', string, number, number?][]][] = [
+      ['A-014', 'tajibo', 'Sendero norte', '2025-10', [[180, 1.1], [120, 1.24], [57, 1.38]], 2, sofia, [[2, 'REGAR', 'Regó con 10 litros', 10], [19, 'HOJAS', 'Puso hojarasca al pie', 15]]],
+      ['A-021', 'toborochi', 'Parque central', '2025-11', [[120, 0.9], [57, 1.02]], 1, null, []],
+      ['A-033', 'paquio', 'Área de juegos', '2026-02', [[57, 0.7]], 5, null, []],
+      ['A-040', 'tajiboa', 'Borde del curichi', '2026-03', [], 3, mateo, [[3, 'MEDIR', 'Midió 0,80 m', 20, 80]]],
+      ['A-052', 'ochoo', 'Borde del curichi', '2026-04', [[57, 0.6]], 7, null, []],
+      ['A-061', 'cupesi', 'Plaza de ingreso', '2026-05', [[57, 0.5]], 1, null, []],
+    ];
+    for (const [code, k, area, planted, hs, watered, kid, log] of YOUNG) {
+      const t = await prisma.tree.create({ data: { condominiumId: cid, speciesId: sp[k], stage: 'JOVEN', code, area, planted, lastWateredAt: ago(watered) } });
+      await prisma.treeCareLog.createMany({
+        data: [
+          ...hs.map(([d, m]) => ({ treeId: t.id, kind: 'MEDIR' as const, text: 'Medición', heightCm: Math.round(m * 100), inLog: false, at: ago(d, 10) })),
+          ...log.map(([d, kind, text, points, heightCm]) => ({ treeId: t.id, userId: residente.id, kind, text, points, heightCm: heightCm ?? null, at: ago(d) })),
+        ],
+      });
+      if (kid) await prisma.treeAdoption.create({ data: { treeId: t.id, userId: residente.id, kidId: kid.id, createdAt: ago(40) } });
+    }
+    for (const [name, minPoints] of [['Vecino nuevo', 0], ['Amigo del jichi', 200], ['Guardián del toborochi', 300], ['Vecino 10 del Urubó', 450]] as const)
+      await prisma.badge.create({ data: { condominiumId: cid, name, minPoints } });
+    await prisma.kidsProgress.create({ data: { userId: residente.id, condominiumId: cid, points: 140, badges: ['Vecino nuevo'] } });
+    // Contenido educativo de ejemplo.
+    const VIDEOS: [string, 'changuito' | 'joven', [string, string][]][] = [
+      ['Las normas del condominio en un ratito', 'changuito', [['plaza', '¡Hola, changos! Soy Tobo, el toborochi. Te cuento cómo convivimos en el condominio.'], ['bici', 'En bici y en patineta, despacito: en las calles internas máximo 10 km por hora.'], ['pool', 'A la piscina siempre con un adulto. Ducha antes de entrar, ¡y nada de correr en el borde!'], ['night', 'Después de las 22:00 bajamos el volumen: los vecinos descansan.'], ['trash', 'La basura va en su lugar, separada. ¡El condominio limpio es más lindo, pues!']]],
+      ['El jichi y el agua', 'changuito', [['curichi', 'Cuentan los abuelos que el jichi cuida los curichis, los pozos y los ríos.'], ['drop', 'Si desperdiciamos el agua, el jichi se va… y el agua se seca.'], ['tap', 'Cerrá la pila mientras te cepillás los dientes: ahorrás hasta 12 litros.'], ['tree', 'El agua de lluvia riega los árboles del condominio. ¡Ayudá al jichi cuidándolos!']]],
+      ['¿Por qué cargamos al 80 %?', 'joven', [['bat', 'La batería de un auto eléctrico es como un vaso: al principio se llena rápido.'], ['curve', 'Pasando el 80 %, el auto baja la potencia para cuidar las celdas; cada punto cuesta más tiempo.'], ['share', 'Cargar al 80 % libera el cargador más pronto pa’ los vecinos.'], ['sun', 'Y si cargás al mediodía, usás la energía del techo solar del condominio.']]],
+      ['Convivencia: mascotas, ruido y espacios comunes', 'joven', [['dog', 'Las mascotas pasean con correa y recogemos lo que dejan.'], ['night', 'Música fuerte, solo hasta las 22:00. El respeto también se escucha.'], ['vote', 'Desde los 16 podés participar en la asamblea juvenil y proponer ideas.'], ['plaza', 'Los espacios comunes son de todos: cuidalos como cuidás tu casa.']]],
+    ];
+    const QUIZ: ['changuito' | 'joven', string, string[], number, string][] = [
+      ['changuito', 'Tu pelota cayó a la piscina y no hay ningún adulto. ¿Qué hacés?', ['Me tiro a sacarla rapidito', 'Llamo a un adulto o al guardia', 'La dejo flotando pa’ siempre'], 1, '¡Bien pues! Sin adulto no se entra a la piscina, ni pa’ sacar la pelota.'],
+      ['changuito', 'Terminaste tu jugo en el parque. ¿Dónde va la cajita?', ['Al pasto, se hace abono', 'Al basurero de reciclables', 'Al curichi'], 1, 'Las cajitas de jugo van a reciclables. ¡El jichi te lo agradece!'],
+      ['changuito', 'Son las 22:30 y querés jugar a la pelota en la cancha.', ['Juego nomás, pero gritando bajito', 'Mejor mañana: es hora de descanso', 'Prendo la música pa’ animarme'], 1, 'Después de las 22:00 el condominio descansa. Mañana la cancha te espera.'],
+      ['changuito', 'Ves que tu árbol adoptado tiene las hojas caídas y el suelo seco.', ['Lo riego y aviso a mi guardián adulto', 'Le arranco las hojas feas', 'No es mi problema'], 0, '¡Eso es ser guardián del toborochi! Regar y avisar a tiempo lo salva.'],
+      ['changuito', '¿A qué velocidad se anda en bici en las calles del condominio?', ['Lo más rápido posible', 'Máximo 10 km por hora', 'Solo en contramano'], 1, 'Despacito: hay changos, mascotas y vecinos caminando.'],
+      ['joven', 'Tu familia tiene que cargar el auto y mañana no viajan lejos. ¿Hasta cuánto conviene?', ['100 %, siempre lleno', '80 %: más rápido y cuida la batería', '20 % y listo'], 1, 'Al 80 % la carga es más rápida, la batería sufre menos y el cargador queda libre pa’ otros.'],
+      ['joven', '¿Cuándo produce más energía el techo solar del condominio?', ['A medianoche', 'Entre las 10:00 y las 15:00', 'Solo cuando llueve'], 1, 'Al mediodía el sol cae más directo. Por eso existe el Pack Mediodía Solar.'],
+      ['joven', 'Querés hacer una fiesta en el salón. ¿Qué es lo correcto?', ['Reservar por la app y respetar el horario y el aforo', 'Entrar sin reservar si está vacío', 'Reservar a nombre de un vecino sin avisarle'], 0, 'La reserva, el aforo y la garantía son reglas que nos cuidan a todos.'],
+      ['joven', '¿Quién decide el presupuesto del condominio?', ['Solo el guardia', 'La asamblea de copropietarios', 'El que más grita'], 1, 'La asamblea vota; cada unidad pesa según su coeficiente. Así funciona la democracia del condominio.'],
+      ['joven', 'Un vecino deja la basura fuera de horario y se rompe la bolsa.', ['Le grito desde la ventana', 'Lo reporto por la app con respeto', 'Subo un video burlándome'], 1, 'Reportar con respeto resuelve el problema sin pelear. La convivencia se cuida entre todos.'],
+    ];
+    const RULES: [string, string][] = [
+      ['Piscina con un adulto, siempre', 'pool'], ['Bici y patineta despacito, máximo 10 km/h', 'bici'], ['Después de las 22:00, volumen bajito', 'night'],
+      ['La basura, separada y en su lugar', 'trash'], ['Mascotas con correa y recogemos lo que dejan', 'dog'], ['Los árboles se cuidan: no se trepan ni se cortan ramas', 'tree'],
+    ];
+    await prisma.kidsContent.createMany({
+      data: [
+        ...VIDEOS.map(([title, audience, scenes], position) => ({ condominiumId: cid, kind: 'VIDEO' as const, audience, title, data: { min: '1 min', scenes }, position })),
+        ...QUIZ.map(([audience, title, options, answer, explain], position) => ({ condominiumId: cid, kind: 'QUIZ' as const, audience, title, data: { options, answer, explain }, position })),
+        ...RULES.map(([title, scene], position) => ({ condominiumId: cid, kind: 'NORMA' as const, title, data: { scene }, position })),
+      ],
+    });
+    // Producción solar de los meses completos del año (MWh, prototipo SOLAR) como lecturas agregadas mensuales.
+    const SOLAR = [7.6, 6.9, 7.2, 6.6, 6.0, 5.5, 6.1, 7.0, 7.3, 7.9, 7.4];
+    const lp = new Date(nowMs - 4 * 3_600_000);
+    const [y, mNow] = [lp.getUTCFullYear(), lp.getUTCMonth()];
+    for (let m = 0; m < Math.min(mNow, SOLAR.length); m++) {
+      const from = Date.UTC(y, m, 1, 4);
+      const to = Date.UTC(y, m + 1, 1, 4);
+      const minutes = Math.round((to - from) / 60_000);
+      await prisma.energyReading.create({
+        data: { condominiumId: cid, at: new Date(to - 60_000), intervalMin: minutes, pvW: Math.round((SOLAR[m] * 1e6 * 60) / minutes), loadW: 0, evW: 0, gridW: 0 },
+      });
+    }
+  }
+
   // ---------- SMART CHARGE ----------
   if (!(await prisma.tariff.findFirst({ where: { condominiumId: cid, active: true } }))) {
     await prisma.tariff.create({

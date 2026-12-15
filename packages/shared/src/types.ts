@@ -818,3 +818,133 @@ export interface Camera {
   zone: string;
   live: boolean;
 }
+
+// ---------- Fase 7: Verde Toborochi y Rincón de los changos ----------
+
+export interface TreeSpecies {
+  id: string;
+  /** Clave de la ilustración (toborochi, tajibo, tajiboa, paquio, ochoo, bibosi, motacu, cupesi). */
+  key: string;
+  name: string;
+  scientific: string;
+  /** Factor de captura de ejemplo (kg CO₂/año por árbol adulto). */
+  kgPerYear: number;
+  color: string;
+}
+
+export interface TreeCard {
+  id: string;
+  code: string;
+  speciesKey: string;
+  speciesName: string;
+  scientific: string;
+  area: string;
+  planted: string | null;
+  heightM: number | null;
+  lastWateredAt: string | null;
+  kidName: string | null;
+  nickname: string | null;
+  /** La familia del usuario es la guardiana. */
+  mine: boolean;
+}
+
+export interface TreeDetail extends TreeCard {
+  heights: { at: string; m: number }[];
+  log: { id: string; text: string; points: number; at: string }[];
+  photoUrl: string | null;
+}
+
+export interface GreenSummary {
+  /** Captura estimada (kg CO₂/año): adultos × factor + jóvenes × 5. */
+  captureKgYear: number;
+  treeCount: number;
+  speciesCount: number;
+  /** Evitado por el techo solar en el año (kg CO₂). */
+  solarAvoidedKg: number;
+  emissionFactor: number;
+  year: number;
+  byArea: { area: string; kg: number }[];
+  /** Mes a mes del año: captura de árboles (1/12) y solar evitado (kg CO₂). */
+  monthly: { month: number; treesKg: number; solarKg: number }[];
+  species: TreeSpecies[];
+  trees: TreeCard[];
+}
+
+/** Fila del panel de administración (incluye grupos del inventario). */
+export interface TreeAdminRow {
+  id: string;
+  stage: 'ADULTO' | 'JOVEN';
+  code: string | null;
+  speciesId: string;
+  speciesName: string;
+  area: string;
+  count: number;
+  planted: string | null;
+  active: boolean;
+  kidName: string | null;
+}
+
+export interface KidProfile {
+  id: string;
+  name: string;
+  age: number;
+  consentAt: string;
+}
+
+export type KidsMode = 'changuito' | 'joven';
+
+export interface KidsVideo {
+  id: string;
+  audience: KidsMode;
+  title: string;
+  min: string;
+  /** [escena de `vidScene`, texto]. */
+  scenes: [string, string][];
+}
+
+export interface KidsQuizItem {
+  id: string;
+  audience: KidsMode;
+  question: string;
+  options: string[];
+}
+
+export interface KidsRule {
+  id: string;
+  title: string;
+  scene: string;
+}
+
+export interface KidsHome {
+  points: number;
+  mode: KidsMode;
+  badges: string[];
+  badgeCatalog: { name: string; minPoints: number }[];
+  kids: KidProfile[];
+  videos: KidsVideo[];
+  quiz: KidsQuizItem[];
+  rules: KidsRule[];
+}
+
+export interface PointsResult {
+  points: number;
+  added: number;
+  why: string;
+  newBadges: string[];
+}
+
+export interface QuizAnswerResult extends PointsResult {
+  correct: boolean;
+  answer: number;
+  explain: string;
+}
+
+export interface KidsContentRow {
+  id: string;
+  kind: 'VIDEO' | 'QUIZ' | 'NORMA';
+  audience: KidsMode | null;
+  title: string;
+  data: Record<string, unknown>;
+  position: number;
+  active: boolean;
+}

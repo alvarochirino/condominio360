@@ -114,6 +114,14 @@ export function auditText(action: string, entity: string, data: Data): string {
       return 'Acceso de usuario habilitado';
     case 'MEMBERSHIP_DISABLED':
       return 'Acceso de usuario deshabilitado';
+    case 'KID_CONSENT_GIVEN':
+      return `Consentimiento del adulto responsable para ${d.name ?? 'un chango'}`;
+    case 'KID_CONSENT_REVOKED':
+      return 'Consentimiento infantil revocado';
+    case 'CARBON_FACTOR_SAVED':
+      return `Factor de captura de ${d.key}: ${d.kgPerYear} kg CO₂/año`;
+    case 'TREE_ADOPTED':
+      return `Árbol adoptado por ${d.kid}`;
     default:
       if (action.startsWith('RESERVATION_')) return `Reserva ${action.slice(12).toLowerCase()}`;
       return `${action} · ${entity}`;

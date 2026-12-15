@@ -490,6 +490,77 @@ async function fase4(A, R, admin, sa, tobId, motacuId, residentUnitId) {
   await R('POST', '/notifications/read-all');
   check('notificaciones leídas al abrir', (await R('GET', '/notifications')).data.every((n) => n.readAt));
 
+  console.log('\nApp: Verde Toborochi y Rincón de los changos (fase 7)');
+  const gs = await R('GET', '/green');
+  check('captura estimada (inventario × factor + jóvenes a 5 kg)', gs.status === 200 && gs.data.captureKgYear === 2414 && gs.data.treeCount === 129 && gs.data.species.length === 8 && gs.data.trees.length === 6, gs.data && [gs.data.captureKgYear, gs.data.treeCount]);
+  check('mes a mes y solar evitado desde las lecturas del EMS', gs.data.monthly.length === Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date()).slice(5, 7)) - 1 && (gs.data.monthly.length === 0 || gs.data.solarAvoidedKg > 0), [gs.data.monthly.length, gs.data.solarAvoidedKg]);
+  const a014 = gs.data.trees.find((x) => x.code === 'A-014');
+  const a021 = gs.data.trees.find((x) => x.code === 'A-021');
+  check('árbol adoptado por Sofía', a014.kidName === 'Sofía' && a014.mine && !a021.kidName, a014);
+  const td = await R('GET', `/green/trees/${a014.id}`);
+  check('ficha: alturas y bitácora', td.status === 200 && td.data.heights.length === 3 && td.data.heights[2].m === 1.38 && td.data.log[0].text === 'Regó con 10 litros', td.data);
+  check('el admin no cuida árboles ajenos', (await A('POST', `/green/trees/${a014.id}/care`, { kind: 'HOJAS' })).status === 403);
+
+  const kp = await R('GET', '/kids/profiles');
+  check('changos registrados con consentimiento', kp.status === 200 && kp.data.map((k) => k.name).join() === 'Sofía,Mateo', kp.data);
+  check('sin changos registrados no entra al rincón', (await A('GET', '/kids')).status === 403);
+  const kh = await R('GET', '/kids');
+  check('rincón: videos, preguntas, normas e insignias', kh.status === 200 && kh.data.points === 140 && kh.data.videos.length === 4 && kh.data.quiz.length === 10 && kh.data.rules.length === 6 && kh.data.badgeCatalog.length === 4, kh.data && [kh.data.points, kh.data.videos.length]);
+  check('la respuesta correcta no viaja a la app', kh.data.quiz.every((q) => !('answer' in q) && !('explain' in q)));
+  check('registro de chango sin consentimiento → 400', (await R('POST', '/kids/profiles', { name: 'Lucas', age: 9 })).status === 400);
+  const lucas = await R('POST', '/kids/profiles', { name: 'Lucas', age: 9, consent: true });
+  check('registro con consentimiento del adulto', lucas.status === 201 && lucas.data.consentAt);
+  check('revocar consentimiento', (await R('DELETE', `/kids/profiles/${lucas.data.id}`)).status === 204 && (await R('GET', '/kids/profiles')).data.length === 2);
+  check('edad fuera del rango → 400', (await R('POST', '/kids/profiles', { name: 'Ana', age: 4, consent: true })).status === 400);
+
+  const q0 = kh.data.quiz.find((q) => q.audience === 'changuito');
+  const wrong = await R('POST', `/kids/quiz/${q0.id}/answer`, { option: 0 });
+  check('respuesta incorrecta no suma', wrong.status === 201 && !wrong.data.correct && wrong.data.added === 0 && wrong.data.answer === 1, wrong.data);
+  const right = await R('POST', `/kids/quiz/${q0.id}/answer`, { option: 1 });
+  check('respuesta correcta suma 10', right.data.correct && right.data.points === 150 && right.data.explain.startsWith('¡Bien pues!'), right.data);
+  check('video inexistente → 404', (await R('POST', '/kids/award', { reason: 'video', ref: 'x' })).status === 404);
+  const vid = await R('POST', '/kids/award', { reason: 'video', ref: kh.data.videos[0].id });
+  check('video completo suma 30', vid.status === 201 && vid.data.points === 180 && vid.data.why === 'video completo', vid.data);
+  check('basura bien separada suma 5', (await R('POST', '/kids/award', { reason: 'waste' })).data.points === 185);
+  check('el cliente no elige los puntos', (await R('POST', '/kids/award', { reason: 'bonus' })).status === 400);
+  check('cambiar a jóvenes', (await R('PUT', '/kids/mode', { mode: 'joven' })).status === 200 && (await R('GET', '/kids')).data.mode === 'joven');
+  await R('PUT', '/kids/mode', { mode: 'changuito' });
+
+  const sofia = kp.data.find((k) => k.name === 'Sofía');
+  const ad = await R('POST', `/green/trees/${a021.id}/adopt`, { kidId: sofia.id, nickname: 'Florcita' });
+  check('adoptar con nombre', ad.status === 201 && ad.data.kidName === 'Sofía' && ad.data.log[0].text === 'Sofía lo adoptó y lo llamó “Florcita”' && ad.data.award.added === 25, ad.data);
+  check('ganó la insignia «Amigo del jichi»', ad.data.award.points === 210 && ad.data.award.newBadges.includes('Amigo del jichi'), ad.data.award);
+  check('aviso de la insignia', (await R('GET', '/notifications')).data.some((n) => n.body.includes('Amigo del jichi')));
+  check('recordatorio de riego en la agenda', (await R('GET', '/agenda')).data.some((e) => e.kind === 'VERDE' && e.title === 'Regar el toborochi de Sofía' && e.going));
+  check('un árbol tiene un solo guardián', (await R('POST', `/green/trees/${a021.id}/adopt`, { kidId: sofia.id })).status === 400);
+  const rg = await R('POST', `/green/trees/${a021.id}/care`, { kind: 'REGAR' });
+  check('regar suma 10 y marca el riego', rg.status === 201 && rg.data.award.added === 10 && rg.data.lastWateredAt, rg.data?.award);
+  check('no se riega dos veces el mismo día', (await R('POST', `/green/trees/${a021.id}/care`, { kind: 'REGAR' })).status === 400);
+  const ms = await R('POST', `/green/trees/${a021.id}/measure`, { heightM: 1.1 });
+  check('medir altura', ms.status === 201 && ms.data.heightM === 1.1 && ms.data.log[0].text === 'Midió 1,10 m' && ms.data.heights.at(-1).m === 1.1, ms.data?.heights);
+  check('altura fuera de rango → 400', (await R('POST', `/green/trees/${a021.id}/measure`, { heightM: 25 })).status === 400);
+
+  const spList = (await A('GET', '/green/species')).data;
+  const tob = spList.find((s) => s.key === 'toborochi');
+  const sv = await A('PUT', '/green/species', { ...tob, id: undefined, kgPerYear: 24 });
+  check('factor por especie configurable', sv.status === 200 && (await R('GET', '/green')).data.captureKgYear === 2414 + 12 * 2, sv.data);
+  await A('PUT', '/green/species', { key: tob.key, name: tob.name, scientific: tob.scientific, color: tob.color, kgPerYear: 22 });
+  check('residente no cambia factores', (await R('PUT', '/green/species', { key: 'x', name: 'X', scientific: 'x', color: '#000000', kgPerYear: 1 })).status === 403);
+  const nt = await A('POST', '/green/admin/trees', { stage: 'JOVEN', code: 'A-099', speciesId: tob.id, area: 'Parque central', planted: '2026-11', heightM: 0.4 });
+  check('cargar árbol joven', nt.status === 201 && nt.data.code === 'A-099' && (await R('GET', '/green')).data.trees.some((x) => x.code === 'A-099' && x.heightM === 0.4));
+  check('código repetido → 400', (await A('POST', '/green/admin/trees', { stage: 'JOVEN', code: 'A-099', speciesId: tob.id, area: 'X' })).status === 400);
+  await A('PATCH', `/green/admin/trees/${nt.data.id}`, { active: false });
+  check('baja de árbol', !(await R('GET', '/green')).data.trees.some((x) => x.code === 'A-099'));
+  check('contenido inválido → 400', (await A('POST', '/kids/content', { kind: 'QUIZ', audience: 'joven', title: '¿Pregunta?', data: { options: ['a', 'b'], answer: 3, explain: 'x' } })).status === 400);
+  const nc = await A('POST', '/kids/content', { kind: 'NORMA', title: 'En el parque, la pelota sin golpear ventanas', data: { scene: 'plaza' } });
+  check('publicar norma', nc.status === 201 && (await R('GET', '/kids')).data.rules.length === 7);
+  await A('PATCH', `/kids/content/${nc.data.id}`, { active: false });
+  check('ocultar contenido', (await R('GET', '/kids')).data.rules.length === 6);
+  check('residente no publica contenido', (await R('POST', '/kids/content', { kind: 'NORMA', title: 'Xxxx', data: { scene: 'plaza' } })).status === 403);
+  const lastOfPrev = new Date(Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date()).slice(0, 8) + '01') - 86_400_000).toISOString().slice(0, 10);
+  const ems = await A('GET', `/energy/totals?date=${lastOfPrev}`);
+  check('los agregados mensuales no alteran el día del EMS', ems.status === 200 && ems.data.pvWh < 1_000_000, ems.data?.pvWh);
+
   console.log('\nPlataforma');
   check('administración local no accede a Plataforma', (await A('GET', '/platform/condominiums')).status === 403);
   const pl = await SA('GET', '/platform/condominiums');

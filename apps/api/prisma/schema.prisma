@@ -299,6 +299,12 @@ model Condominium {
   serviceRequests     ServiceRequest[]
   securityIncidents   SecurityIncident[]
   notificationPrefs   NotificationPreference[]
+  carbonFactors       CarbonFactor[]
+  trees               Tree[]
+  kidProfiles         KidProfile[]
+  kidsContent         KidsContent[]
+  kidsProgress        KidsProgress[]
+  badges              Badge[]
 
   @@index([organizationId])
 }
@@ -349,6 +355,10 @@ model User {
   notificationPrefs   NotificationPreference[]
   serviceRequests     ServiceRequest[]
   securityIncidents   SecurityIncident[]
+  treeAdoptions       TreeAdoption[]
+  treeCareLogs        TreeCareLog[]
+  kidProfiles         KidProfile[]
+  kidsProgress        KidsProgress[]
 }
 
 model Membership {
@@ -1275,4 +1285,171 @@ model SecurityIncident {
   reportedBy  User        @relation(fields: [reportedById], references: [id])
 
   @@index([condominiumId, status])
+}
+
+// ---------- Fase 7: Verde Toborochi y Rincón de los changos ----------
+
+/// Especie con su factor de captura (kg CO₂/año por árbol adulto). Valores de ejemplo, configurables.
+model CarbonFactor {
+  id            String @id @default(cuid())
+  condominiumId String
+  /// Clave del prototipo (toborochi, tajibo, …): define la ilustración.
+  key           String
+  name          String
+  scientific    String
+  kgPerYear     Float
+  color         String
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  trees       Tree[]
+
+  @@unique([condominiumId, key])
+}
+
+enum TreeStage {
+  /// Grupo del inventario de árboles adultos (cuenta `count` × factor de la especie).
+  ADULTO
+  /// Árbol joven adoptable (cuenta 5 kg/año).
+  JOVEN
+}
+
+model Tree {
+  id            String    @id @default(cuid())
+  condominiumId String
+  speciesId     String
+  stage         TreeStage
+  /// Código del árbol joven (A-014); null en grupos del inventario.
+  code          String?
+  area          String
+  count         Int       @default(1)
+  /// Mes de plantación «2025-10».
+  planted       String?
+  lastWateredAt DateTime?
+  photoUrl      String?
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  condominium Condominium    @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  species     CarbonFactor   @relation(fields: [speciesId], references: [id])
+  adoptions   TreeAdoption[]
+  logs        TreeCareLog[]
+
+  @@unique([condominiumId, code])
+  @@index([condominiumId, stage])
+}
+
+model TreeAdoption {
+  id        String    @id @default(cuid())
+  treeId    String
+  userId    String
+  kidId     String
+  nickname  String?
+  createdAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  tree Tree       @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id])
+  kid  KidProfile @relation(fields: [kidId], references: [id])
+
+  @@index([treeId, endedAt])
+}
+
+enum TreeCareKind {
+  ADOPCION
+  REGAR
+  HOJAS
+  PLAGAS
+  MEDIR
+  FOTO
+}
+
+model TreeCareLog {
+  id       String       @id @default(cuid())
+  treeId   String
+  userId   String?
+  kind     TreeCareKind
+  /// Texto de la bitácora («Regó con 10 litros»).
+  text     String
+  points   Int          @default(0)
+  /// Altura medida (cm) en MEDIR.
+  heightCm Int?
+  /// Las mediciones históricas cargadas por administración no van a la bitácora.
+  inLog    Boolean      @default(true)
+  at       DateTime     @default(now())
+
+  tree Tree  @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([treeId, at])
+}
+
+/// Chango registrado por su adulto responsable. Sin consentimiento no accede al contenido infantil.
+model KidProfile {
+  id            String    @id @default(cuid())
+  condominiumId String
+  userId        String
+  name          String
+  age           Int
+  consentAt     DateTime
+  /// Texto del consentimiento aceptado (versión).
+  consentText   String
+  revokedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  condominium Condominium    @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  user        User           @relation(fields: [userId], references: [id])
+  adoptions   TreeAdoption[]
+
+  @@index([userId, condominiumId])
+}
+
+enum KidsContentKind {
+  VIDEO
+  QUIZ
+  NORMA
+}
+
+model KidsContent {
+  id            String          @id @default(cuid())
+  condominiumId String
+  kind          KidsContentKind
+  /// changuito (6–11) o joven (12–17); null = para ambos (normas).
+  audience      String?
+  title         String
+  /// VIDEO: { min, scenes: [[escena, texto]] } · QUIZ: { options, answer, explain } · NORMA: { scene }.
+  data          Json
+  position      Int             @default(0)
+  active        Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@index([condominiumId, kind, audience])
+}
+
+/// Puntos de guardián de la familia (el perfil familiar del adulto responsable).
+model KidsProgress {
+  userId        String
+  condominiumId String
+  points        Int      @default(0)
+  mode          String   @default("changuito")
+  badges        String[] @default([])
+  updatedAt     DateTime @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@id([userId, condominiumId])
+}
+
+/// Insignia que se gana al llegar a `minPoints`.
+model Badge {
+  id            String @id @default(cuid())
+  condominiumId String
+  name          String
+  minPoints     Int
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@unique([condominiumId, name])
 }

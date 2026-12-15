@@ -34,8 +34,8 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | M7 | Más → Visitas y portería | Autorizar visita, **Autorizar delivery**, Retirar paquete, **Llamando a portería**, **Reportar a seguridad** | ✅ | Tipo de pase `DELIVERY`; modelo `SecurityIncident`; llamada (enlace `tel:` a portería configurada) |
 | M8 | Más → Servicios y pedidos | Mis pedidos, solicitud de servicio (`svc/svcreq`), “¿Qué tal el servicio?” (calificación) | ✅ | Modelos `ServiceCatalog`, `ServiceRequest` con calificación |
 | M9 | Más → Cámaras | Escena de cámaras (`camScene`) | ✅ | Interfaz idéntica con proveedor simulado; integración NVR/streaming cifrado en fase posterior |
-| M10 | Verde Toborochi | Adoptá un árbol con tus changos, Cuidados de hoy, Cómo va creciendo (`treeArt`), Bitácora, Mes a mes (`treeTotal`), carnet | ❌ | Modelos `Tree`, `TreeAdoption`, `TreeCareLog`, `CarbonFactor`; texto: estimación, no crédito verificado |
-| M11 | Rincón de los changos | Videos (`vidScene`), Juegos (quiz, memoria, separación de residuos), Normas, Mis insignias, puntos (`addPts`) | ❌ | Modelos `KidsContent`, `KidsProgress`, `Badge`; consentimiento del adulto |
+| M10 | Verde Toborochi | Adoptá un árbol con tus changos, Cuidados de hoy, Cómo va creciendo (`treeArt`), Bitácora, Mes a mes (`treeTotal`), carnet | ✅ | Modelos `Tree`, `TreeAdoption`, `TreeCareLog`, `CarbonFactor`; texto: estimación, no crédito verificado |
+| M11 | Rincón de los changos | Videos (`vidScene`), Juegos (quiz, memoria, separación de residuos), Normas, Mis insignias, puntos (`addPts`) | ✅ | Modelos `KidsContent`, `KidsProgress`, `Badge`; consentimiento del adulto |
 | M12 | Portada (administración) | Editor de publicaciones (`adm`, `admed`, `admreset`) | ✅ en web | En la app sólo para rol administración, si se desea |
 
 ## C. Modelos y endpoints nuevos (resumen)
@@ -68,7 +68,7 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | 4 ✅ | W7 (SMART ENERGY simulado) + W9 + W10 | EMS con curva, balance y reglas; comparación corporativa |
 | 5 ✅ | M0 + M1 + M2 + M3 | App: inicio, pagos y carga idénticos |
 | 6 ✅ | M4 + M5 + M6 + M7 + M8 + M9 | Reservas, agenda, avisos, portería, servicios, cámaras |
-| 7 | M10 + M11 | Verde Toborochi y Rincón de los changos con consentimiento |
+| 7 ✅ | M10 + M11 | Verde Toborochi y Rincón de los changos con consentimiento |
 | 8 | Prueba E2E ampliada + revisión visual final | `smoke-test.mjs` cubre todo; 0 diferencias visibles |
 
 ## E. Registro de fases
@@ -311,3 +311,32 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
   - Los selectores del prototipo se muestran como chips (no hay `<select>` nativo en la app).
   - «Cerrar sesión» al pie de Mi perfil (necesario en la app real; el prototipo no tiene sesión).
 
+
+### Fase 7 ✅ — Verde Toborochi y Rincón de los changos (rama `feat/fase-7-verde-changos`)
+- **Migración** `20261219000000_fase7_verde_changos`: `CarbonFactor` (especie y factor de captura configurable),
+  `Tree` (árbol joven adoptable o grupo del inventario de adultos), `TreeAdoption`, `TreeCareLog` (cuidados,
+  mediciones y bitácora), `KidProfile` (chango con consentimiento del adulto), `KidsContent` (videos, preguntas y
+  normas), `KidsProgress` (puntos e insignias de la familia) y `Badge`.
+- **API** (módulo `green`):
+  - `GET /green`: captura estimada (`treeTotal`: inventario × factor + jóvenes a 5 kg/año), por área, mes a mes y
+    solar evitado del año a partir de las lecturas del EMS × factor de emisión del sitio.
+  - Árbol: ficha, adoptar (sólo con un chango registrado; agenda el riego a los 2 días), regar (una vez por día),
+    hojarasca, revisar hojas, medir altura y foto (subida con `/files`). Sólo la familia guardiana registra cuidados.
+  - Changos: registro con consentimiento (texto y fecha guardados y auditados), revocación, modo changuitos/jóvenes,
+    respuesta del quiz validada en el servidor (la app no recibe la respuesta) y puntos fijos por video, basura y
+    memoria. Las insignias se entregan al llegar al puntaje y se avisan.
+  - Administración: factores por especie, alta/baja de árboles y contenido educativo con validación por tipo.
+- **App**: Verde Toborochi, ficha del árbol (carnet, cuidados, crecimiento, bitácora), Rincón de los changos, video
+  animado, «¿Qué harías vos?»/«Reto ciudadano», «Separá la basura» y «Memoria del monte». Accesos Verde y Changos en
+  Inicio y Más, ítem de captura al pie de Inicio y «Changos registrados» en Mi perfil.
+- **Web**: paneles de especies y árboles, y de contenido del Rincón, dentro de Publicaciones.
+- **Seed**: las 8 especies, el inventario y los 6 árboles jóvenes del prototipo; Sofía (7) y Mateo (13) con
+  consentimiento, 140 puntos, insignias, 4 videos, 10 preguntas, 6 normas y la producción solar mensual de ejemplo
+  (`SOLAR`) como lecturas agregadas.
+- **Decisiones**:
+  - Siempre se muestra que es una estimación y que no constituye créditos de carbono verificados; los factores
+    son de ejemplo y configurables.
+  - El registro del chango con consentimiento no está en el prototipo y lo exige la regla 6: sin un chango
+    registrado, el Rincón muestra el formulario de consentimiento en lugar del contenido.
+  - Las lecturas agregadas mensuales (intervalo > 60 min) no entran en los cálculos diarios del EMS.
+  - Las escenas animadas se muestran estáticas en la app (sin las animaciones CSS del prototipo).

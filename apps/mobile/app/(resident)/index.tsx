@@ -13,7 +13,7 @@ import { chargerKw, eta, sessionKw, sessionSoc, vehicleOf } from '../../src/ev';
 import { bs, dateLaPaz, dayNum, dur, fmt, kwh, laPaz, MON, monShort, timeLaPaz } from '../../src/format';
 import { Icon, type IconName } from '../../src/Icon';
 import { EventSheet, useEvChip } from '../../src/community';
-import { Box, CountBadge, DateBox, IconBtn, Item, Money, Mute, Page, Pill, Ring, Sec } from '../../src/kit';
+import { Box, CountBadge, DateBox, Ico, IconBtn, Item, Money, Mute, Page, Pill, Ring, Sec } from '../../src/kit';
 import { useSheet } from '../../src/pay';
 import { body, heading, tint, useTheme } from '../../src/theme';
 import { Button, useToast } from '../../src/ui';
@@ -241,6 +241,7 @@ export default function Home() {
   const packs = useQuery({ queryKey: ['packs'], queryFn: api.smartcharge.packs, enabled: ev });
   const tariff = useQuery({ queryKey: ['tariff'], queryFn: api.smartcharge.tariff, enabled: ev });
   const myRes = useQuery({ queryKey: ['reservations', 'mine'], queryFn: () => api.reservations.list({ mine: true }), enabled: hasModule('COMMUNITY') });
+  const green = useQuery({ queryKey: ['green'], queryFn: () => api.green.summary(), enabled: hasModule('COMMUNITY') });
   const agenda = useQuery({ queryKey: ['agenda'], queryFn: () => api.agenda.list() });
   const evChip = useEvChip();
   const evRes = useQuery({ queryKey: ['ev-reservations'], queryFn: () => api.smartcharge.reservations({ mine: true }), enabled: ev });
@@ -306,6 +307,12 @@ export default function Home() {
         ]
       : []),
     ['agenda', 'agenda', 'Agenda', '#3b4245', () => router.push('/(resident)/agenda')] as [string, IconName, string, string, () => void],
+    ...(hasModule('COMMUNITY')
+      ? [
+          ['verde', 'leaf', 'Verde', '#18764a', () => router.push('/(resident)/verde')] as [string, IconName, string, string, () => void],
+          ['changos', 'kid', 'Changos', '#e07b00', () => router.push('/(resident)/changos')] as [string, IconName, string, string, () => void],
+        ]
+      : []),
     ...(hasModule('COMMUNITY') ? [['servicios', 'serv', 'Servicios', '#06839a', () => router.push('/(resident)/services')] as [string, IconName, string, string, () => void]] : []),
     ...(hasModule('ACCESS') ? [['visitas', 'visit', 'Visitas', '#5b4fc4', () => router.push('/(resident)/visits')] as [string, IconName, string, string, () => void]] : []),
   ];
@@ -400,6 +407,17 @@ export default function Home() {
           />
         ))}
       </View>
+      {green.data && (
+        <Item
+          style={{ marginHorizontal: 16, marginTop: 14 }}
+          lead={<Ico icon="leaf" color={t.green} />}
+          title={`El condominio captura ${fmt(green.data.captureKgYear / 1000, 1)} t de CO₂ al año`}
+          sub={`Con ${green.data.treeCount} árboles. Adoptá uno con tus changos.`}
+          end={<Text style={[body(15), { color: t.mute }]}>›</Text>}
+          onPress={() => router.push('/(resident)/verde')}
+        />
+      )}
+      <View style={{ height: 24 }} />
     </Page>
   );
 }

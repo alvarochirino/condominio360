@@ -437,6 +437,52 @@ const SCREENS = {
       await page.getByText("Autorizar una visita").first().waitFor({ timeout: 20000 });
     },
   },
+  'verde-app': {
+    title: 'App residente · Verde Toborochi',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=verde]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/verde');
+      await page.getByText('Captura estimada de los árboles').first().waitFor({ timeout: 20000 });
+    },
+  },
+  'arbol-app': {
+    title: 'App residente · Árbol adoptado',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=verde]').click(); document.querySelector('[data-a=tree][data-v="A-014"]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/verde');
+      await page.getByText('Tajibo morado · A-014').first().click();
+      await page.getByText('Carnet de guardián').first().waitFor({ timeout: 20000 });
+    },
+  },
+  'changos-app': {
+    title: 'App residente · Rincón de los changos',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=changos]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/changos');
+      await page.getByText('puntos de guardián').first().waitFor({ timeout: 20000 });
+    },
+  },
   'camaras-app': {
     title: 'App residente · Cámaras',
     viewports: ['movil'],

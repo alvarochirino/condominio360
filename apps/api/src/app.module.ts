@@ -14,6 +14,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { CondominiumsController } from './modules/condominiums/condominiums.controller';
 import { CommunityModule } from './modules/community/community.controller';
+import { GreenModule } from './modules/green/green.controller';
 import { DashboardModule } from './modules/dashboard/dashboard.controller';
 import { EnergyModule } from './modules/energy/energy.controller';
 import { FilesModule } from './modules/files/files.controller';
@@ -61,6 +62,7 @@ class HealthController {
     UnitsModule,
     ReservationsModule,
     CommunityModule,
+    GreenModule,
     AccessModule,
     ParcelsModule,
     MaintenanceModule,

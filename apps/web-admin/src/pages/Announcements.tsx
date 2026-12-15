@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Announcement, AnnouncementType } from '@condominio360/shared';
 import { api } from '../api';
 import { AgendaPanel } from './Community';
+import { GreenPanel, KidsContentPanel } from './Green';
 import { Badge, Empty, ErrorBox, Modal } from '../components/ui';
 
 const TYPES: Record<AnnouncementType, string> = {
@@ -61,6 +62,8 @@ export function AnnouncementsPage() {
       </div>
       {editing && <Editor value={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); void refresh(); }} />}
       <AgendaPanel />
+      <GreenPanel />
+      <KidsContentPanel />
     </div>
   );
 }

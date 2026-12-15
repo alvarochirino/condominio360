@@ -114,7 +114,7 @@ export class EnergyService implements OnApplicationBootstrap {
   async catchUp(condominiumId: string, now = new Date()) {
     const ctx = await this.context(condominiumId);
     const { start } = laPazDay(now);
-    const last = await this.prisma.energyReading.findFirst({ where: { condominiumId }, orderBy: { at: 'desc' } });
+    const last = await this.prisma.energyReading.findFirst({ where: { condominiumId, intervalMin: { lte: 60 } }, orderBy: { at: 'desc' } });
     const end = floorInterval(now);
     let from = last && last.at >= start ? last.at : start;
     let state: EmsState = last ? { soc: (last.socPct ?? FIRST_STATE.soc * 100) / 100, cloud: last.cloud ?? FIRST_STATE.cloud } : FIRST_STATE;
@@ -197,7 +197,7 @@ export class EnergyService implements OnApplicationBootstrap {
   async live(condominiumId: string, now = new Date()): Promise<EnergyLive> {
     const ctx = await this.context(condominiumId);
     const { date, start } = laPazDay(now);
-    const readings = await this.prisma.energyReading.findMany({ where: { condominiumId, at: { gt: start, lte: now } }, orderBy: { at: 'asc' } });
+    const readings = await this.prisma.energyReading.findMany({ where: { condominiumId, intervalMin: { lte: 60 }, at: { gt: start, lte: now } }, orderBy: { at: 'asc' } });
     const last = readings[readings.length - 1];
     const ev = await this.evNow(condominiumId);
     // Intervalo en curso: se recalcula con las reglas y el estado de red actuales (no se guarda).
@@ -270,7 +270,7 @@ export class EnergyService implements OnApplicationBootstrap {
     const start = new Date(`${date}T00:00:00-04:00`);
     const end = new Date(start.getTime() + 86_400_000);
     const [rows, site] = await Promise.all([
-      this.prisma.energyReading.findMany({ where: { condominiumId, at: { gt: start, lte: end } }, orderBy: { at: 'asc' } }),
+      this.prisma.energyReading.findMany({ where: { condominiumId, intervalMin: { lte: 60 }, at: { gt: start, lte: end } }, orderBy: { at: 'asc' } }),
       this.prisma.energySite.findUnique({ where: { condominiumId } }),
     ]);
     return { start, end, rows, hasBess: !!site && site.bessKwh > 0 };

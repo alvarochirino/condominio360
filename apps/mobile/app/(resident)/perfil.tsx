@@ -26,6 +26,7 @@ export default function Perfil() {
   const veh = useQuery({ queryKey: ['vehicles'], queryFn: api.smartcharge.vehicles, enabled: hasModule('SMART_CHARGE') && !!unitId });
   const chargers = useQuery({ queryKey: ['chargers'], queryFn: api.smartcharge.chargers, enabled: hasModule('SMART_CHARGE') && !!unitId });
   const prefs = useQuery({ queryKey: ['prefs'], queryFn: api.notifications.prefs });
+  const kids = useQuery({ queryKey: ['kids', 'profiles'], queryFn: api.kids.profiles, enabled: hasModule('COMMUNITY') });
   const set = useMutation({
     mutationFn: (p: Partial<NotificationPrefs>) => api.notifications.setPrefs(p),
     onMutate: (p) => qc.setQueryData<NotificationPrefs>(['prefs'], (old) => (old ? { ...old, ...p } : old)),
@@ -40,6 +41,7 @@ export default function Perfil() {
     ...(auto ? [{ dt: 'Auto', dd: `${auto.name} · ${auto.plate}` }] : []),
     ...(moto ? [{ dt: 'Moto', dd: moto.plate }] : []),
     ...(priv ? [{ dt: 'Cargador privado', dd: `${priv.name} · ${fmt(priv.maxPowerKw, 0)} kW` }] : []),
+    ...(kids.data?.length ? [{ dt: 'Changos registrados', dd: kids.data.map((k) => `${k.name} (${k.age})`).join(', ') }] : []),
   ];
   return (
     <Page>
