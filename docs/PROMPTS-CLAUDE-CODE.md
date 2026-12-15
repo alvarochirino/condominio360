@@ -82,6 +82,10 @@ billetera, "¡Listo, pagado!"), Cargar con est(), sesBig + ringSvg, aviso "¡Ya 
 colores. Todo contra la API existente. Verificá con compare-screens (390x844 claro/oscuro) y abrí el PR.
 ```
 
+## Fase 5.1 — Notificaciones push (Firebase) y APK
+
+Seguí `docs/MOVIL-APK-Y-PUSH.md`: primero los pasos manuales (Expo, Firebase, credenciales) y después el prompt de la sección 6.
+
 ## Fase 6 — App: Reservar y Más
 
 ```
