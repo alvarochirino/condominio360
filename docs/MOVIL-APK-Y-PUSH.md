@@ -87,26 +87,55 @@ npx expo start --dev-client
 4. Prueba rápida sin la app: https://expo.dev/notifications con el token guardado.
 5. Tocá la notificación: la app debe abrir la pantalla indicada en `data.screen` (pagos, paquetes, carga, etc.).
 
-## 6. Prompt para Claude Code (Fase 5.1)
+## 6. Lo que encontró el análisis de la app actual (fase 4 + fase 5 en curso)
+
+La lógica de negocio no cambia: estas son las piezas que hay que **ajustar** para que el push y el APK funcionen con lo que ya existe.
+
+| # | Hallazgo | Consecuencia | Solución |
+|---|---|---|---|
+| 1 | `EAS_PROJECT_ID` se lee de `.env`, y `.env` está en `.gitignore` | En una compilación en la nube de EAS, el id no llega: `src/push.ts` sale sin token y **no llega ninguna notificación**, sin mostrar error | Escribir el `projectId` directo en `app.config.ts`, en `extra.eas.projectId` y `updates.url`. No es secreto |
+| 2 | `google-services.json` no existe en el repo | EAS no lo encuentra y la compilación falla, o queda sin FCM | Versionarlo en `apps/mobile/` (no es secreto) o cargarlo como variable de archivo de EAS (`GOOGLE_SERVICES_JSON`) |
+| 3 | El perfil `preview` apunta a `https://api.condominio360.bo`, que todavía no existe | El APK abre pero no puede ingresar | Para probar: un túnel HTTPS a tu PC (`cloudflared tunnel --url http://localhost:3000` o ngrok) y esa URL en el perfil `preview`. Para el cliente: la API publicada (docs/DESPLIEGUE.md) |
+| 4 | Al cerrar sesión no se borra el token del teléfono (`src/auth.tsx` → `logout`) | Un teléfono compartido sigue recibiendo avisos del usuario anterior | Nuevo `DELETE /notifications/devices/:token`, llamado antes de `api.auth.logout()` |
+| 5 | La API manda `data.screen` (`payments`, `charge`, `parcels`, `visits`, `reservations`, `maintenance`, `announcements`, `finance`), pero la app no abre nada al tocar la notificación | Tocar la notificación sólo abre la app en el inicio | Un mapa `screen → ruta`: `payments`→`/(resident)/payments`, `charge`→`/(resident)/charge`, `parcels`→`/(resident)/parcels`, `visits`→`/(resident)/visits`, `reservations`→`/(resident)/reservations`, `maintenance`→`/(resident)/maintenance`, `announcements`→`/(resident)`; `finance` es del panel web y se ignora en la app. Para el guardia: `visits`→`/(guard)/visits`, `parcels`→`/(guard)/parcels` |
+| 6 | El push no lleva el condominio (`data` sin `condominiumId`) | Un usuario con dos condominios puede abrir la pantalla equivocada | La API agrega `condominiumId` en `data`; la app cambia de membresía (`selectMembership`) antes de navegar |
+| 7 | Todas las notificaciones van al canal `default` | El usuario no puede silenciar una categoría desde Android | Canales `pagos`, `porteria`, `reservas`, `mantenimiento`, `carga` y `avisos`; la API envía `channelId` según `data.screen` |
+| 8 | No hay ícono de notificación | Android muestra un cuadrado blanco en la barra de estado | `assets/notification-icon.png`: silueta blanca, 96×96, fondo transparente, en el plugin `expo-notifications` |
+| 9 | Nadie le envía notificaciones al guardia | La app de portería no avisa nada | Queda listo el ruteo; los avisos al guardia (delivery, seguridad) entran con la fase 6 |
+| 10 | El token se registra en cada inicio, pero no se escucha si cambia | Si FCM renueva el token, los avisos dejan de llegar | `Notifications.addPushTokenListener` para volver a registrarlo |
+
+## 7. Prompt para Claude Code (Fase 5.1)
 
 ```
-Leé CLAUDE.md y docs/MOVIL-APK-Y-PUSH.md. Rama feat/fase-5-1-push-apk, a partir de la fase 5 terminada.
-1. app.config.ts: android.googleServicesFile = process.env.GOOGLE_SERVICES_JSON ?? './google-services.json';
-   leer EAS_PROJECT_ID; versionCode/versionName; agregar expo-build-properties
-   (npx expo install expo-build-properties) con android.usesCleartextTraffic sólo cuando
-   APP_VARIANT sea development o preview. Agregá google-services.json y las claves *.json de
-   cuentas de servicio y *.keystore/*.jks a .gitignore, salvo el google-services.json si decido versionarlo.
-2. eas.json: perfiles development (developmentClient, APK), preview (APK, distribución interna) y production
-   (AAB para Play Store), cada uno con EXPO_PUBLIC_API_URL y APP_VARIANT.
-3. src/push.ts: canales de Android por categoría (pagos, portería, reservas, mantenimiento, avisos) con los
-   textos del prototipo; manejar la notificación con la app abierta (toast igual al prototipo); al tocarla
-   navegar según data.screen (useLastNotificationResponse + router.push); volver a registrar el token si
-   cambia (addPushTokenListener); borrar el token al cerrar sesión (nuevo DELETE /notifications/devices/:token).
-4. API NotificationsService: enviar channelId según la categoría, respetar NotificationPreference si ya existe,
-   guardar los recibos de Expo y limpiar tokens con DeviceNotRegistered (verificar). Pruebas unitarias.
-5. scripts/push-test.mjs: envía una notificación de prueba a los dispositivos de un usuario (para soporte).
-6. Actualizá docs/DESPLIEGUE.md (APK con EAS y local con Android Studio, firma, keystore) y el README.
-Verificá con CLAUDE.md §5 (typecheck de la app incluido) y abrí el PR. No subas llaves ni secretos.
+Leé CLAUDE.md y docs/MOVIL-APK-Y-PUSH.md (secciones 1 a 6). Rama feat/fase-5-1-push-apk a partir de la
+fase 5 terminada. NO cambies pantallas, estilos ni reglas de negocio: sólo push, compilación y APK.
+Resolvé los 10 hallazgos de la sección 6, en este orden:
+1. app.config.ts: extra.eas.projectId fijo (te lo paso: <PROJECT_ID>), android.googleServicesFile
+   = process.env.GOOGLE_SERVICES_JSON ?? './google-services.json', ícono de notificación
+   (assets/notification-icon.png, silueta blanca 96x96), version/versionCode. Instalá con npx expo install
+   expo-build-properties y habilitá usesCleartextTraffic sólo si APP_VARIANT es development.
+2. eas.json: development (developmentClient, apk, APP_VARIANT=development), preview (apk, distribución
+   interna, EXPO_PUBLIC_API_URL=<URL HTTPS del túnel o del servidor>), production (aab, autoIncrement).
+3. src/push.ts: canales por categoría; mapa screen → ruta de la sección 6 (residente y guardia);
+   useLastNotificationResponse en app/_layout.tsx para abrir la pantalla al tocar, también con la app
+   cerrada; cambiar de condominio si data.condominiumId es otro; addPushTokenListener; con la app abierta,
+   mostrar el aviso con el toast del prototipo e invalidar las consultas de React Query.
+4. src/auth.tsx: en logout, borrar el token del dispositivo (nuevo endpoint) antes de cerrar sesión.
+5. API: DELETE /notifications/devices/:token (sólo el dueño); NotificationsService agrega
+   condominiumId y channelId a cada push (channelId según data.screen); pruebas unitarias del mapa.
+   Agregá el método al cliente de packages/shared.
+6. scripts/push-test.mjs: manda un push de prueba a los dispositivos de un correo dado.
+7. Actualizá docs/DESPLIEGUE.md (APK con EAS y con Android Studio, firma, túnel para pruebas).
+Verificá con CLAUDE.md §5 y abrí el PR. No subas la clave de la cuenta de servicio ni keystores.
 ```
 
-Después de este PR, compilá con `eas build -p android --profile preview` y probá el punto 5 en un teléfono real.
+## 8. Checklist de prueba en el teléfono
+
+- [ ] El APK se instala y entra con `residente@toborochi.bo`.
+- [ ] Pide permiso de notificaciones y aparece un registro en `DeviceToken`.
+- [ ] Al emitir expensas desde el panel web, llega «Nueva expensa emitida» y, al tocarla, se abre Pagos.
+- [ ] Al registrar un paquete en portería, llega el aviso y se abre Paquetes.
+- [ ] Con la app abierta se ve el toast, sin notificación duplicada.
+- [ ] En los ajustes de Android aparecen los canales por categoría.
+- [ ] Al cerrar sesión desaparece el registro de `DeviceToken` y no llegan más avisos.
+- [ ] El ícono de la barra de estado se ve bien, no como un cuadrado blanco.
