@@ -24,8 +24,24 @@ export const ModuleKey = {
   CORE: 'CORE',
   SMART_CHARGE: 'SMART_CHARGE',
   SMART_ENERGY: 'SMART_ENERGY',
+  COMMUNITY: 'COMMUNITY',
+  PAY: 'PAY',
+  ACCESS: 'ACCESS',
+  FACILITY: 'FACILITY',
+  ANALYTICS: 'ANALYTICS',
 } as const;
 export type ModuleKey = (typeof ModuleKey)[keyof typeof ModuleKey];
+
+/** Módulos contratables en el orden y con los nombres de `ALLMODS` del prototipo admin. CORE siempre está activo. */
+export const ALL_MODULES: readonly { key: ModuleKey; label: string }[] = [
+  { key: 'COMMUNITY', label: 'Comunidad' },
+  { key: 'PAY', label: 'Pagos' },
+  { key: 'ACCESS', label: 'Accesos' },
+  { key: 'SMART_CHARGE', label: 'Movilidad EV' },
+  { key: 'SMART_ENERGY', label: 'Energía' },
+  { key: 'FACILITY', label: 'Mantenimiento' },
+  { key: 'ANALYTICS', label: 'Indicadores' },
+];
 
 export const ResidentType = { OWNER: 'OWNER', TENANT: 'TENANT', FAMILY: 'FAMILY' } as const;
 export type ResidentType = (typeof ResidentType)[keyof typeof ResidentType];

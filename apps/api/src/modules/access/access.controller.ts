@@ -6,7 +6,7 @@ import { randomBytes } from 'crypto';
 import { RealtimeEvent, type AccessPass, type AccessValidation, type AccessVisit } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
-import { Ctx, Roles } from '../../common/decorators';
+import { Ctx, Roles, RequireModule } from '../../common/decorators';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -55,6 +55,7 @@ class ValidateDto {
 
 @ApiTags('access')
 @ApiBearerAuth()
+@RequireModule('ACCESS')
 @Controller('access')
 export class AccessController {
   constructor(

@@ -57,4 +57,9 @@ export class OcppClientService {
   cancelReservation(chargePointId: string, reservationId: number) {
     return this.call('cancel-reservation', { chargePointId, reservationId });
   }
+
+  /** Límite de potencia de una transacción (SetChargingProfile TxProfile, en W). 0 = en pausa. */
+  setChargingProfile(chargePointId: string, connectorId: number, transactionId: number, limitW: number) {
+    return this.call('set-charging-profile', { chargePointId, connectorId, transactionId, limitW });
+  }
 }

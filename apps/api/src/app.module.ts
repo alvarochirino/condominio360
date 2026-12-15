@@ -10,6 +10,7 @@ import { Public } from './common/decorators';
 import { config } from './config';
 import { AccessModule } from './modules/access/access.controller';
 import { AnnouncementsModule } from './modules/announcements/announcements.controller';
+import { AnalyticsModule } from './modules/analytics/analytics.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { CondominiumsController } from './modules/condominiums/condominiums.controller';
 import { DashboardModule } from './modules/dashboard/dashboard.controller';
@@ -19,6 +20,7 @@ import { FinanceModule } from './modules/finance/finance.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.controller';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ParcelsModule } from './modules/parcels/parcels.controller';
+import { PlatformModule } from './modules/platform/platform.controller';
 import { ReservationsModule } from './modules/reservations/reservations.controller';
 import { SmartChargeModule } from './modules/smartcharge/smartcharge.module';
 import { UnitsModule } from './modules/units/units.module';
@@ -64,6 +66,8 @@ class HealthController {
     FilesModule,
     DashboardModule,
     EnergyModule,
+    AnalyticsModule,
+    PlatformModule,
     SmartChargeModule,
   ],
   controllers: [HealthController, CondominiumsController, UsersController],

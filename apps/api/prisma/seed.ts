@@ -12,8 +12,15 @@
  *   residente@toborochi.bo        Copropietaria Casa C-07 (RFID: RFID-C07-0001)
  *   vecino@toborochi.bo           Inquilino Casa C-12
  *   propietario.cNN@toborochi.bo  Propietarios de las 36 casas C-01 … C-36
+ *   propietario.dNNN@cupesi.bo    Propietarios de Torre Cupesí (48 deptos.)
+ *   propietario.lNN@motacu.bo     Propietarios de Urbanización Motacú (30 lotes)
+ *
+ * Condominios (DEF del prototipo admin, misma organización):
+ *   Condominio Toborochi    SMART COMPLETE: 36 casas, 6 cargadores, FV 60 kWp + BESS 100 kWh (simulado)
+ *   Torre Cupesí            SMART COMPLETE: 48 deptos., 4 cargadores (sin simulador), FV 40 kWp + BESS 60 kWh
+ *   Urbanización Motacú     SMART COMMUNITY: 30 lotes, sin cargadores ni FV
  */
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type ModuleKey } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { prorate } from '../src/modules/finance/ledger';
 
@@ -50,7 +57,7 @@ async function main() {
       data: {
         organizationId: org.id,
         name: 'Condominio Toborochi',
-        address: 'Urubó, Santa Cruz de la Sierra',
+        address: 'Urubó, Porongo',
         monthlyBudgetCents: 5_400_000, // Bs 54.000 / mes (ejemplo del prototipo)
         dueDay: 10,
         lateFeePercent: 0, // definir según reglamento interno
@@ -58,8 +65,13 @@ async function main() {
         modules: {
           create: [
             { key: 'CORE', enabled: true },
+            { key: 'COMMUNITY', enabled: true },
+            { key: 'PAY', enabled: true },
+            { key: 'ACCESS', enabled: true },
             { key: 'SMART_CHARGE', enabled: true },
             { key: 'SMART_ENERGY', enabled: true },
+            { key: 'FACILITY', enabled: true },
+            { key: 'ANALYTICS', enabled: true },
           ],
         },
       },
@@ -531,33 +543,225 @@ async function main() {
     });
   }
 
-  // ---------- Segundo condominio (sin SMART CHARGE) para probar multi-tenencia ----------
-  let torre = await prisma.condominium.findFirst({ where: { name: 'Edificio Demo Equipetrol' } });
-  if (!torre) {
-    torre = await prisma.condominium.create({
-      data: {
-        organizationId: org.id,
-        name: 'Edificio Demo Equipetrol',
-        address: 'Equipetrol, Santa Cruz de la Sierra',
-        monthlyBudgetCents: 6_600_000,
-        modules: { create: [{ key: 'CORE', enabled: true }] },
-      },
+  // ---------- EMS de Toborochi (prototipo: ems de T1) e integración de equipos (V.energia) ----------
+  const ENERGY_ASSETS = [
+    ['Inversor Huawei SUN2000', 'Modbus TCP vía SmartLogger / API Northbound FusionSolar'],
+    ['BESS Huawei LUNA2000', 'Modbus TCP (a través del inversor)'],
+    ['Smart Power Sensor', 'Modbus RTU al inversor'],
+    ['Cargadores FusionCharge', 'OCPP 1.6J sobre WebSocket'],
+    ['Medidores por sector', 'Modbus RTU → gateway MQTT'],
+  ] as const;
+  const seedEnergy = async (condominiumId: string, e: { pvKwp: number; bessKwh: number; bessKw: number; gridKw: number; baseKw: number; mode: 'SOLAR' | 'PEAK_SAVING'; reservePct: number }) => {
+    await prisma.energySite.upsert({ where: { condominiumId }, create: { condominiumId, ...e, gridCentsPerKwh: 80, emissionFactor: 0.45 }, update: {} });
+    if (await prisma.energyAsset.count({ where: { condominiumId } })) return;
+    await prisma.energyAsset.createMany({ data: ENERGY_ASSETS.map(([name, protocol], sortOrder) => ({ condominiumId, name, protocol, sortOrder })) });
+  };
+  await seedEnergy(cid, { pvKwp: 60, bessKwh: 100, bessKw: 50, gridKw: 80, baseKw: 38, mode: 'SOLAR', reservePct: 30 });
+
+  // ---------- Torre Cupesí y Urbanización Motacú (DEF T2 y T3 del prototipo admin) ----------
+  // Misma organización: el perfil corporativo los compara en Indicadores y los administra en Plataforma.
+  const OTHER_MODULES = ['COMMUNITY', 'PAY', 'ACCESS', 'FACILITY', 'ANALYTICS'] as const;
+  const seedTenant = async (o: {
+    name: string;
+    loc: string;
+    domain: string;
+    utype: 'Depto.' | 'Lote';
+    nUnits: number;
+    budget: number;
+    full: boolean;
+    seed: number;
+    energy?: Parameters<typeof seedEnergy>[1];
+    chargers?: number;
+    evMaxKw?: number;
+  }) => {
+    let sx = o.seed;
+    const r = () => ((sx = (sx * 16807) % 2147483647) - 1) / 2147483646;
+    const pk = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)];
+    let c = await prisma.condominium.findFirst({ where: { name: o.name } });
+    if (!c) {
+      const keys: ModuleKey[] = ['CORE', ...OTHER_MODULES, ...(o.full ? (['SMART_CHARGE', 'SMART_ENERGY'] as const) : [])];
+      c = await prisma.condominium.create({
+        data: {
+          organizationId: org.id,
+          name: o.name,
+          address: o.loc,
+          monthlyBudgetCents: o.budget * 100,
+          dueDay: 10,
+          lateFeePercent: 0,
+          graceDays: 5,
+          modules: { create: keys.map((key) => ({ key, enabled: true })) },
+        },
+      });
+    }
+    const tid = c.id;
+    const units = Array.from({ length: o.nUnits }, (_, i) => {
+      const code = o.utype === 'Depto.' ? `D-${Math.floor(i / 4) + 1}0${(i % 4) + 1}` : `L-${String(i + 1).padStart(2, '0')}`;
+      const areaM2 = o.utype === 'Depto.' ? 75 + Math.round(r() * 85) : 360 + Math.round(r() * 240);
+      return { code, areaM2, owner: `${pk(FIRST)} ${pk(LAST)} ${pk(LAST)}`, floor: o.utype === 'Depto.' ? String(Math.floor(i / 4) + 1) : null };
     });
-    const floors = Array.from({ length: 11 }, (_, f) => f + 1);
-    const deps = floors.flatMap((f) => Array.from({ length: 6 }, (_, d) => `${f}${String(d + 1).padStart(2, '0')}`));
-    await prisma.unit.createMany({
-      data: deps.map((code) => ({
-        condominiumId: torre!.id,
-        code,
-        floor: code.slice(0, -2),
-        coefficient: (1 / deps.length).toFixed(6),
-        parkingSpots: [],
-      })),
-    });
-  }
+    const total = units.reduce((a, u) => a + u.areaM2, 0);
+    const ids = new Map<string, string>();
+    for (const u of units) {
+      const row = await prisma.unit.upsert({
+        where: { condominiumId_code: { condominiumId: tid, code: u.code } },
+        create: { condominiumId: tid, code: u.code, floor: u.floor, areaM2: u.areaM2, coefficient: Number((u.areaM2 / total).toFixed(6)), parkingSpots: [] },
+        update: {},
+      });
+      ids.set(u.code, row.id);
+      const owner = await user(`propietario.${u.code.toLowerCase().replace('-', '')}@${o.domain}`, u.owner);
+      await prisma.unitResident.upsert({ where: { unitId_userId: { unitId: row.id, userId: owner.id } }, create: { unitId: row.id, userId: owner.id, type: 'OWNER', isPrimary: true }, update: {} });
+      await prisma.membership.upsert({
+        where: { userId_condominiumId_role: { userId: owner.id, condominiumId: tid, role: 'RESIDENTE' } },
+        create: { userId: owner.id, condominiumId: tid, role: 'RESIDENTE' },
+        update: {},
+      });
+    }
+    const share = new Map(prorate(o.budget * 100, units.map((u) => ({ id: u.code, coefficient: Number((u.areaM2 / total).toFixed(6)) }))).map((x) => [x.unitId, x.amountCents]));
+    for (const [p, payRate, confirmRate] of [
+      [period(-2), 0.88, 1],
+      [period(-1), 0.64, 0.7],
+    ] as const) {
+      const [y, m] = p.split('-').map(Number);
+      for (const u of units) {
+        const unitId = ids.get(u.code)!;
+        const amount = share.get(u.code)!;
+        const paidDay = 8 + Math.floor(r() * 18);
+        const pays = r() < payRate;
+        const method = pk(METHODS);
+        const confirmed = r() < confirmRate || method === 'CARD';
+        if (await prisma.charge.findFirst({ where: { unitId, type: 'EXPENSA', period: p } })) continue;
+        const charge = await prisma.charge.create({
+          data: {
+            condominiumId: tid,
+            unitId,
+            type: 'EXPENSA',
+            period: p,
+            description: `Expensa ordinaria ${perLabel(p)}`,
+            amountCents: amount,
+            dueDate: new Date(Date.UTC(y, m - 1, 10, 27, 59)),
+            createdAt: new Date(`${p}-05T12:00:00-04:00`),
+            paidCents: pays && confirmed ? amount : 0,
+            status: pays && confirmed ? 'PAID' : 'PENDING',
+          },
+        });
+        if (!pays) continue;
+        const paidAt = new Date(`${p}-${String(paidDay).padStart(2, '0')}T${String(9 + (paidDay % 9)).padStart(2, '0')}:30:00-04:00`);
+        await prisma.payment.create({
+          data: {
+            condominiumId: tid,
+            unitId,
+            amountCents: amount,
+            method,
+            status: confirmed ? 'CONFIRMED' : 'PENDING',
+            reference: `Pago expensa ${perLabel(p)}`,
+            paidAt,
+            confirmedAt: confirmed ? paidAt : null,
+            confirmedById: confirmed ? contador.id : null,
+            createdById: admin.id,
+            ...(confirmed ? { allocations: { create: { chargeId: charge.id, amountCents: amount } } } : {}),
+          },
+        });
+      }
+    }
+    // Cargadores (sin simulador: quedan fuera de línea hasta que se conecten al gateway).
+    const chIds: [string, string][] = [];
+    for (let i = 1; i <= (o.chargers ?? 0); i++) {
+      const name = `EV-0${i}`;
+      const chargePointId = `${o.domain.split('.')[0].toUpperCase()}-EV0${i}`;
+      const ex = await prisma.charger.findUnique({ where: { chargePointId } });
+      const ch =
+        ex ??
+        (await prisma.charger.create({
+          data: {
+            condominiumId: tid,
+            chargePointId,
+            name,
+            location: 'Estacionamiento de visitas',
+            maxPowerKw: 7,
+            vendor: 'Huawei',
+            model: 'FusionCharge AC 7 kW',
+            connectors: { create: [{ connectorNumber: 1, type: 'TYPE2', maxPowerKw: 7, parkingSpot: name }] },
+          },
+        }));
+      chIds.push([ch.id, name]);
+    }
+    if (o.chargers) {
+      await prisma.chargingPolicy.upsert({ where: { condominiumId: tid }, create: { condominiumId: tid, evMaxKw: o.evMaxKw ?? 0, allocation: 'EQUAL' }, update: {} });
+      if (!(await prisma.tariff.findFirst({ where: { condominiumId: tid, active: true } }))) {
+        await prisma.tariff.create({ data: { condominiumId: tid, name: 'Tarifa general (ejemplo)', centsPerKwh: 180, solarCentsPerKwh: 150, solarStartHour: 10, solarEndHour: 15 } });
+      }
+    }
+    if (o.energy) await seedEnergy(tid, o.energy);
+    // Activos (lista `A` del prototipo, con ascensores en torres y equipos de energía si hay FV).
+    if (!(await prisma.asset.count({ where: { condominiumId: tid } }))) {
+      const DAY = 86_400_000;
+      const today = Date.now();
+      const list: [string, string, number, string | null][] = [
+        ['Bomba de agua principal', 'Agua', 90, null],
+        ['Tanque elevado 40 m³', 'Agua', 180, null],
+        ['Sistema hidroneumático', 'Agua', 90, null],
+        ['Iluminación de vías y áreas comunes', 'Electricidad', 120, null],
+        ['Generador diésel de respaldo', 'Electricidad', 60, null],
+        ['Equipo de filtrado de piscina', 'Piscina', 30, null],
+        ['Sistema de riego por goteo', 'Áreas verdes', 60, null],
+        ['Cámaras CCTV de portería', 'Seguridad', 120, null],
+        ['Barrera vehicular de acceso', 'Seguridad', 90, null],
+        ...(o.utype === 'Depto.' ? ([['Ascensor 1', 'Transporte vertical', 30, null], ['Ascensor 2', 'Transporte vertical', 30, null]] as [string, string, number, null][]) : []),
+        ...(o.energy
+          ? ([
+              [`Planta FV ${o.energy.pvKwp} kWp`, 'Energía', 180, null],
+              ['Inversor Huawei SUN2000', 'Energía', 180, null],
+              [`BESS Huawei LUNA2000 · ${o.energy.bessKwh} kWh`, 'Energía', 180, null],
+              ['Smart Power Sensor', 'Energía', 365, null],
+            ] as [string, string, number, null][])
+          : []),
+        ...chIds.map(([id, name]) => [`Cargador FusionCharge ${name}`, 'Movilidad', 180, id] as [string, string, number, string]),
+      ];
+      for (const [i, [name, category, periodDays, chargerId]] of list.entries()) {
+        const lastDays = 10 + Math.floor(r() * (periodDays + 25));
+        await prisma.asset.create({
+          data: {
+            condominiumId: tid,
+            code: `A-${String(i + 1).padStart(2, '0')}`,
+            name,
+            category,
+            periodDays,
+            lastServiceAt: new Date(today - lastDays * DAY),
+            warrantyUntil: new Date(today + (r() < 0.4 ? 1 : -1) * (90 + Math.floor(r() * 300)) * DAY),
+            chargerId,
+          },
+        });
+      }
+    }
+    return c;
+  };
+  await seedTenant({
+    name: 'Torre Cupesí',
+    loc: 'Equipetrol Norte, Santa Cruz de la Sierra',
+    domain: 'cupesi.bo',
+    utype: 'Depto.',
+    nUnits: 48,
+    budget: 82_000,
+    full: true,
+    seed: 20261202,
+    energy: { pvKwp: 40, bessKwh: 60, bessKw: 30, gridKw: 110, baseKw: 62, mode: 'PEAK_SAVING', reservePct: 35 },
+    chargers: 4,
+    evMaxKw: 28,
+  });
+  const motacu = await seedTenant({
+    name: 'Urbanización Motacú',
+    loc: 'Zona norte, km 9',
+    domain: 'motacu.bo',
+    utype: 'Lote',
+    nUnits: 30,
+    budget: 26_000,
+    full: false,
+    seed: 20261203,
+  });
+  // La administración local de demostración también opera Motacú (sin SMART CHARGE: prueba de multi-tenencia).
   await prisma.membership.upsert({
-    where: { userId_condominiumId_role: { userId: admin.id, condominiumId: torre.id, role: 'ADMINISTRADOR' } },
-    create: { userId: admin.id, condominiumId: torre.id, role: 'ADMINISTRADOR' },
+    where: { userId_condominiumId_role: { userId: admin.id, condominiumId: motacu.id, role: 'ADMINISTRADOR' } },
+    create: { userId: admin.id, condominiumId: motacu.id, role: 'ADMINISTRADOR' },
     update: {},
   });
 

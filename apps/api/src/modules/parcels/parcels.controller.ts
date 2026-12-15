@@ -5,7 +5,7 @@ import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { RealtimeEvent, type Parcel } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
-import { Ctx, Roles } from '../../common/decorators';
+import { Ctx, Roles, RequireModule } from '../../common/decorators';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -39,6 +39,7 @@ class DeliverDto {
 
 @ApiTags('parcels')
 @ApiBearerAuth()
+@RequireModule('ACCESS')
 @Controller('parcels')
 export class ParcelsController {
   constructor(

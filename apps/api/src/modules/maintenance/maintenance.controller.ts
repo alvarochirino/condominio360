@@ -5,7 +5,7 @@ import { IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-valida
 import { LABELS, type Asset } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
-import { Ctx, Roles } from '../../common/decorators';
+import { Ctx, Roles, RequireModule } from '../../common/decorators';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SmartChargeModule } from '../smartcharge/smartcharge.module';
@@ -36,6 +36,7 @@ class UpdateTicketDto {
 
 @ApiTags('maintenance')
 @ApiBearerAuth()
+@RequireModule('FACILITY')
 @Controller('maintenance')
 export class MaintenanceController {
   constructor(

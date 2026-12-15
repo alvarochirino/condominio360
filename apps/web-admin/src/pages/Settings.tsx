@@ -8,7 +8,12 @@ import { Badge, ErrorBox, parseBs } from '../components/ui';
 const MODULE_INFO: Record<string, { name: string; desc: string }> = {
   CORE: { name: 'Núcleo condominio', desc: 'Unidades, finanzas, reservas, accesos, paquetería, mantenimiento.' },
   SMART_CHARGE: { name: 'SMART CHARGE', desc: 'Cargadores EV, reservas de carga, packs de kWh y cobro integrado.' },
-  SMART_ENERGY: { name: 'SMART ENERGY', desc: 'Fotovoltaica y baterías (fase 4, en preparación).' },
+  SMART_ENERGY: { name: 'SMART ENERGY', desc: 'Fotovoltaica, BESS y gestión de potencia (EMS con proveedor simulado).' },
+  COMMUNITY: { name: 'Comunidad', desc: 'Copropietarios, áreas comunes y publicaciones.' },
+  PAY: { name: 'Pagos', desc: 'Expensas, pagos y estados de cuenta.' },
+  ACCESS: { name: 'Accesos', desc: 'Visitas con QR y paquetería.' },
+  FACILITY: { name: 'Mantenimiento', desc: 'Activos y órdenes de trabajo.' },
+  ANALYTICS: { name: 'Indicadores', desc: 'Indicadores de administración, energía, movilidad y operaciones.' },
 };
 
 export function SettingsPage() {

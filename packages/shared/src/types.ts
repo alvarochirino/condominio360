@@ -179,6 +179,8 @@ export interface FinanceSummary {
   receivableCents: number;
   unitsWithBalance: number;
   unitsInMora: number;
+  /** Deuda vencida de las unidades en mora (saldo menos lo cargado en el período activo). */
+  moraDebtCents: number;
   pendingPayments: number;
   byConcept: { expensa: number; extra: number; ev: number; reserva: number };
   movements: LedgerMove[];
@@ -379,9 +381,10 @@ export interface FeedItem {
 
 // ---------- Energía (SMART ENERGY) ----------
 
+/** Modo del EMS: autoconsumo solar, ahorro en punta (BESS 18–23 h) o respaldo (BESS ≥ 90 %). */
 export type EnergyMode = 'solar' | 'tarifa' | 'respaldo';
 
-/** Muestra de la curva de potencia (cada 15 min). Potencias en W; h = hora del día (0–24). */
+/** Muestra de la curva de potencia (cada 5 min). Potencias en W; h = hora del día (0–24). */
 export interface EnergyPoint {
   h: number;
   pvW: number;
@@ -392,10 +395,35 @@ export interface EnergyPoint {
   socPct: number | null;
 }
 
+/** Reglas de prioridad y despacho (formulario `fEms`). */
+export interface EnergyRules {
+  mode: EnergyMode;
+  /** Reserva mínima del BESS (%). */
+  reservePct: number;
+  /** Límite de importación de red (kW). */
+  gridKw: number;
+  /** Tarifa de red (centavos de Bs por kWh). */
+  gridCentsPerKwh: number;
+  /** El BESS puede alimentar cargadores EV. */
+  evFromBess: boolean;
+  /** Inyectar excedentes a la red. */
+  exportSurplus: boolean;
+}
+
+/** Sitio energético: equipos instalados, reglas y parámetros de ejemplo. */
+export interface EnergySiteInfo extends EnergyRules {
+  pvKwp: number;
+  bessKwh: number;
+  bessKw: number;
+  /** Factor de emisión de ejemplo (kg CO₂/kWh). */
+  emissionFactor: number;
+  /** Límite total EV (kW), de las políticas de carga. */
+  evMaxKw: number;
+}
+
 /**
  * Estado energético del condominio. `source` indica de dónde salen FV, BESS, red y consumo:
- * 'simulado' mientras no estén integrados los equipos (Huawei FusionSolar, fase 4).
- * La carga EV siempre sale de las sesiones reales de SMART CHARGE.
+ * 'simulado' mientras no estén integrados los equipos Huawei. La carga EV sale de las sesiones reales.
  */
 export interface EnergyLive {
   source: 'simulado' | 'huawei';
@@ -406,19 +434,132 @@ export interface EnergyLive {
   mode: EnergyMode;
   outage: boolean;
   gridLimitW: number;
+  site: EnergySiteInfo;
   now: {
     pvW: number;
     loadW: number;
     evW: number;
     gridW: number;
     exportW: number;
+    curtailW: number;
     bessChargeW: number;
     bessDischargeW: number;
     socPct: number | null;
+    /** Carga no crítica desconectada durante un corte. */
+    shedW: number;
+    /** Potencia disponible para cargadores EV según las reglas. */
+    evAvailableW: number;
     evSessions: number;
   };
-  day: { pvWh: number; loadWh: number; evWh: number; gridWh: number };
+  day: {
+    pvWh: number;
+    loadWh: number;
+    evWh: number;
+    gridWh: number;
+    exportWh: number;
+    curtailWh: number;
+    bessInWh: number;
+    bessOutWh: number;
+    /** Solar autoconsumida: generación − inyección − recorte. */
+    selfPvWh: number;
+    /** Costo de la energía importada (tarifa de red). */
+    gridCostCents: number;
+  };
   hist: EnergyPoint[];
+}
+
+/** Equipo integrado al EMS (tabla «Integración de equipos»). */
+export interface EnergyAssetInfo {
+  id: string;
+  name: string;
+  protocol: string;
+  status: 'SIMULATOR' | 'CONNECTED' | 'PENDING';
+}
+
+// ---------- Indicadores (W9) ----------
+
+export interface CondominiumAnalytics {
+  condominiumId: string;
+  name: string;
+  shortName: string;
+  generatedAt: ISODate;
+  admin: {
+    period: string;
+    emittedCents: number;
+    collectedCents: number;
+    /** 0–1 */
+    collectionRate: number;
+    units: number;
+    unitsInMora: number;
+    moraDebtCents: number;
+    budgetCents: number;
+  };
+  /** null si el condominio no tiene SMART ENERGY. */
+  energy: {
+    pvWh: number;
+    consumedWh: number;
+    /** 0–1 */
+    selfConsumedRate: number;
+    gridWh: number;
+    bessInWh: number;
+    savingsCents: number;
+    avoidedKgCo2: number;
+  } | null;
+  gridWhToday: number;
+  /** Energía propia sobre la demanda del día, 0–1 (`dayCover`). */
+  ownEnergyRate: number;
+  /** null si el condominio no tiene SMART CHARGE. */
+  ev: {
+    sessions: number;
+    energyWh: number;
+    /** Sesiones activas sobre cargadores, 0–1. */
+    occupancy: number;
+    revenueCents: number;
+    activeUsers: number;
+    /** Minutos; null sin cargas cerradas hoy. */
+    avgChargeMinutes: number | null;
+  } | null;
+  ops: {
+    incidents: number;
+    overdueMaintenance: number;
+    pendingOrders: number;
+    /** 0–1 */
+    chargerAvailability: number;
+    visits: number;
+    pendingParcels: number;
+  };
+}
+
+/** Comparación entre condominios (vista corporativa). */
+export interface OrganizationAnalyticsRow {
+  condominiumId: string;
+  name: string;
+  shortName: string;
+  collectionRate: number;
+  ownEnergyRate: number;
+  evWhToday: number;
+}
+
+// ---------- Plataforma (W10) ----------
+
+export interface PlatformCondominium {
+  id: string;
+  name: string;
+  shortName: string;
+  address: string | null;
+  units: number;
+  package: string;
+  modules: Record<ModuleKey, boolean>;
+  /** Infraestructura instalada: sin FV no se activa Energía; sin cargadores, Movilidad EV. */
+  infra: { solar: boolean; chargers: boolean };
+}
+
+export interface AuditEntry {
+  id: string;
+  at: ISODate;
+  userName: string;
+  condominiumName: string;
+  action: string;
 }
 
 // ---------- SMART CHARGE ----------

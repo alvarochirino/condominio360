@@ -1,14 +1,20 @@
 import type { ModuleKey } from './enums';
 
 /**
- * Nombre comercial del paquete según los módulos activos, como lo muestra el prototipo admin (`t.pkg`):
- * con SMART CHARGE y SMART ENERGY → "SMART COMPLETE"; sólo el núcleo → "SMART COMMUNITY";
- * en otro caso, "SMART COMMUNITY + <módulos extra>". Se reemplaza por el plan contratado en la fase 4 (W10).
+ * Paquete comercial según los módulos activos (prototipo admin, `t.pkg`): SMART COMMUNITY, SMART ENERGY,
+ * SMART EV y SMART COMPLETE. Se deriva de los módulos: no hay un plan contratado aparte.
  */
 export function packageLabel(modules: readonly ModuleKey[]): string {
   const ev = modules.includes('SMART_CHARGE');
   const en = modules.includes('SMART_ENERGY');
   if (ev && en) return 'SMART COMPLETE';
-  const extra = [ev && 'SMART CHARGE', en && 'SMART ENERGY'].filter(Boolean);
-  return extra.length ? `SMART COMMUNITY + ${extra.join(' + ')}` : 'SMART COMMUNITY';
+  if (en) return 'SMART ENERGY';
+  if (ev) return 'SMART EV';
+  return 'SMART COMMUNITY';
+}
+
+/** Nombre corto del condominio (prototipo `t.short`): «Condominio Toborochi» → «Toborochi». */
+export function shortName(name: string): string {
+  const rest = name.replace(/^(Condominio|Torre|Urbanización|Edificio|Residencial|Conjunto)\s+/i, '');
+  return rest || name;
 }

@@ -2,6 +2,9 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth';
 import { Layout } from './components/Layout';
 import { AccessPage } from './pages/Access';
+import { AnalyticsPage } from './pages/Analytics';
+import { EnergyPage } from './pages/Energy';
+import { PlatformPage } from './pages/Platform';
 import { AnnouncementsPage } from './pages/Announcements';
 import { ControlRoomPage } from './pages/ControlRoom';
 import { FinancePage } from './pages/Finance';
@@ -35,6 +38,9 @@ export function App() {
         <Route path="mantenimiento" element={<MaintenancePage />} />
         <Route path="publicaciones" element={<AnnouncementsPage />} />
         {hasModule('SMART_CHARGE') && <Route path="smart-charge" element={<SmartChargePage />} />}
+        {hasModule('SMART_ENERGY') && <Route path="energia" element={<EnergyPage />} />}
+        {hasModule('ANALYTICS') && <Route path="indicadores" element={<AnalyticsPage />} />}
+        <Route path="plataforma" element={<PlatformPage />} />
         <Route path="configuracion" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

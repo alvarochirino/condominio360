@@ -15,10 +15,10 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | W4 | Áreas comunes | Nueva reserva (desde administración), **Reglamento por área**, Próximas reservas | ✅ (fase 2) | Campo `rules` (texto) y fotos en `CommonArea`; reserva a nombre de una unidad; interfaz idéntica |
 | W5 | Accesos y paquetería | Autorizar ingreso con QR temporal (`qrSvg`), Recepción de paquetes, Registro de visitas | ✅ (fase 2; QR simulado como en el prototipo) | Unificar en una vista idéntica; QR generado por administración |
 | W6 | Movilidad eléctrica | Cargadores (iniciar carga desde administración, `startSession`), **Tarifas y políticas de uso**, Sesiones recientes, falla → OT (`fault`, `repair`) | ✅ | Modelo `ChargingPolicy` (duración máxima, tolerancia, tarifa por ocupación, cupo por unidad); inicio asistido por administración; interfaz idéntica |
-| W7 | Energía · EMS | Curva de potencia del día, Balance instantáneo, Acumulado del día, **Reglas de prioridad y despacho**, Integración de equipos, modos y corte de red | ❌ | Módulo `SMART_ENERGY` completo (ver C.1) con proveedor simulado y adaptador Huawei pendiente |
+| W7 | Energía · EMS | Curva de potencia del día, Balance instantáneo, Acumulado del día, **Reglas de prioridad y despacho**, Integración de equipos, modos y corte de red | ✅ (fase 4; proveedor simulado) | Módulo `SMART_ENERGY` completo (ver C.1) con proveedor simulado y adaptador Huawei pendiente |
 | W8 | Mantenimiento | Órdenes de trabajo, **Inventario de activos** | ✅ | Modelo `Asset` (equipo, ubicación, estado, próxima mantención); OT ligada a activo |
-| W9 | Indicadores | Indicadores del condominio, **Comparación entre condominios** (vista corporativa) | ❌ | `GET /analytics/condominium` y `GET /analytics/organization` (cobranza, mora, reservas, energía, EV, tickets) |
-| W10 | Plataforma | Organizaciones y módulos contratados (`mkTenant`), Hoja de ruta, Auditoría (`audit`) | 🟡 | Vista corporativa de organizaciones/condominios/módulos; alta de condominio; auditoría con filtros |
+| W9 | Indicadores | Indicadores del condominio, **Comparación entre condominios** (vista corporativa) | ✅ (fase 4) | `GET /analytics/condominium` y `GET /analytics/organization` (cobranza, mora, reservas, energía, EV, tickets) |
+| W10 | Plataforma | Organizaciones y módulos contratados (`mkTenant`), Hoja de ruta, Auditoría (`audit`) | ✅ (fase 4; sin alta de condominio ni filtros de auditoría) | Vista corporativa de organizaciones/condominios/módulos; alta de condominio; auditoría con filtros |
 
 ## B. App móvil (prototipo app v0.3)
 
@@ -45,6 +45,8 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
    Proveedor `EnergyProvider` con `SimulatedProvider` (curva solar, consumo, BESS, EV) y `HuaweiFusionSolarProvider`
    (pendiente: API Northbound / Modbus TCP). Endpoints: `/energy/live`, `/energy/curve?date`, `/energy/totals`,
    `/energy/rules`, `/energy/assets`, `/energy/mode`.
+   **Fase 4 ✅** con dos ajustes: `DispatchRule` quedó como columnas de `EnergySite` (una sola regla por sitio, como el
+   formulario `fEms`) y el modo se cambia con `PUT /energy/rules` (no hay `/energy/mode`). Se agregó `POST /energy/outage`.
 2. **Finanzas**: cuota extraordinaria prorrateada; agregados por concepto/período; métodos de pago en la hoja.
 3. **Áreas**: `rules`, fotos; reserva con pase QR para invitados.
 4. **EV**: `ChargingPolicy`; inicio asistido.
@@ -61,7 +63,7 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | 1 ✅ | W0 + W1 (Control Room con datos EV; energía simulada) | Captura igual; datos reales |
 | 2 ✅ | W2 + W3 + W4 + W5 | Flujos de cobro, reservas y accesos completos contra la API |
 | 3 ✅ | W6 + W8 | Políticas EV y activos funcionando; OT por falla ligada a activo |
-| 4 | W7 (SMART ENERGY simulado) + W9 + W10 | EMS con curva, balance y reglas; comparación corporativa |
+| 4 ✅ | W7 (SMART ENERGY simulado) + W9 + W10 | EMS con curva, balance y reglas; comparación corporativa |
 | 5 | M0 + M1 + M2 + M3 | App: inicio, pagos y carga idénticos |
 | 6 | M4 + M5 + M6 + M7 + M8 + M9 | Reservas, agenda, avisos, portería, servicios, cámaras |
 | 7 | M10 + M11 | Verde Toborochi y Rincón de los changos con consentimiento |
@@ -184,3 +186,43 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
   - El texto del modelo en la tarjeta se arma con el tipo y la potencia de los conectores.
 - Capturas: `docs/capturas/movilidad-electrica.png` y `mantenimiento.png`. Para que coincidan con el prototipo
   se tomaron con los 6 simuladores, EV-01 y EV-03 en falla y 3 cargas en curso.
+
+### Fase 4 ✅ — Energía, indicadores y plataforma (rama `feat/fase-4-energia`)
+- **Migraciones**:
+  - `20261216000000_fase4_energia`: `EnergySite` (equipos, reglas de despacho, tarifa de red, factor de emisión, corte),
+    `EnergyAsset`, `EnergyReading` (una cada 5 min, única por condominio e instante), `GridEvent` y
+    `ChargeSession.powerLimitW`. `ModuleKey` suma COMMUNITY, PAY, ACCESS, FACILITY y ANALYTICS.
+  - `20261216000100_fase4_modulos_y_sitio`: activa los 5 módulos nuevos en los condominios existentes (nada deja de
+    funcionar) y crea el sitio de ejemplo donde SMART_ENERGY ya estaba activo.
+- **EMS (W7)**:
+  - `energy/ems-engine.ts`: port puro de `step()` del prototipo (curva solar con nubosidad, perfil de consumo,
+    BESS con reserva y rendimiento, red con límite, excedente inyectado o recortado, modos solar / tarifa 18–23 h /
+    respaldo, corte con 26 % de carga crítica). Probado en `energy.spec.ts`.
+  - `EnergyProvider` → `SimulatedEnergyProvider` (semilla por condominio e instante: determinístico).
+    `HuaweiFusionSolarProvider` es sólo la interfaz con el TODO documentado; no se inventaron endpoints.
+  - `EnergyService`: un cron cada 5 min completa las lecturas desde la última (o desde las 00:00) con la potencia EV
+    real de los MeterValues, y guarda `EnergyReading`. `/energy/live` suma la muestra del intervalo en curso.
+  - **Gestión de potencia EV real**: el margen `evAvailable` se reparte con `allocatePower` y se envía a cada
+    cargador con `SetChargingProfile` (nuevo comando del gateway y del simulador). En un corte el límite es 0 y la
+    carga se suspende; al restablecer vuelve. Se reaplica cada 5 min y al cambiar reglas o el estado de red.
+  - Vista `pages/Energy.tsx` (port de `V.energia`): KPIs, curva, balance, acumulado, reglas (`fEms`), integración
+    de equipos (los 5 del prototipo, estado «Simulador») y «Simular corte de red» / «Restablecer red».
+  - Movilidad eléctrica: «Disponible para EV ahora» sale del EMS, o «Corte de red: cargas suspendidas».
+  - Novedades del Control Room: corte y restablecimiento de red (textos del prototipo).
+- **Indicadores (W9)**: `pages/Analytics.tsx` (port de `V.analytics`). `GET /analytics/condominium` (libro contable,
+  EMS y registros operativos) y, en el perfil corporativo, la comparación con `GET /analytics/organization`.
+- **Plataforma (W10)**: `pages/Platform.tsx` (port de `V.plataforma`, sólo perfil corporativo).
+  - Los 7 módulos del prototipo por condominio (`PUT /platform/condominiums/:id/modules/:key`; 409 «Sin
+    infraestructura instalada» para Energía sin FV o Movilidad EV sin cargadores). El paquete se deriva de los módulos.
+  - Los módulos se aplican en la API (`@RequireModule`): Comunidad (reservas), Pagos (finanzas), Accesos (accesos y
+    paquetería), Mantenimiento, Indicadores, Energía y Movilidad EV. El menú los filtra igual que `allowed`.
+  - Auditoría de la organización con frases en castellano (`platform/audit-text.ts`), últimas 25.
+- **Seed**: Torre Cupesí (48 deptos., SMART COMPLETE, 4 cargadores, FV 40 kWp + BESS 60 kWh en ahorro en punta,
+  reparto equitativo) y Urbanización Motacú (30 lotes, SMART COMMUNITY), como `DEF` del prototipo. Reemplazan al
+  «Edificio Demo Equipetrol» en bases nuevas (en una base existente ese condominio queda, sin uso).
+- **Pendiente**:
+  - Integración real Huawei (FusionSolar Northbound / Modbus TCP) según la documentación vigente del fabricante.
+  - Los cargadores de Cupesí no tienen simulador: figuran fuera de línea.
+  - Plataforma: alta de condominios y filtros de auditoría. La Hoja de ruta es el texto fijo del prototipo.
+- Capturas: `docs/capturas/energia.png`, `indicadores.png` y `plataforma.png` (más el resto de pantallas web
+  regeneradas por el cambio de menú), sobre una base recién sembrada.

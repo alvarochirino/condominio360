@@ -168,6 +168,46 @@ const SCREENS = {
       await page.locator('table.stack tbody tr').first().waitFor({ state: 'attached', timeout: 15000 });
     },
   },
+  energia: {
+    title: 'Gestión energética · EMS (administrador local)',
+    proto: async (page) => {
+      await page.goto(protoUrl('admin-v0.1.html', '#energia'));
+      await page.selectOption('#rsel', 'local');
+      await page.waitForSelector('#emNow dt');
+    },
+    impl: async (page) => {
+      await loginWeb(page, ADMIN_EMAIL);
+      await page.goto(WEB_URL + '/energia');
+      await page.locator('h1', { hasText: 'Gestión energética · EMS' }).waitFor({ timeout: 15000 });
+      await page.locator('#ch text').first().waitFor({ timeout: 15000 });
+      await page.locator('table.stack tbody tr').first().waitFor({ state: 'attached', timeout: 15000 });
+    },
+  },
+  indicadores: {
+    title: 'Indicadores · perfil corporativo (con comparación entre condominios)',
+    proto: async (page) => {
+      await page.goto(protoUrl('admin-v0.1.html', '#analytics'));
+      await page.waitForSelector('.bars .bar');
+    },
+    impl: async (page) => {
+      await loginWeb(page, CORP_EMAIL);
+      await page.goto(WEB_URL + '/indicadores');
+      await page.locator('.bars .bar').first().waitFor({ timeout: 15000 });
+    },
+  },
+  plataforma: {
+    title: 'Plataforma multicondominio (perfil corporativo)',
+    proto: async (page) => {
+      await page.goto(protoUrl('admin-v0.1.html', '#plataforma'));
+      await page.waitForSelector('.phase');
+    },
+    impl: async (page) => {
+      await loginWeb(page, CORP_EMAIL);
+      await page.goto(WEB_URL + '/plataforma');
+      await page.locator('.phase').first().waitFor({ timeout: 15000 });
+      await page.locator('table tbody tr td').first().waitFor({ timeout: 15000 });
+    },
+  },
   'estado-cuenta': {
     title: 'Estado de cuenta (openStatement) desde Copropietarios',
     proto: async (page) => {

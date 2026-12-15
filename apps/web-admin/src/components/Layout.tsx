@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useOutletContext } from 'react-router-dom';
 import { LABELS, type Role } from '@condominio360/shared';
 import { useAuth } from '../auth';
 import { useRealtime } from '../realtime';
@@ -7,24 +7,31 @@ import { Icon, type IconName } from './Icon';
 
 /**
  * Marco del prototipo admin v0.1 (aside + .top), mismo HTML y clases que `renderNav`/`renderTop`.
- * Orden y textos del `NAV` del prototipo. Las vistas que todavía no existen (Energía · EMS, Indicadores)
- * se agregan en sus fases; Publicaciones y Configuración quedan al final hasta reubicarse (fases 1 y 4).
+ * Orden, textos y módulo de cada ítem del `NAV` del prototipo (`allowed`: módulo contratado o perfil corporativo).
+ * Publicaciones y Configuración quedan al final (no están en el NAV del prototipo).
  */
 type NavItem = { to: string; icon: IconName; label: string; end?: boolean; module?: string; corp?: boolean };
 
 const NAV: NavItem[] = [
   { to: '/', icon: 'control', label: 'Control Room', end: true },
-  { to: '/unidades', icon: 'comunidad', label: 'Copropietarios' },
-  { to: '/finanzas', icon: 'finanzas', label: 'Expensas y pagos' },
-  { to: '/reservas', icon: 'reservas', label: 'Áreas comunes' },
-  { to: '/accesos', icon: 'accesos', label: 'Accesos y paquetería' },
+  { to: '/unidades', icon: 'comunidad', label: 'Copropietarios', module: 'COMMUNITY' },
+  { to: '/finanzas', icon: 'finanzas', label: 'Expensas y pagos', module: 'PAY' },
+  { to: '/reservas', icon: 'reservas', label: 'Áreas comunes', module: 'COMMUNITY' },
+  { to: '/accesos', icon: 'accesos', label: 'Accesos y paquetería', module: 'ACCESS' },
   { to: '/smart-charge', icon: 'ev', label: 'Movilidad eléctrica', module: 'SMART_CHARGE' },
-  { to: '/mantenimiento', icon: 'facility', label: 'Mantenimiento' },
-  { to: '/publicaciones', icon: 'comunidad', label: 'Publicaciones' },
+  { to: '/energia', icon: 'energia', label: 'Energía · EMS', module: 'SMART_ENERGY' },
+  { to: '/mantenimiento', icon: 'facility', label: 'Mantenimiento', module: 'FACILITY' },
+  { to: '/indicadores', icon: 'analytics', label: 'Indicadores', module: 'ANALYTICS' },
+  { to: '/plataforma', icon: 'plataforma', label: 'Plataforma', corp: true },
+  { to: '/publicaciones', icon: 'comunidad', label: 'Publicaciones', module: 'COMMUNITY' },
   { to: '/configuracion', icon: 'plataforma', label: 'Configuración' },
 ];
 
 const CORP_ROLES: Role[] = ['SUPER_ADMIN', 'ORG_ADMIN'];
+
+/** Perfil activo del selector #rsel: las vistas corporativas (comparación, Plataforma) dependen de él. */
+export type LayoutContext = { corpView: boolean };
+export const useLayout = () => useOutletContext<LayoutContext>();
 const TZ = 'America/La_Paz';
 const PROFILE_KEY = 'c360.profile';
 
@@ -117,7 +124,7 @@ export function Layout() {
           </div>
         </div>
         <main>
-          {membership ? <Outlet key={membership.condominiumId} /> : <div className="panel">Tu usuario no tiene un condominio asignado.</div>}
+          {membership ? <Outlet key={membership.condominiumId} context={{ corpView } satisfies LayoutContext} /> : <div className="panel">Tu usuario no tiene un condominio asignado.</div>}
         </main>
       </div>
     </div>

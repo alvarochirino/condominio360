@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ChargeSession, Charger, ChargingPolicy, PowerAllocation } from '@condominio360/shared';
 import { api } from '../api';
 import { Chip, Kpi, Modal, useToast } from '../components/ui';
+import { errMsg } from '../lib/errors';
 import { bs, fmt, hhmm, localDate } from '../lib/format';
 import { ownerName } from '../lib/units';
 
@@ -18,7 +19,6 @@ const VEH = [
 
 type CardState = 'libre' | 'cargando' | 'falla';
 const L: Record<CardState, string> = { libre: 'Disponible', cargando: 'Cargando', falla: 'Fuera de servicio' };
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Ocurrió un error');
 const isLive = (s: ChargeSession) => s.status === 'PENDING' || s.status === 'ACTIVE';
 const DC = ['CCS2', 'GBT_DC', 'CHADEMO'];
 /** `FusionCharge AC 7 kW`: tipo y potencia por conector (el modelo que informa el BootNotification varía por equipo). */
@@ -42,6 +42,7 @@ export function SmartChargePage() {
   const chargers = useQuery({ queryKey: ['chargers'], queryFn: api.smartcharge.chargers, refetchInterval: 10_000 });
   const sessions = useQuery({ queryKey: ['sessions', 'all'], queryFn: () => api.smartcharge.sessions(), refetchInterval: 10_000 });
   const policy = useQuery({ queryKey: ['charging-policy'], queryFn: api.smartcharge.policy });
+  const energy = useQuery({ queryKey: ['energy', 'live'], queryFn: api.energy.live, refetchInterval: 15_000 });
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['chargers'] });
     void qc.invalidateQueries({ queryKey: ['sessions'] });
@@ -86,8 +87,8 @@ export function SmartChargePage() {
       <section className="panel">
         <div className="ph">
           <h2>Cargadores</h2>
-          <span className="tag">{/* Prototipo: min(límite EV, red + FV − consumo). Sin EMS (fase 4), el límite configurado. */}
-            Disponible para EV ahora: {fmt(p?.evMaxKw ?? 0, 1)} kW</span>
+          <span className="tag">{/* `#evLim`: margen que calcula el EMS, min(límite EV, red + FV − consumo). */}
+            {energy.data?.outage ? 'Corte de red: cargas suspendidas' : `Disponible para EV ahora: ${fmt((energy.data?.now.evAvailableW ?? 0) / 1000, 1)} kW`}</span>
         </div>
         <div className="chgs">
           {cards.map(({ c, s, st }) => (

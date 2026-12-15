@@ -11,7 +11,7 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | POST | `/auth/logout` | público | Revoca el refresh token |
 | GET | `/auth/me` | autenticado | Perfil, condominios, roles, módulos y unidades |
 | GET | `/condominiums` · `/condominiums/current` | autenticado | Condominios accesibles / activo |
-| PATCH | `/condominiums/current/modules` | administración | Activa o desactiva SMART_CHARGE / SMART_ENERGY |
+| PATCH | `/condominiums/current/modules` | administración | Activa o desactiva un módulo del condominio activo |
 | PATCH | `/condominiums/current/settings` | administración | Presupuesto, vencimiento, mora, emisión automática |
 | GET/POST | `/users` | administración | Personal del condominio y alta con contraseña temporal |
 | GET | `/units` · `/units/mine` · `/units/:id` | personal / residente | Unidades con saldo; `GET /units` agrega `inMora` (debe períodos anteriores al activo) |
@@ -38,7 +38,19 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | POST · GET | `/files` · `/files/:id` | autenticado / público por id | Imágenes y comprobantes |
 | GET | `/dashboard/summary` · `/audit` | personal | Indicadores (incluye cargadores en falla) y auditoría |
 | GET | `/dashboard/feed` | personal | Novedades del día: auditoría + avisos al personal + sesiones EV |
-| GET | `/energy/live` | personal | Energía del día (curva cada 15 min, ahora y acumulados). EV real; FV, BESS, red y consumo de un proveedor **simulado** hasta la fase 4 |
+| GET | `/energy/live` | personal | Energía del día: lecturas cada 5 min + intervalo en curso, balance instantáneo (incluye `evAvailableW` y `shedW`), acumulados y sitio. EV real; FV, BESS, red y consumo del proveedor **simulado** |
+| GET | `/energy/curve?date` · `/energy/totals?date` | personal | Curva y acumulados de un día (`aaaa-mm-dd`, hora de La Paz) |
+| GET/PUT | `/energy/rules` | personal / ORG_ADMIN, ADMINISTRADOR, TECNICO | Reglas de despacho: `mode` (solar, tarifa, respaldo), `reservePct` 5–90, `gridKw`, `gridCentsPerKwh`, `evFromBess`, `exportSurplus`. Requiere SMART_ENERGY |
+| GET | `/energy/assets` | personal | Integración de equipos (protocolo previsto y estado). Requiere SMART_ENERGY |
+| POST | `/energy/outage` | ORG_ADMIN, ADMINISTRADOR | Simular corte `{active: true}` o restablecer la red `{active: false}`; suspende o reanuda la carga EV con SetChargingProfile |
+| GET | `/analytics/condominium` | personal | Indicadores: administración, energía, movilidad y operaciones. Requiere ANALYTICS |
+| GET | `/analytics/organization` | ORG_ADMIN, SUPER_ADMIN | Comparación entre condominios de la organización |
+| GET | `/platform/condominiums` | ORG_ADMIN, SUPER_ADMIN | Condominios de la organización con paquete, módulos e infraestructura |
+| PUT | `/platform/condominiums/:id/modules/:key` | ORG_ADMIN, SUPER_ADMIN | Activa o desactiva un módulo `{enabled}`; 409 sin infraestructura (Energía sin FV, Movilidad EV sin cargadores) |
+| GET | `/platform/audit?limit` | ORG_ADMIN, SUPER_ADMIN | Auditoría de la organización `{total, items}` |
+
+Módulos: COMMUNITY (reservas), PAY (finanzas), ACCESS (accesos y paquetería), FACILITY (mantenimiento), ANALYTICS,
+SMART_ENERGY y SMART_CHARGE. Con el módulo desactivado, sus rutas responden 403.
 
 ## SMART CHARGE (requiere el módulo activo)
 
@@ -56,7 +68,7 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | GET | `/smartcharge/sessions` · `/sessions/:id` | Sesiones de carga |
 | POST | `/smartcharge/sessions/start` · `/sessions/:id/stop` | Inicio y detención remota |
 
-El inicio asistido por administración acepta `unitId`, `vehicleLabel`, `batteryKwh`, `startSoc`, `targetSoc` y `priority`. La duración máxima y las sesiones por unidad se validan en la API; las reservas vencen al terminar la tolerancia y la ocupación se factura al liberar el conector. `evMaxKw` y `allocation` quedan guardados para la integración EMS de la fase 4.
+El inicio asistido por administración acepta `unitId`, `vehicleLabel`, `batteryKwh`, `startSoc`, `targetSoc` y `priority`. La duración máxima y las sesiones por unidad se validan en la API; las reservas vencen al terminar la tolerancia y la ocupación se factura al liberar el conector. `evMaxKw` y `allocation` los usa el EMS: el margen disponible se reparte entre las sesiones activas y se envía a cada cargador con `SetChargingProfile`.
 
 ## Tiempo real
 
@@ -67,4 +79,4 @@ Socket.IO en el namespace `/realtime` con `auth: { token }`. Eventos: `charger.s
 
 `/internal/ocpp/authenticate`, `boot`, `heartbeat`, `status`, `authorize`, `transaction-started`,
 `meter-values`, `transaction-stopped`, `disconnected`. Del lado del gateway: `POST /commands/remote-start`,
-`remote-stop`, `reset`, `change-availability`, `reserve-now`, `cancel-reservation`, `unlock`.
+`remote-stop`, `reset`, `change-availability`, `reserve-now`, `cancel-reservation`, `unlock`, `set-charging-profile`.

@@ -35,7 +35,16 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { OcppClientService } from './ocpp-client.service';
 import { markChargerRepaired, nextTicketNumber } from '../maintenance/tickets';
-import { canStartAnother, DEFAULT_POLICY, exceedsMaxDuration, idleFee, reservationExpiry, type PolicyRules } from './charging-policy';
+import {
+  allocatePower,
+  canStartAnother,
+  DEFAULT_POLICY,
+  exceedsMaxDuration,
+  idleFee,
+  requestKw,
+  reservationExpiry,
+  type PolicyRules,
+} from './charging-policy';
 
 const TZ = 'America/La_Paz';
 /** Capacidad útil típica de batería por tipo de vehículo (kWh) y potencia AC a bordo (kW). */
@@ -257,6 +266,41 @@ export class SmartChargeService {
   // ------------------------------------------------------------------
   // Políticas de uso
   // ------------------------------------------------------------------
+
+  /**
+   * Aplica el margen para EV que calcula el EMS a las sesiones activas: reparte la potencia según la política
+   * (prioridad u orden equitativo; por debajo de 1,4 kW la carga AC queda en pausa) y envía SetChargingProfile
+   * sólo cuando el límite cambia. Un cargador desconectado no frena al resto.
+   */
+  async applyPowerLimits(condominiumId: string, availableKw: number) {
+    const sessions = await this.prisma.chargeSession.findMany({
+      where: { condominiumId, status: 'ACTIVE' },
+      include: { connector: { include: { charger: { select: { chargePointId: true } } } } },
+    });
+    if (!sessions.length) return new Map<string, number>();
+    const rules = await this.rules(condominiumId);
+    const alloc = allocatePower(
+      sessions.map((s) => ({
+        id: s.id,
+        requestKw: requestKw(s.connector.maxPowerKw, s.soc),
+        priority: s.priority,
+        startedAt: (s.startedAt ?? s.createdAt).getTime(),
+      })),
+      availableKw,
+      rules.allocation,
+    );
+    for (const s of sessions) {
+      const limitW = Math.round((alloc.get(s.id) ?? 0) * 1000);
+      if (s.powerLimitW === limitW) continue;
+      try {
+        await this.ocpp.setChargingProfile(s.connector.charger.chargePointId, s.connector.connectorNumber, s.transactionId, limitW);
+        await this.prisma.chargeSession.update({ where: { id: s.id }, data: { powerLimitW: limitW } });
+      } catch (e) {
+        this.logger.warn(`No se pudo limitar ${s.connector.charger.chargePointId}: ${(e as Error).message}`);
+      }
+    }
+    return alloc;
+  }
 
   /** Reglas vigentes del condominio (valores de ejemplo si todavía no se configuraron). */
   async rules(condominiumId: string): Promise<PolicyRules> {

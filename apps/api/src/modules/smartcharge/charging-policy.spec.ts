@@ -1,4 +1,4 @@
-import { allocatePower, canStartAnother, DEFAULT_POLICY, exceedsMaxDuration, idleFee, reservationExpiry } from './charging-policy';
+import { allocatePower, canStartAnother, DEFAULT_POLICY, exceedsMaxDuration, idleFee, requestKw, reservationExpiry } from './charging-policy';
 
 const t0 = new Date('2026-12-15T14:00:00Z');
 const plus = (min: number) => new Date(t0.getTime() + min * 60_000);
@@ -78,5 +78,16 @@ describe('asignación de potencia', () => {
   it('sin potencia disponible, todos en pausa', () => {
     const r = allocatePower(reqs, 0, 'EQUAL');
     expect([...r.values()].every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe('requestKw', () => {
+  it('pide la potencia plena hasta el 80 % de batería', () => {
+    expect(requestKw(7, 50)).toBe(7);
+    expect(requestKw(7, null)).toBe(7);
+  });
+  it('reduce la potencia arriba del 80 % con un piso del 35 %', () => {
+    expect(requestKw(7, 90)).toBeCloseTo(3.5);
+    expect(requestKw(7, 99)).toBeCloseTo(7 * 0.35);
   });
 });

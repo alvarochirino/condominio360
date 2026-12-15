@@ -53,6 +53,15 @@ export const canStartAnother = (activeSessions: number, p: Pick<PolicyRules, 'ma
 /** Por debajo de 1,4 kW (6 A) la carga AC se pausa. */
 export const MIN_AC_KW = 1.4;
 
+/**
+ * Potencia que un vehículo puede tomar ahora (prototipo: `vmax*(soc>.8?max(.35,(1-soc)/.2):1)`):
+ * plena hasta el 80 % de batería y decreciente después, con un piso del 35 %.
+ */
+export function requestKw(maxKw: number, socPct: number | null) {
+  const soc = (socPct ?? 0) / 100;
+  return maxKw * (soc > 0.8 ? Math.max(0.35, (1 - soc) / 0.2) : 1);
+}
+
 export interface PowerRequest {
   id: string;
   /** Potencia que el vehículo puede tomar ahora (kW). */

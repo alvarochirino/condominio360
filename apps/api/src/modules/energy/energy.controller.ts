@@ -1,78 +1,100 @@
-import { Controller, Get, Inject, Module } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Module, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { EnergyLive } from '@condominio360/shared';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, Matches, Max, Min } from 'class-validator';
+import type { EnergyMode } from '@condominio360/shared';
 import type { RequestContext } from '../../common/context';
-import { Ctx, Roles } from '../../common/decorators';
+import { Ctx, RequireModule, Roles } from '../../common/decorators';
 import { laPazDay } from '../../common/time';
-import { PrismaService } from '../../prisma/prisma.service';
-import { DEFAULT_SITE, ENERGY_PROVIDER, type EnergyProvider } from './energy.provider';
+import { SmartChargeModule } from '../smartcharge/smartcharge.module';
+import { ENERGY_PROVIDER } from './energy.provider';
+import { EnergyService } from './energy.service';
 import { SimulatedEnergyProvider } from './simulated.provider';
 
+const STAFF = ['ORG_ADMIN', 'ADMINISTRADOR', 'CONTADOR', 'TECNICO'] as const;
+
+class RulesDto {
+  @IsOptional() @IsIn(['solar', 'tarifa', 'respaldo']) mode?: EnergyMode;
+  @IsOptional() @IsInt() @Min(5) @Max(90) reservePct?: number;
+  @IsOptional() @IsNumber() @Min(5) @Max(10_000) gridKw?: number;
+  @IsOptional() @IsInt() @Min(0) gridCentsPerKwh?: number;
+  @IsOptional() @IsBoolean() evFromBess?: boolean;
+  @IsOptional() @IsBoolean() exportSurplus?: boolean;
+}
+
+class OutageDto {
+  @IsBoolean() active: boolean;
+}
+
+class DateQuery {
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) date?: string;
+}
+
 /**
- * Energía del condominio (provisorio, fase 1). FV, BESS, red y consumo salen del proveedor configurado
- * (hoy simulado); la carga EV sale de las sesiones y lecturas reales de SMART CHARGE.
- * La fase 4 agrega EnergySite, reglas de despacho y el proveedor Huawei.
+ * Energía · EMS (W7). FV, BESS, red y consumo salen del proveedor configurado (hoy simulado);
+ * la carga EV sale de las sesiones y lecturas reales de SMART CHARGE.
  */
 @ApiTags('energy')
 @ApiBearerAuth()
 @Controller('energy')
 export class EnergyController {
-  constructor(
-    private readonly prisma: PrismaService,
-    @Inject(ENERGY_PROVIDER) private readonly provider: EnergyProvider,
-  ) {}
+  constructor(private readonly energy: EnergyService) {}
 
-  @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'CONTADOR', 'TECNICO')
+  /** Estado instantáneo, acumulados y curva de hoy. Lo usa también el Control Room (sin SMART ENERGY: red y consumo). */
+  @Roles(...STAFF)
   @Get('live')
-  async live(@Ctx() ctx: RequestContext): Promise<EnergyLive> {
-    const condominiumId = ctx.condominiumId;
-    const { date, minuteOfDay, start } = laPazDay();
-    const hasEvModule = ctx.modules.includes('SMART_CHARGE');
-
-    const [chargers, active, readings] = hasEvModule
-      ? await Promise.all([
-          this.prisma.charger.count({ where: { condominiumId } }),
-          this.prisma.chargeSession.findMany({ where: { condominiumId, status: 'ACTIVE' }, select: { powerW: true } }),
-          this.prisma.meterValue.findMany({
-            where: { timestamp: { gte: start }, powerW: { not: null }, session: { condominiumId } },
-            select: { sessionId: true, timestamp: true, powerW: true },
-          }),
-        ])
-      : [0, [], []];
-
-    return this.provider.live({
-      condominiumId,
-      date,
-      minuteOfDay,
-      hasSolar: ctx.modules.includes('SMART_ENERGY'),
-      hasEv: hasEvModule && chargers > 0,
-      site: DEFAULT_SITE,
-      evSlotsW: evSlots(readings, start),
-      evNowW: active.reduce((s, x) => s + (x.powerW ?? 0), 0),
-      evSessions: active.length,
-    });
+  live(@Ctx() ctx: RequestContext) {
+    return this.energy.live(ctx.condominiumId);
   }
-}
 
-/** Potencia EV por franja de 15 min: promedio por sesión dentro de la franja, sumado entre sesiones. */
-export function evSlots(readings: { sessionId: string; timestamp: Date; powerW: number | null }[], dayStart: Date): number[] {
-  const acc = new Map<string, { sum: number; n: number }>();
-  for (const r of readings) {
-    const slot = Math.floor((r.timestamp.getTime() - dayStart.getTime()) / 900_000);
-    if (slot < 0 || slot > 95) continue;
-    const k = `${slot}|${r.sessionId}`;
-    const a = acc.get(k) ?? { sum: 0, n: 0 };
-    a.sum += r.powerW ?? 0;
-    a.n++;
-    acc.set(k, a);
+  @Roles(...STAFF)
+  @Get('curve')
+  curve(@Ctx() ctx: RequestContext, @Query() q: DateQuery) {
+    return this.energy.curve(ctx.condominiumId, q.date ?? laPazDay().date);
   }
-  const out = new Array<number>(96).fill(0);
-  for (const [k, a] of acc) out[Number(k.split('|')[0])] += a.sum / a.n;
-  return out.map(Math.round);
+
+  @Roles(...STAFF)
+  @Get('totals')
+  totals(@Ctx() ctx: RequestContext, @Query() q: DateQuery) {
+    return this.energy.totals(ctx.condominiumId, q.date ?? laPazDay().date);
+  }
+
+  @Roles(...STAFF)
+  @RequireModule('SMART_ENERGY')
+  @Get('rules')
+  rules(@Ctx() ctx: RequestContext) {
+    return this.energy.rules(ctx.condominiumId);
+  }
+
+  /** Reglas de prioridad y despacho: modo, reserva del BESS, límite de importación, tarifa de red, BESS→EV, inyección. */
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'TECNICO')
+  @RequireModule('SMART_ENERGY')
+  @Put('rules')
+  setRules(@Ctx() ctx: RequestContext, @Body() dto: RulesDto) {
+    return this.energy.setRules(ctx, dto);
+  }
+
+  @Roles(...STAFF)
+  @RequireModule('SMART_ENERGY')
+  @Get('assets')
+  assets(@Ctx() ctx: RequestContext) {
+    return this.energy.assets(ctx.condominiumId);
+  }
+
+  /** Simular un corte de red (o restablecerla). */
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR')
+  @RequireModule('SMART_ENERGY')
+  @Post('outage')
+  @HttpCode(200)
+  outage(@Ctx() ctx: RequestContext, @Body() dto: OutageDto) {
+    return this.energy.setOutage(ctx, dto.active);
+  }
 }
 
 @Module({
+  imports: [SmartChargeModule],
   controllers: [EnergyController],
-  providers: [{ provide: ENERGY_PROVIDER, useClass: SimulatedEnergyProvider }],
+  // El proveedor Huawei (huawei.provider.ts) queda como interfaz pendiente: todos los sitios usan el simulador.
+  providers: [EnergyService, { provide: ENERGY_PROVIDER, useClass: SimulatedEnergyProvider }],
+  exports: [EnergyService],
 })
 export class EnergyModule {}

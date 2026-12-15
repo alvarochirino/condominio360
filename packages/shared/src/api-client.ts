@@ -15,8 +15,14 @@ import type {
   ChargingPolicy,
   CommonArea,
   Condominium,
+  AuditEntry,
+  CondominiumAnalytics,
   DashboardSummary,
+  EnergyAssetInfo,
   EnergyLive,
+  EnergyRules,
+  OrganizationAnalyticsRow,
+  PlatformCondominium,
   FeedItem,
   FinanceSummary,
   EnergyPack,
@@ -181,7 +187,27 @@ export function createApiClient(opts: ApiClientOptions) {
       summary: () => get<DashboardSummary>('/dashboard/summary'),
       feed: () => get<FeedItem[]>('/dashboard/feed'),
     },
-    energy: { live: () => get<EnergyLive>('/energy/live') },
+    energy: {
+      live: () => get<EnergyLive>('/energy/live'),
+      /** Curva de un día (fecha local YYYY-MM-DD); sin fecha, hoy. */
+      curve: (date?: string) => get<EnergyLive['hist']>('/energy/curve', { date }),
+      totals: (date?: string) => get<EnergyLive['day']>('/energy/totals', { date }),
+      rules: () => get<EnergyRules>('/energy/rules'),
+      updateRules: (b: Partial<EnergyRules>) => put<EnergyRules>('/energy/rules', b),
+      assets: () => get<EnergyAssetInfo[]>('/energy/assets'),
+      /** Simular corte de red (true) o restablecerla (false). */
+      setOutage: (active: boolean) => post<EnergyLive>('/energy/outage', { active }),
+    },
+    analytics: {
+      condominium: () => get<CondominiumAnalytics>('/analytics/condominium'),
+      organization: () => get<OrganizationAnalyticsRow[]>('/analytics/organization'),
+    },
+    platform: {
+      condominiums: () => get<PlatformCondominium[]>('/platform/condominiums'),
+      setModule: (condominiumId: string, key: string, enabled: boolean) =>
+        put<PlatformCondominium>(`/platform/condominiums/${condominiumId}/modules/${key}`, { enabled }),
+      audit: (q?: { limit?: number }) => get<{ total: number; items: AuditEntry[] }>('/platform/audit', q),
+    },
     units: {
       list: (search?: string) => get<Unit[]>('/units', { search }),
       mine: () => get<Unit[]>('/units/mine'),

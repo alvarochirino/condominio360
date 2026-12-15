@@ -30,7 +30,7 @@ import {
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { Request } from 'express';
 import type { RequestContext } from '../../common/context';
-import { Ctx, Public, Roles } from '../../common/decorators';
+import { Ctx, Public, Roles, RequireModule } from '../../common/decorators';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FinanceService, toCharge, toPayment } from './finance.service';
 
@@ -71,6 +71,7 @@ class RejectDto {
 
 @ApiTags('finance')
 @ApiBearerAuth()
+@RequireModule('PAY')
 @Controller('finance')
 export class FinanceController {
   constructor(

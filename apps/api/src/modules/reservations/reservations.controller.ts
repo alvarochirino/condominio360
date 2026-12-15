@@ -16,7 +16,7 @@ import {
 import { LABELS, type Reservation } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
-import { Ctx, Roles } from '../../common/decorators';
+import { Ctx, Roles, RequireModule } from '../../common/decorators';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FinanceModule } from '../finance/finance.module';
 import { FinanceService } from '../finance/finance.service';
@@ -74,6 +74,7 @@ function localHHMM(d: Date, tz: string) {
 
 @ApiTags('reservations')
 @ApiBearerAuth()
+@RequireModule('COMMUNITY')
 @Controller()
 export class ReservationsController {
   constructor(

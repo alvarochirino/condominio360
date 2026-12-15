@@ -331,10 +331,15 @@ export class FinanceService {
     let receivable = 0;
     let withBalance = 0;
     let mora = 0;
+    let moraDebt = 0;
     for (const [unitId, b] of bal) {
       if (b > 0) receivable += b;
       if (b > TOLERANCE_CENTS) withBalance++;
-      if (inMora(b, t.perUnit.get(unitId) ?? 0)) mora++;
+      const cur = t.perUnit.get(unitId) ?? 0;
+      if (inMora(b, cur)) {
+        mora++;
+        moraDebt += b - cur;
+      }
     }
     const movements: LedgerMove[] = [
       ...lastCharges.map((c) => ({
@@ -370,6 +375,7 @@ export class FinanceService {
       receivableCents: receivable,
       unitsWithBalance: withBalance,
       unitsInMora: mora,
+      moraDebtCents: moraDebt,
       pendingPayments,
       byConcept: t.byConcept,
       movements,

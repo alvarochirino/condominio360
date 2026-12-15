@@ -24,10 +24,30 @@ enum Role {
   RESIDENTE
 }
 
+/// Módulos contratables (prototipo `ALLMODS`): Comunidad, Pagos, Accesos, Movilidad EV, Energía,
+/// Mantenimiento e Indicadores. CORE (unidades, Control Room, configuración) está siempre activo.
 enum ModuleKey {
   CORE
   SMART_CHARGE
   SMART_ENERGY
+  COMMUNITY
+  PAY
+  ACCESS
+  FACILITY
+  ANALYTICS
+}
+
+/// Modo de operación del EMS (prototipo: solar / tarifa / respaldo).
+enum EnergyMode {
+  SOLAR
+  PEAK_SAVING
+  BACKUP
+}
+
+/// Proveedor de datos de FV, BESS y medición.
+enum EnergyProviderKind {
+  SIMULATED
+  HUAWEI_FUSIONSOLAR
 }
 
 enum ResidentType {
@@ -252,6 +272,10 @@ model Condominium {
   tickets             MaintenanceTicket[]
   assets              Asset[]
   chargingPolicy      ChargingPolicy?
+  energySite          EnergySite?
+  energyAssets        EnergyAsset[]
+  energyReadings      EnergyReading[]
+  gridEvents          GridEvent[]
   announcements       Announcement[]
   notifications       Notification[]
   auditLogs           AuditLog[]
@@ -292,21 +316,21 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  memberships      Membership[]
-  unitResidencies  UnitResident[]
-  refreshTokens    RefreshToken[]
-  deviceTokens     DeviceToken[]
-  notifications    Notification[]
-  payments         Payment[]            @relation("PaymentCreatedBy")
-  confirmedPays    Payment[]            @relation("PaymentConfirmedBy")
-  reservations     Reservation[]
-  accessPasses     AccessPass[]
-  accessLogs       AccessLog[]
-  parcelsReceived  Parcel[]
-  ticketsReported  MaintenanceTicket[]  @relation("TicketReporter")
-  ticketsAssigned  MaintenanceTicket[]  @relation("TicketAssignee")
-  auditLogs        AuditLog[]
-  chargeSessions   ChargeSession[]
+  memberships         Membership[]
+  unitResidencies     UnitResident[]
+  refreshTokens       RefreshToken[]
+  deviceTokens        DeviceToken[]
+  notifications       Notification[]
+  payments            Payment[]            @relation("PaymentCreatedBy")
+  confirmedPays       Payment[]            @relation("PaymentConfirmedBy")
+  reservations        Reservation[]
+  accessPasses        AccessPass[]
+  accessLogs          AccessLog[]
+  parcelsReceived     Parcel[]
+  ticketsReported     MaintenanceTicket[]  @relation("TicketReporter")
+  ticketsAssigned     MaintenanceTicket[]  @relation("TicketAssignee")
+  auditLogs           AuditLog[]
+  chargeSessions      ChargeSession[]
   chargerReservations ChargerReservation[]
 }
 
@@ -404,23 +428,23 @@ model UnitResident {
 // ============================================================
 
 model Charge {
-  id            String       @id @default(cuid())
-  condominiumId String
-  unitId        String
-  type          ChargeType
-  description   String
+  id              String       @id @default(cuid())
+  condominiumId   String
+  unitId          String
+  type            ChargeType
+  description     String
   /// Periodo AAAA-MM para expensas.
-  period        String?
-  amountCents   Int
-  paidCents     Int          @default(0)
-  dueDate       DateTime
-  status        ChargeStatus @default(PENDING)
+  period          String?
+  amountCents     Int
+  paidCents       Int          @default(0)
+  dueDate         DateTime
+  status          ChargeStatus @default(PENDING)
   /// Cargo de origen para recargos por mora.
-  parentId      String?
+  parentId        String?
   /// Sesión de carga que originó el cargo, si corresponde.
-  chargeSessionId String?    @unique
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  chargeSessionId String?      @unique
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   condominium   Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
   unit          Unit                @relation(fields: [unitId], references: [id], onDelete: Cascade)
@@ -625,7 +649,7 @@ model MaintenanceTicket {
 
 /// Inventario de activos (prototipo admin: «Inventario de activos»).
 model Asset {
-  id            String    @id @default(cuid())
+  id            String      @id @default(cuid())
   condominiumId String
   /// Código visible (A-01, A-02…), único por condominio.
   code          String
@@ -639,9 +663,9 @@ model Asset {
   lastServiceAt DateTime?
   warrantyUntil DateTime?
   /// Activo que representa a un cargador: su falla OCPP abre la OT sobre este activo.
-  chargerId     String?   @unique
-  active        Boolean   @default(true)
-  createdAt     DateTime  @default(now())
+  chargerId     String?     @unique
+  active        Boolean     @default(true)
+  createdAt     DateTime    @default(now())
 
   condominium Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
   charger     Charger?            @relation(fields: [chargerId], references: [id], onDelete: SetNull)
@@ -863,21 +887,21 @@ model WalletTransaction {
 }
 
 model ChargerReservation {
-  id             String                   @id @default(cuid())
-  condominiumId  String
-  connectorId    String
-  unitId         String
-  userId         String
-  startsAt       DateTime
-  endsAt         DateTime
-  targetSoc      Int                      @default(80)
-  vehicleKind    VehicleKind              @default(AUTO)
-  status         ChargerReservationStatus @default(BOOKED)
+  id                String                   @id @default(cuid())
+  condominiumId     String
+  connectorId       String
+  unitId            String
+  userId            String
+  startsAt          DateTime
+  endsAt            DateTime
+  targetSoc         Int                      @default(80)
+  vehicleKind       VehicleKind              @default(AUTO)
+  status            ChargerReservationStatus @default(BOOKED)
   /// Id de reserva OCPP enviado con ReserveNow.
-  ocppReservationId Int                   @default(autoincrement())
+  ocppReservationId Int                      @default(autoincrement())
   /// Se envió ReserveNow al cargador.
-  ocppSent       Boolean                  @default(false)
-  createdAt      DateTime                 @default(now())
+  ocppSent          Boolean                  @default(false)
+  createdAt         DateTime                 @default(now())
 
   condominium Condominium     @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
   connector   Connector       @relation(fields: [connectorId], references: [id], onDelete: Cascade)
@@ -920,6 +944,8 @@ model ChargeSession {
   idleEndedAt   DateTime?
   idleMinutes   Int?
   idleFeeCents  Int           @default(0)
+  /// Último límite de potencia enviado por el EMS (SetChargingProfile), en W. null = sin límite.
+  powerLimitW   Int?
   notified80    Boolean       @default(false)
   stopReason    String?
   startedAt     DateTime?
@@ -951,4 +977,102 @@ model MeterValue {
   session ChargeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([sessionId, timestamp])
+}
+
+// ---------- SMART ENERGY ----------
+
+/// Sitio energético del condominio y sus reglas de prioridad y despacho (prototipo `ems`).
+/// Los valores del seed son de ejemplo (CLAUDE.md §6).
+model EnergySite {
+  id              String             @id @default(cuid())
+  condominiumId   String             @unique
+  provider        EnergyProviderKind @default(SIMULATED)
+  /// Potencia FV instalada (kWp). 0 = sin FV.
+  pvKwp           Float              @default(0)
+  /// Capacidad del BESS (kWh) y potencia máxima de carga/descarga (kW). 0 = sin BESS.
+  bessKwh         Float              @default(0)
+  bessKw          Float              @default(0)
+  /// Límite de importación de red (kW).
+  gridKw          Float              @default(80)
+  /// Carga base del condominio para el perfil simulado (kW).
+  baseKw          Float              @default(38)
+  mode            EnergyMode         @default(SOLAR)
+  /// Reserva mínima del BESS (%).
+  reservePct      Int                @default(30)
+  /// Tarifa de red (centavos de Bs por kWh) para costo y ahorro estimados.
+  gridCentsPerKwh Int                @default(80)
+  /// Factor de emisión (kg CO₂/kWh), de ejemplo.
+  emissionFactor  Float              @default(0.45)
+  /// El BESS puede alimentar cargadores EV.
+  evFromBess      Boolean            @default(false)
+  /// Inyectar excedentes a la red (si no, se recortan).
+  exportSurplus   Boolean            @default(false)
+  /// Corte de red simulado en curso.
+  outage          Boolean            @default(false)
+  updatedAt       DateTime           @updatedAt
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+}
+
+/// Equipos integrados al EMS (tabla «Integración de equipos»).
+model EnergyAsset {
+  id            String   @id @default(cuid())
+  condominiumId String
+  name          String
+  /// Protocolo previsto, p. ej. «OCPP 1.6J sobre WebSocket».
+  protocol      String
+  /// Estado de la integración: SIMULATOR, CONNECTED, PENDING.
+  status        String   @default("SIMULATOR")
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@index([condominiumId])
+}
+
+/// Lectura del EMS cada 5 minutos: potencias medias del intervalo (W) y estado del BESS al cierre.
+model EnergyReading {
+  id             String   @id @default(cuid())
+  condominiumId  String
+  /// Fin del intervalo.
+  at             DateTime
+  intervalMin    Int      @default(5)
+  pvW            Int
+  loadW          Int
+  evW            Int
+  gridW          Int
+  exportW        Int      @default(0)
+  curtailW       Int      @default(0)
+  bessChargeW    Int      @default(0)
+  bessDischargeW Int      @default(0)
+  /// Estado de carga del BESS (%), null sin BESS.
+  socPct         Float?
+  /// Carga no crítica desconectada durante un corte.
+  shedW          Int      @default(0)
+  /// Potencia disponible para cargadores EV según las reglas del EMS.
+  evAvailableW   Int      @default(0)
+  outage         Boolean  @default(false)
+  /// Nubosidad simulada (estado del proveedor simulado).
+  cloud          Float?
+  source         String   @default("simulado")
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@unique([condominiumId, at])
+}
+
+/// Evento de red: corte (simulado o informado por el medidor).
+model GridEvent {
+  id            String    @id @default(cuid())
+  condominiumId String
+  kind          String    @default("OUTAGE")
+  startedAt     DateTime  @default(now())
+  endedAt       DateTime?
+  simulated     Boolean   @default(true)
+  createdById   String?
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@index([condominiumId, startedAt])
 }

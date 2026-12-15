@@ -3,7 +3,8 @@
  *
  *   npm run simulate -- --id TOBOROCHI-CP01 --url ws://localhost:9000/ocpp --kw 7.4 --connectors 2
  *
- * Acepta RemoteStart/RemoteStop, envía MeterValues cada 5 s (energía, potencia y SoC simulados)
+ * Acepta RemoteStart/RemoteStop y SetChargingProfile (límite en W del EMS; por debajo de 1,4 kW pausa la carga),
+ * envía MeterValues cada 5 s (energía, potencia y SoC simulados)
  * y StopTransaction al detenerse o al llegar al 100 %.
  */
 import { RPCClient } from 'ocpp-rpc';
@@ -28,8 +29,13 @@ interface Tx {
   idTag: string;
   meterWh: number;
   soc: number;
+  /** Límite recibido por SetChargingProfile (W); null = potencia del cargador. */
+  limitW: number | null;
   timer: NodeJS.Timeout;
 }
+
+/** Por debajo de 1,4 kW (6 A) la carga AC se pausa. */
+const MIN_AC_W = 1400;
 
 let meterWh = 1_000_000; // contador acumulado del cargador
 const txs = new Map<number, Tx>();
@@ -63,6 +69,7 @@ async function startTx(connectorId: number, idTag: string) {
     idTag,
     meterWh: meterStart,
     soc: 20 + Math.round(Math.random() * 20),
+    limitW: null,
     timer: setInterval(() => void tick(tx), 5000),
   };
   txs.set(tx.transactionId, tx);
@@ -70,11 +77,13 @@ async function startTx(connectorId: number, idTag: string) {
 }
 
 async function tick(tx: Tx) {
-  const kw = tx.soc >= 80 ? KW / 2 : KW;
+  const full = tx.soc >= 80 ? KW / 2 : KW;
+  const capped = tx.limitW === null ? full : Math.min(full, tx.limitW / 1000);
+  const kw = capped * 1000 < MIN_AC_W ? 0 : capped;
   const wh = Math.round((kw * 1000 * 5 * SPEED) / 3600);
   tx.meterWh += wh;
   meterWh = Math.max(meterWh, tx.meterWh);
-  tx.soc = Math.min(100, tx.soc + Math.max(1, Math.round((wh / 60_000) * 100)));
+  if (wh > 0) tx.soc = Math.min(100, tx.soc + Math.max(1, Math.round((wh / 60_000) * 100)));
   await cli
     .call('MeterValues', {
       connectorId: tx.connectorId,
@@ -123,6 +132,15 @@ cli.handle('RemoteStartTransaction', async ({ params }: any) => {
 cli.handle('RemoteStopTransaction', async ({ params }: any) => {
   if (!txs.has(params.transactionId)) return { status: 'Rejected' };
   setTimeout(() => void stopTx(params.transactionId, 'Remote'), 500);
+  return { status: 'Accepted' };
+});
+
+cli.handle('SetChargingProfile', async ({ params }: any) => {
+  const p = params.csChargingProfiles;
+  const tx = [...txs.values()].find((t) => t.transactionId === p.transactionId || (!p.transactionId && t.connectorId === params.connectorId));
+  if (!tx) return { status: 'Rejected' };
+  tx.limitW = p.chargingSchedule.chargingSchedulePeriod[0]?.limit ?? null;
+  log(`Límite de potencia ${tx.limitW} W en transacción ${tx.transactionId}`);
   return { status: 'Accepted' };
 });
 

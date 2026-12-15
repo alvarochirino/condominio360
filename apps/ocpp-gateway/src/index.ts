@@ -176,6 +176,24 @@ const commands: Record<string, (b: any) => [method: string, params: Record<strin
   ],
   'cancel-reservation': (b) => ['CancelReservation', { reservationId: b.reservationId }],
   unlock: (b) => ['UnlockConnector', { connectorId: b.connectorId }],
+  // Límite de potencia de una transacción en curso (EMS del condominio). 0 W = carga en pausa.
+  'set-charging-profile': (b) => [
+    'SetChargingProfile',
+    {
+      connectorId: b.connectorId,
+      csChargingProfiles: {
+        chargingProfileId: Number(b.transactionId),
+        transactionId: Number(b.transactionId),
+        stackLevel: 0,
+        chargingProfilePurpose: 'TxProfile',
+        chargingProfileKind: 'Relative',
+        chargingSchedule: {
+          chargingRateUnit: 'W',
+          chargingSchedulePeriod: [{ startPeriod: 0, limit: Math.max(0, Math.round(Number(b.limitW))) }],
+        },
+      },
+    },
+  ],
 };
 
 const http = createServer(async (req, res) => {

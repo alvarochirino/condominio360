@@ -1,4 +1,4 @@
-import { formatBs, type FeedItem, type FeedType } from '@condominio360/shared';
+import { ALL_MODULES, formatBs, type FeedItem, type FeedType } from '@condominio360/shared';
 import { periodLabel } from '../../common/time';
 
 /**
@@ -63,7 +63,11 @@ export function auditToFeed(a: AuditRow, l: FeedLookups): FeedItem | null {
       return item('ev', `Tarifa de carga actualizada a ${formatBs(Number(d.centsPerKwh ?? 0))}/kWh`);
     case 'MODULE_ENABLED':
     case 'MODULE_DISABLED':
-      return item(d.key === 'SMART_ENERGY' ? 'en' : 'info', `Módulo ${String(d.key ?? '').replace('_', ' ')} ${a.action === 'MODULE_ENABLED' ? 'activado' : 'desactivado'}`);
+      return item(d.key === 'SMART_ENERGY' ? 'en' : 'info', `Módulo ${ALL_MODULES.find((m) => m.key === d.key)?.label ?? String(d.key ?? '').replace('_', ' ')} ${a.action === 'MODULE_ENABLED' ? 'activado' : 'desactivado'}`);
+    case 'GRID_OUTAGE_SIMULATED':
+      return item('fail', 'Corte de red: BESS sostiene cargas críticas');
+    case 'GRID_RESTORED':
+      return item('ok', 'Red eléctrica restablecida');
     case 'RESERVATION_APPROVED':
       return item('info', 'Reserva aprobada');
     case 'RESERVATION_REJECTED':

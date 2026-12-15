@@ -85,12 +85,12 @@ async function main() {
   console.log('Autenticación y multi-tenencia');
   const admin = await login('admin@toborochi.bo');
   const toborochi = admin.user.memberships.find((m) => m.condominiumName === 'Condominio Toborochi');
-  const other = admin.user.memberships.find((m) => m.condominiumName !== 'Condominio Toborochi');
+  const other = admin.user.memberships.find((m) => m.condominiumName === 'Urbanización Motacú');
   check('admin ve 2 condominios', admin.user.memberships.length === 2);
   const A = (m, p, b) => call(admin.accessToken, m, p, b, toborochi.condominiumId);
   check('sin X-Condominium-Id con 2 condominios → 403', (await call(admin.accessToken, 'GET', '/units')).status === 403);
   const otherUnits = await call(admin.accessToken, 'GET', '/units', null, other.condominiumId);
-  check('segundo condominio aislado (66 unidades)', otherUnits.data.length === 66, otherUnits.data.length);
+  check('segundo condominio aislado (30 lotes de Motacú)', otherUnits.data.length === 30 && otherUnits.data.every((u) => u.code.startsWith('L-')), otherUnits.data.length);
   check('SMART CHARGE bloqueado donde no está activo', (await call(admin.accessToken, 'GET', '/smartcharge/chargers', null, other.condominiumId)).status === 403);
   check('login inválido → 401', (await call(null, 'POST', '/auth/login', { email: 'admin@toborochi.bo', password: 'xxxxxxx' })).status === 401);
 
@@ -262,7 +262,7 @@ async function main() {
   check('tablero informa cargadores en falla', typeof dash.smartCharge?.chargersFaulted === 'number', dash.smartCharge);
   const live = (await A('GET', '/energy/live')).data;
   check('energía en vivo (FV/BESS simulados, EV real)', live.source === 'simulado' && live.hasSolar && live.hasBess && live.hist.length > 0, live && { source: live.source, hasSolar: live.hasSolar, n: live.hist?.length });
-  check('curva con muestras cada 15 min hasta ahora', live.hist.every((p, i) => i === 0 || Math.abs(p.h - live.hist[i - 1].h - 0.25) < 1e-9));
+  check('curva con lecturas cada 5 min hasta ahora', live.hist.every((p, i) => i === 0 || (p.h > live.hist[i - 1].h && p.h - live.hist[i - 1].h <= 5 / 60 + 1e-6)), live.hist.slice(-3));
   const news = (await A('GET', '/dashboard/feed')).data;
   check('novedades del día incluyen la carga EV', Array.isArray(news) && news.some((f) => f.type === 'ev' && f.msg.includes('inicia carga')), news?.slice?.(0, 5));
   check('residente no accede a energía del condominio', (await R('GET', '/energy/live')).status === 403);
@@ -270,6 +270,8 @@ async function main() {
   check('perfil corporativo ve todos los condominios', sa.user.memberships.length >= 2, sa.user.memberships.map((m) => m.condominiumName));
   const saOther = sa.user.memberships.find((m) => m.condominiumName !== 'Condominio Toborochi');
   check('superadministrador opera en otro condominio', (await call(sa.accessToken, 'GET', '/dashboard/summary', null, saOther.condominiumId)).status === 200);
+
+  await fase4(A, R, admin, sa, toborochi.condominiumId, other.condominiumId);
 
   console.log(failures ? `\n${failures} verificación(es) fallaron` : '\nTodas las verificaciones pasaron');
   process.exit(failures ? 1 : 0);
@@ -362,6 +364,63 @@ async function fase2(A, R, residentUnitId) {
   const pk = await A('POST', '/parcels', { unitId: residentUnitId, description: 'Caja pequeña · Courier' });
   const dl = await A('POST', `/parcels/${pk.data.id}/deliver`, {});
   check('paquete registrado y entregado desde la administración', pk.status === 201 && dl.status === 201 && dl.data.status === 'DELIVERED', dl.data);
+}
+
+/** Fase 4: EMS (W7), Indicadores (W9) y Plataforma (W10). */
+async function fase4(A, R, admin, sa, tobId, motacuId) {
+  console.log('\nEnergía · EMS');
+  const SA = (m, p, b, c = tobId) => call(sa.accessToken, m, p, b, c);
+  const rules = await A('GET', '/energy/rules');
+  check('reglas del EMS', rules.status === 200 && ['solar', 'tarifa', 'respaldo'].includes(rules.data.mode), rules.data);
+  const upd = await A('PUT', '/energy/rules', { mode: 'tarifa', reservePct: 40, gridKw: 90, gridCentsPerKwh: 85, evFromBess: true, exportSurplus: true });
+  check('aplicar reglas del EMS', upd.status === 200 && upd.data.mode === 'tarifa' && upd.data.reservePct === 40 && upd.data.exportSurplus === true, upd.data);
+  const live2 = (await A('GET', '/energy/live')).data;
+  check('el sitio refleja las reglas', live2.site.gridKw === 90 && live2.mode === 'tarifa' && live2.site.pvKwp === 60, live2.site);
+  check('reglas inválidas → 400', (await A('PUT', '/energy/rules', { reservePct: 2 })).status === 400);
+  check('residente no cambia reglas', (await R('PUT', '/energy/rules', { mode: 'solar' })).status === 403);
+  await A('PUT', '/energy/rules', rules.data);
+  const assets = (await A('GET', '/energy/assets')).data;
+  check('integración de equipos (5, simulador)', assets.length === 5 && assets.every((a) => a.status === 'SIMULATOR') && assets[3].protocol === 'OCPP 1.6J sobre WebSocket', assets);
+  check('lecturas cada 5 min guardadas', live2.hist.length >= 2, live2.hist.length);
+  const tot = (await A('GET', '/energy/totals')).data;
+  check('acumulado del día', tot.pvWh >= 0 && tot.loadWh > 0 && typeof tot.gridCostCents === 'number', tot);
+  const cut = await A('POST', '/energy/outage', { active: true });
+  check('simular corte de red', cut.status === 200 && cut.data.outage && cut.data.now.gridW === 0 && cut.data.now.evW === 0 && cut.data.now.evAvailableW === 0 && cut.data.now.shedW > 0, cut.data?.now);
+  const feed = (await A('GET', '/dashboard/feed')).data;
+  check('novedad: corte de red', feed.some((f) => f.type === 'fail' && f.msg.startsWith('Corte de red')), feed.slice(0, 3));
+  const back = await A('POST', '/energy/outage', { active: false });
+  check('restablecer red', back.status === 200 && !back.data.outage, back.data?.outage);
+  check('técnico no simula cortes', (await call((await login('tecnico@toborochi.bo')).accessToken, 'POST', '/energy/outage', { active: true }, tobId)).status === 403);
+  check('EMS bloqueado sin SMART ENERGY', (await call(admin.accessToken, 'GET', '/energy/rules', null, motacuId)).status === 403);
+
+  console.log('\nIndicadores');
+  const an = await A('GET', '/analytics/condominium');
+  check('indicadores del condominio', an.status === 200 && an.data.shortName === 'Toborochi' && an.data.admin.units === 36 && an.data.energy && an.data.ev, an.data && { short: an.data.shortName, units: an.data.admin?.units });
+  check('cobranza entre 0 y 100 %', an.data.admin.collectionRate >= 0 && an.data.admin.collectionRate <= 1);
+  const anM = await call(admin.accessToken, 'GET', '/analytics/condominium', null, motacuId);
+  check('Motacú sin SMART ENERGY ni EV', anM.status === 200 && anM.data.energy === null && anM.data.ev === null && anM.data.gridWhToday > 0, anM.data && { energy: anM.data.energy, grid: anM.data.gridWhToday });
+  check('residente no accede a indicadores', (await R('GET', '/analytics/condominium')).status === 403);
+  check('administración local sin comparación corporativa', (await A('GET', '/analytics/organization')).status === 403);
+  const cmp = await SA('GET', '/analytics/organization');
+  check('comparación entre condominios (perfil corporativo)', cmp.status === 200 && cmp.data.length === 3 && cmp.data.some((x) => x.shortName === 'Cupesí'), cmp.data);
+
+  console.log('\nPlataforma');
+  check('administración local no accede a Plataforma', (await A('GET', '/platform/condominiums')).status === 403);
+  const pl = await SA('GET', '/platform/condominiums');
+  const mot = pl.data.find((x) => x.name === 'Urbanización Motacú');
+  check('organizaciones y paquetes', pl.status === 200 && pl.data.length === 3 && mot.package === 'SMART COMMUNITY' && pl.data.find((x) => x.shortName === 'Toborochi').package === 'SMART COMPLETE', pl.data?.map?.((x) => [x.shortName, x.package]));
+  check('sin infraestructura: no se activa Energía', (await SA('PUT', `/platform/condominiums/${mot.id}/modules/SMART_ENERGY`, { enabled: true })).status === 409);
+  check('módulo desconocido → 404', (await SA('PUT', `/platform/condominiums/${mot.id}/modules/XX`, { enabled: true })).status === 404);
+  const off = await SA('PUT', `/platform/condominiums/${mot.id}/modules/ANALYTICS`, { enabled: false });
+  check('desactivar Indicadores en Motacú', off.status === 200 && off.data.modules.ANALYTICS === false, off.data?.modules);
+  check('módulo desactivado → 403', (await call(admin.accessToken, 'GET', '/analytics/condominium', null, motacuId)).status === 403);
+  const on = await SA('PUT', `/platform/condominiums/${mot.id}/modules/ANALYTICS`, { enabled: true });
+  check('reactivar Indicadores', on.status === 200 && on.data.modules.ANALYTICS === true);
+  const offPay = await SA('PUT', `/platform/condominiums/${mot.id}/modules/PAY`, { enabled: false });
+  check('sin Pagos, expensas bloqueadas', offPay.status === 200 && (await call(admin.accessToken, 'GET', '/finance/summary', null, motacuId)).status === 403);
+  await SA('PUT', `/platform/condominiums/${mot.id}/modules/PAY`, { enabled: true });
+  const au = await SA('GET', '/platform/audit?limit=5');
+  check('auditoría de la organización', au.status === 200 && au.data.total > 0 && au.data.items.length <= 5 && au.data.items.some((x) => x.condominiumName === 'Motacú'), au.data?.items?.slice?.(0, 3));
 }
 
 main().catch((e) => {
