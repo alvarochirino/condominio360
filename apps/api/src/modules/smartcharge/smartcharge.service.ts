@@ -17,6 +17,7 @@ import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 import {
   energyCostCents,
+  chargeTime,
   estimateCharge,
   formatBs,
   RealtimeEvent,
@@ -25,6 +26,7 @@ import {
   type Charger,
   type ChargerReservation,
   type ChargingPolicy,
+  type Vehicle,
   type Wallet,
 } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
@@ -125,6 +127,8 @@ export function toSession(s: SessionRow): ChargeSession {
     batteryKwh: s.batteryKwh,
     startSoc: s.startSoc,
     priority: s.priority,
+    notify80: s.notify80,
+    notifyEnd: s.notifyEnd,
     idleMinutes: s.idleMinutes,
     idleFeeCents: s.idleFeeCents,
     createdAt: s.createdAt.toISOString(),
@@ -516,11 +520,18 @@ export class SmartChargeService {
       endsAt: r.endsAt.toISOString(),
       targetSoc: r.targetSoc,
       vehicleKind: r.vehicleKind,
+      billing: r.billing,
+      startSoc: r.startSoc,
+      estimatedWh: r.estimatedWh,
+      estimatedMinutes: r.estimatedMinutes,
       status: r.status,
     };
   }
 
-  async reserve(ctx: RequestContext, dto: { connectorId: string; startsAt: string; durationMinutes: number; targetSoc: number; vehicleKind: VehicleKind; unitId?: string }) {
+  async reserve(
+    ctx: RequestContext,
+    dto: { connectorId: string; startsAt: string; durationMinutes: number; targetSoc: number; vehicleKind: VehicleKind; unitId?: string; billing?: ChargeBilling; startSoc?: number; batteryKwh?: number },
+  ) {
     const unitId = ctx.resolveUnit(dto.unitId);
     const k = await this.connectorInCondo(ctx.condominiumId, dto.connectorId);
     if (!k.charger.enabled) throw new BadRequestException('El cargador está deshabilitado');
@@ -549,6 +560,9 @@ export class SmartChargeService {
             endsAt,
             targetSoc: dto.targetSoc,
             vehicleKind: dto.vehicleKind,
+            billing: dto.billing ?? 'EXPENSAS',
+            startSoc: dto.startSoc,
+            ...(dto.startSoc !== undefined ? this.reservationEstimate(dto.vehicleKind, k.maxPowerKw, dto.startSoc, dto.targetSoc, dto.batteryKwh) : {}),
           },
           include: { connector: { include: { charger: { select: { name: true } } } } },
         });
@@ -557,6 +571,58 @@ export class SmartChargeService {
     );
     await this.audit.log(ctx, 'EV_RESERVATION_CREATED', 'ChargerReservation', r.id);
     return this.toReservation(r);
+  }
+
+  /** Turnos ocupados (reservas vigentes y cargas en curso) de un conector en un día de La Paz. */
+  async booked(ctx: RequestContext, connectorId: string, date: string): Promise<{ startsAt: string; endsAt: string }[]> {
+    const k = await this.connectorInCondo(ctx.condominiumId, connectorId);
+    const from = new Date(`${date}T00:00:00-04:00`);
+    const to = new Date(from.getTime() + 86_400_000);
+    const rows = await this.prisma.chargerReservation.findMany({
+      where: { connectorId: k.id, status: 'BOOKED', startsAt: { lt: to }, endsAt: { gt: from } },
+      select: { startsAt: true, endsAt: true },
+      orderBy: { startsAt: 'asc' },
+    });
+    return rows.map((r) => ({ startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString() }));
+  }
+
+  /** Estimación guardada con la reserva (`est` del prototipo). */
+  private reservationEstimate(kind: VehicleKind, chargerKw: number, startSoc: number, targetSoc: number, batteryKwh?: number) {
+    const v = VEHICLE_DEFAULTS[kind];
+    const e = chargeTime({ batteryKwh: batteryKwh ?? v.batteryKwh, vehicleKw: v.maxKw, chargerKw, fromSoc: startSoc / 100, toSoc: targetSoc / 100 });
+    return { estimatedWh: Math.round(e.kwh * 1000), estimatedMinutes: e.minutes };
+  }
+
+  /** Vehículos de las unidades del residente (la administración ve los de la unidad indicada). */
+  async vehicles(ctx: RequestContext): Promise<Vehicle[]> {
+    const rows = await this.prisma.vehicle.findMany({
+      where: { condominiumId: ctx.condominiumId, unitId: { in: ctx.unitIds } },
+      orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
+    });
+    return rows.map((v) => ({ id: v.id, unitId: v.unitId, kind: v.kind, name: v.name, plate: v.plate, batteryKwh: v.batteryKwh, maxKw: v.maxKw }));
+  }
+
+  /** «Seguir hasta 100 %» / «Parar en 80 %» y los interruptores de aviso de `sesBig`. */
+  async updateSession(ctx: RequestContext, id: string, dto: { targetSoc?: number; notify80?: boolean; notifyEnd?: boolean }) {
+    const s = await this.prisma.chargeSession.findFirst({ where: { id, condominiumId: ctx.condominiumId }, include: sessionInclude });
+    if (!s) throw new NotFoundException();
+    if (s.unitId) ctx.assertUnitAccess(s.unitId);
+    if (s.status !== 'PENDING' && s.status !== 'ACTIVE') throw new BadRequestException('La carga ya finalizó');
+    const updated = await this.prisma.chargeSession.update({
+      where: { id },
+      data: { targetSoc: dto.targetSoc, notify80: dto.notify80, notifyEnd: dto.notifyEnd },
+      include: sessionInclude,
+    });
+    await this.audit.log(ctx, 'EV_SESSION_UPDATED', 'ChargeSession', id, dto);
+    const out = toSession(updated);
+    this.realtime.toCondominium(ctx.condominiumId, RealtimeEvent.SESSION_UPDATED, out);
+    // Si ya alcanzó el nuevo objetivo («Parar en 80 %» con 85 %), se detiene.
+    if (dto.targetSoc !== undefined && s.status === 'ACTIVE' && s.soc !== null && s.soc >= dto.targetSoc) {
+      await this.ocpp.remoteStop(s.connector.charger.chargePointId, s.transactionId).catch((e) =>
+        this.logger.warn(`No se pudo detener al objetivo: ${(e as Error).message}`),
+      );
+    }
+    return out;
   }
 
   async cancelReservation(ctx: RequestContext, id: string) {
@@ -1050,12 +1116,15 @@ export class SmartChargeService {
     if (dto.soc !== undefined && s.userId) {
       if (dto.soc >= 80 && !s.notified80) {
         await this.prisma.chargeSession.update({ where: { id: s.id }, data: { notified80: true } });
-        await this.notifications.toUsers([s.userId], {
-          condominiumId: s.condominiumId,
-          title: 'Tu vehículo llegó al 80 %',
-          body: `${whToKwh(energyWh)} kWh cargados · ${formatBs(updated.costCents)}`,
-          data: { screen: 'charge', sessionId: s.id },
-        });
+        if (s.notify80) {
+          const veh = s.vehicleKind === 'MOTO' ? 'moto' : 'auto';
+          await this.notifications.toUsers([s.userId], {
+            condominiumId: s.condominiumId,
+            title: 'Tu vehículo llegó al 80 %',
+            body: `¡Tu ${veh} llegó al 80 %! Es el punto más rápido: ${whToKwh(energyWh, 1)} kWh, ${formatBs(updated.costCents)}.`,
+            data: { screen: 'charge', sessionId: s.id },
+          });
+        }
       }
       // Objetivo alcanzado → detener automáticamente.
       if (dto.soc >= s.targetSoc && s.targetSoc < 100) {
@@ -1114,7 +1183,7 @@ export class SmartChargeService {
             type: 'EV_CHARGING',
             description: `Carga de vehículo #${s.transactionId}: ${whToKwh(remainingWh)} kWh`,
             amountCents: cost,
-            dueDate: s.billing === 'QR_AL_TERMINAR' ? endedAt : new Date(endedAt.getTime() + 15 * 86_400_000),
+            dueDate: s.billing === 'QR_AL_TERMINAR' || s.billing === 'TARJETA_AL_TERMINAR' ? endedAt : new Date(endedAt.getTime() + 15 * 86_400_000),
             chargeSessionId: s.id,
           },
           { condominiumId: s.condominiumId, userId: s.userId },
@@ -1139,7 +1208,7 @@ export class SmartChargeService {
     if (s.unitId) await this.finance.applyCredit(s.unitId);
     const full = await this.prisma.chargeSession.findUniqueOrThrow({ where: { id: s.id }, include: sessionInclude });
     this.realtime.toCondominium(s.condominiumId, RealtimeEvent.SESSION_UPDATED, toSession(full));
-    if (s.userId) {
+    if (s.userId && s.notifyEnd) {
       const walletTxt = billedFromWalletWh > 0 ? ` (${whToKwh(billedFromWalletWh)} kWh de tu bolsa)` : '';
       await this.notifications.toUsers([s.userId], {
         condominiumId: s.condominiumId,

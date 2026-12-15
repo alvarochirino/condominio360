@@ -3,9 +3,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import { REALTIME_NAMESPACE, RealtimeEvent } from '@condominio360/shared';
 import { API_URL, session } from './api';
+import type { IconName } from './Icon';
+
+/** Ícono del aviso según la pantalla a la que apunta (como `note(m, k)` del prototipo). */
+const NOTE_ICON: Record<string, IconName> = { charge: 'bolt', payments: 'pay', parcels: 'box', reservations: 'cake', visits: 'visit', maintenance: 'serv' };
 
 /** Estado en vivo (cargadores, sesiones, portería) mientras la app está en primer plano. */
-export function useRealtime(enabled: boolean) {
+export function useRealtime(enabled: boolean, note?: (msg: string, icon?: IconName) => void) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
@@ -19,7 +23,10 @@ export function useRealtime(enabled: boolean) {
       const refresh = (...keys: string[]) => () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       socket.on(RealtimeEvent.CHARGER_STATUS, refresh('chargers'));
       socket.on(RealtimeEvent.SESSION_UPDATED, refresh('sessions', 'chargers', 'wallet'));
-      socket.on(RealtimeEvent.NOTIFICATION_NEW, refresh('notifications', 'statement', 'parcels', 'passes'));
+      socket.on(RealtimeEvent.NOTIFICATION_NEW, (n: { body?: string; data?: { screen?: string } }) => {
+        refresh('notifications', 'statement', 'parcels', 'passes', 'wallet')();
+        if (n?.body) note?.(n.body, NOTE_ICON[n.data?.screen ?? ''] ?? 'bell');
+      });
       socket.on(RealtimeEvent.ACCESS_VALIDATED, refresh('access-logs', 'passes'));
       socket.on(RealtimeEvent.PARCEL_RECEIVED, refresh('parcels'));
       socket.on(RealtimeEvent.PAYMENT_UPDATED, refresh('statement'));
@@ -28,5 +35,5 @@ export function useRealtime(enabled: boolean) {
       cancelled = true;
       socket?.disconnect();
     };
-  }, [enabled, qc]);
+  }, [enabled, qc, note]);
 }

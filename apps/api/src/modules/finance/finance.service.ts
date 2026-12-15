@@ -1,7 +1,7 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { ChargeType, PaymentMethod, Prisma } from '@prisma/client';
-import { formatBs, LABELS, RealtimeEvent, type Charge, type FinanceSummary, type LedgerMove, type Payment } from '@condominio360/shared';
+import { formatBs, LABELS, RealtimeEvent, type Charge, type FinanceSummary, type LedgerMove, type Payment, type PaymentCheckout } from '@condominio360/shared';
 import { laPazPeriod, nextPeriod, periodLabel } from '../../common/time';
 import { AuditService, type AuditActor } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
@@ -9,8 +9,16 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { extraordinaryPeriod, inMora, periodTotals, prorate, TOLERANCE_CENTS } from './ledger';
+import { PAYMENT_PROVIDER, type CheckoutMethod, type PaymentProvider } from './payment-provider';
 
 type Tx = Prisma.TransactionClient;
+
+/**
+ * Cobros iniciados en la pasarela con QR, tarjeta o billetera: sólo los confirma la pasarela (webhook o
+ * consulta de estado). No entran en la conciliación manual aunque estén pendientes; un QR abandonado no se
+ * puede dar por cobrado. Las transferencias sí se concilian contra el extracto.
+ */
+const PASARELA_EN_CURSO = { provider: { not: null }, method: { in: ['QR', 'CARD', 'EWALLET'] } } satisfies Prisma.PaymentWhereInput;
 
 const chargeInclude = { unit: { select: { code: true } } } satisfies Prisma.ChargeInclude;
 const paymentInclude = {
@@ -48,6 +56,7 @@ export function toPayment(p: Prisma.PaymentGetPayload<{ include: typeof paymentI
     paidAt: p.paidAt.toISOString(),
     confirmedAt: p.confirmedAt?.toISOString() ?? null,
     rejectionReason: p.rejectionReason,
+    concept: p.concept,
     createdByName: p.createdBy?.fullName,
   };
 }
@@ -71,6 +80,7 @@ export class FinanceService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeGateway,
+    @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
   ) {}
 
   /** Saldo = Σ cargos vigentes − Σ pagos confirmados (negativo = saldo a favor). */
@@ -313,7 +323,7 @@ export class FinanceService {
       this.prisma.unit.count({ where: { condominiumId } }),
       this.balances(condominiumId),
       this.periodCandidates(condominiumId, period),
-      this.prisma.payment.count({ where: { condominiumId, status: 'PENDING' } }),
+      this.prisma.payment.count({ where: { condominiumId, status: 'PENDING', NOT: PASARELA_EN_CURSO } }),
       this.prisma.charge.findMany({
         where: { condominiumId, status: { not: 'VOID' } },
         include: chargeInclude,
@@ -431,7 +441,7 @@ export class FinanceService {
   /** Concilia los pagos pendientes indicados contra el extracto: los confirma uno por uno. */
   async reconcile(ctx: RequestContext, ids: string[]) {
     const pending = await this.prisma.payment.findMany({
-      where: { id: { in: ids }, condominiumId: ctx.condominiumId, status: 'PENDING' },
+      where: { id: { in: ids }, condominiumId: ctx.condominiumId, status: 'PENDING', NOT: PASARELA_EN_CURSO },
       select: { id: true },
     });
     for (const p of pending) await this.confirmPayment(ctx, p.id);
@@ -483,11 +493,74 @@ export class FinanceService {
     });
   }
 
+  /**
+   * Hoja de pago de la app (`paySheet`): inicia el cobro en la pasarela y deja el pago PENDING con su
+   * referencia. Se confirma por webhook o con `checkCheckout` («Ya pagué»).
+   */
+  async checkout(ctx: RequestContext, dto: { unitId?: string; amountCents: number; method: CheckoutMethod; concept: string }): Promise<PaymentCheckout> {
+    const unitId = ctx.resolveUnit(dto.unitId);
+    const unit = await this.prisma.unit.findFirst({ where: { id: unitId, condominiumId: ctx.condominiumId }, include: { condominium: { select: { name: true } } } });
+    if (!unit) throw new NotFoundException('Unidad no encontrada');
+    const period = laPazPeriod(new Date());
+    const MON = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+    const periodTag = `${MON[Number(period.slice(5, 7)) - 1]}${period.slice(2, 4)}`;
+    const r = await this.provider.createCheckout({
+      amountCents: dto.amountCents,
+      method: dto.method,
+      concept: dto.concept,
+      unitCode: unit.code,
+      condominiumName: unit.condominium.name,
+      periodTag,
+    });
+    const payment = await this.prisma.payment.create({
+      data: {
+        condominiumId: ctx.condominiumId,
+        unitId,
+        amountCents: dto.amountCents,
+        method: dto.method,
+        reference: r.reference,
+        provider: this.provider.name,
+        concept: dto.concept,
+        checkoutExpiresAt: r.expiresAt,
+        createdById: ctx.userId,
+      },
+      include: paymentInclude,
+    });
+    await this.audit.log(ctx, 'PAYMENT_CHECKOUT', 'Payment', payment.id, { amountCents: dto.amountCents, method: dto.method, concept: dto.concept });
+    return {
+      payment: toPayment(payment, process.env.PUBLIC_URL ?? ''),
+      provider: this.provider.name,
+      simulated: this.provider.simulated,
+      expiresAt: r.expiresAt?.toISOString() ?? null,
+      qrPayload: r.qrPayload,
+      redirectUrl: r.redirectUrl,
+      bank: r.bank,
+    };
+  }
+
+  /** «Ya pagué»: consulta el estado en la pasarela y confirma el pago si fue aprobado. */
+  async checkCheckout(ctx: RequestContext, paymentId: string): Promise<Payment> {
+    const p = await this.prisma.payment.findFirst({ where: { id: paymentId, condominiumId: ctx.condominiumId }, include: paymentInclude });
+    if (!p) throw new NotFoundException('Pago no encontrado');
+    ctx.assertUnitAccess(p.unitId);
+    if (p.status !== 'PENDING' || !p.provider) return toPayment(p, process.env.PUBLIC_URL ?? '');
+    if (p.checkoutExpiresAt && p.checkoutExpiresAt.getTime() < Date.now()) {
+      throw new BadRequestException('El QR venció. Generá uno nuevo.');
+    }
+    const st = await this.provider.status({ reference: p.reference, method: p.method, amountCents: p.amountCents });
+    if (st === 'PAID') return this.confirmPayment({ condominiumId: p.condominiumId }, p.id);
+    if (st === 'FAILED') {
+      const r = await this.prisma.payment.update({ where: { id: p.id }, data: { status: 'REJECTED', rejectionReason: 'Rechazado por la pasarela' }, include: paymentInclude });
+      return toPayment(r, process.env.PUBLIC_URL ?? '');
+    }
+    return toPayment(p, process.env.PUBLIC_URL ?? '');
+  }
+
   /** Webhook de la pasarela: confirma el pago QR cuya referencia coincide. */
   async handleWebhook(provider: string, body: { reference?: string; amountCents?: number; providerTxId?: string; status?: string }) {
     if (body.status !== 'PAID' || !body.reference) return { ok: true, ignored: true };
     const p = await this.prisma.payment.findFirst({
-      where: { reference: body.reference, status: 'PENDING', method: 'QR' },
+      where: { reference: body.reference, status: 'PENDING', OR: [{ method: 'QR' }, { provider: { not: null } }] },
     });
     if (!p) return { ok: true, ignored: true };
     if (body.amountCents !== undefined && body.amountCents !== p.amountCents) {

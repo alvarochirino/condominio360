@@ -78,3 +78,27 @@ export function estimateCharge(input: ChargeEstimateInput): ChargeEstimate {
     effectiveKw,
   };
 }
+
+/**
+ * Física simplificada de carga del prototipo de la app (`pw` y `est`): hasta el 80 % entra la potencia
+ * completa (mínimo entre vehículo y cargador); después el vehículo la baja para cuidar la batería.
+ * Se usa para «Llega al 80 % en…», «Del 80 % al 100 %» y las estimaciones de «Cargar ahora» y «Reservar».
+ */
+export function chargePowerKw(vehicleKw: number, chargerKw: number, soc: number): number {
+  const p = Math.min(vehicleKw, chargerKw);
+  return soc <= 0.8 ? p : p * Math.max(0.3, 1 - (soc - 0.8) * 3.5);
+}
+
+/** Minutos y kWh para ir de `fromSoc` a `toSoc` (fracciones 0–1), paso de 1 minuto como el prototipo. */
+export function chargeTime(input: { batteryKwh: number; vehicleKw: number; chargerKw: number; fromSoc: number; toSoc: number }): { minutes: number; kwh: number } {
+  let s = input.fromSoc;
+  let m = 0;
+  let k = 0;
+  while (s < input.toSoc && m < 2000) {
+    const e = chargePowerKw(input.vehicleKw, input.chargerKw, s) / 60;
+    k += e;
+    s += (e * 0.92) / input.batteryKwh;
+    m++;
+  }
+  return { minutes: m, kwh: Math.round(k * 100) / 100 };
+}

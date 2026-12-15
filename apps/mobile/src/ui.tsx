@@ -73,10 +73,10 @@ type BtnVariant = 'primary' | 'secondary' | 'accent' | 'danger' | 'pri' | 'cy' |
  * Variantes: pri (verde), cy (gradiente verde→cian), soft (fondo soft, por defecto).
  * Alias heredados: primary→pri, accent→cy, secondary→soft, danger→soft con texto rojo.
  */
-export function Button({ title, onPress, variant = 'pri', disabled, loading, small, block, icon }: { title: string; onPress: () => void; variant?: BtnVariant; disabled?: boolean; loading?: boolean; small?: boolean; block?: boolean; icon?: IconName }) {
+export function Button({ title, onPress, variant = 'pri', disabled, loading, small, block, icon, bg, color }: { title: string; onPress: () => void; variant?: BtnVariant; disabled?: boolean; loading?: boolean; small?: boolean; block?: boolean; icon?: IconName; /** Fondo y texto libres (botones sobre fondos oscuros de `sesBig`). */ bg?: string; color?: string }) {
   const t = useTheme();
   const v = variant === 'primary' ? 'pri' : variant === 'accent' ? 'cy' : variant === 'secondary' ? 'soft' : variant;
-  const fg = v === 'pri' || v === 'cy' ? '#ffffff' : v === 'danger' ? t.red : t.ink;
+  const fg = color ?? (v === 'pri' || v === 'cy' ? '#ffffff' : v === 'danger' ? t.red : t.ink);
   const r = small ? 12 : 16;
   const box: ViewStyle = {
     minHeight: small ? 38 : 50,
@@ -86,7 +86,7 @@ export function Button({ title, onPress, variant = 'pri', disabled, loading, sma
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: v === 'pri' ? t.green : v === 'cy' ? undefined : t.soft,
+    backgroundColor: bg ?? (v === 'pri' ? t.green : v === 'cy' ? undefined : t.soft),
     overflow: 'hidden',
   };
   return (
@@ -103,7 +103,8 @@ export function Button({ title, onPress, variant = 'pri', disabled, loading, sma
         ) : (
           <>
             {icon && <Icon name={icon} size={18} color={fg} strokeWidth={2} />}
-            <Text style={[body(small ? 13 : 15, 700), { color: fg }]}>{title}</Text>
+            {/* `.btn{white-space:nowrap}`: el texto no se parte; si no entra, ocupa el relleno como en el prototipo */}
+            <Text style={[body(small ? 13 : 15, 700), { color: fg, flexShrink: 0 }]}>{title}</Text>
           </>
         )}
       </View>

@@ -19,6 +19,7 @@ import {
   IsArray,
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -55,6 +56,13 @@ class ExtraordinaryDto {
 
 class ReconcileDto {
   @IsArray() @ArrayMaxSize(500) @IsString({ each: true }) ids: string[];
+}
+
+class CheckoutDto {
+  @IsOptional() @IsString() unitId?: string;
+  @IsInt() @Min(1) amountCents: number;
+  @IsIn(['QR', 'CARD', 'TRANSFER', 'EWALLET']) method: 'QR' | 'CARD' | 'TRANSFER' | 'EWALLET';
+  @IsString() @MinLength(2) @MaxLength(120) concept: string;
 }
 
 class CreatePaymentDto {
@@ -158,6 +166,19 @@ export class FinanceController {
   @Post('payments')
   createPayment(@Ctx() ctx: RequestContext, @Body() dto: CreatePaymentDto) {
     return this.finance.createPayment(ctx, dto);
+  }
+
+  /** Hoja de pago de la app: inicia el cobro en la pasarela (QR, tarjeta, transferencia o billetera). */
+  @Post('payments/checkout')
+  checkout(@Ctx() ctx: RequestContext, @Body() dto: CheckoutDto) {
+    return this.finance.checkout(ctx, dto);
+  }
+
+  /** «Ya pagué»: consulta la pasarela y confirma el pago si quedó aprobado. */
+  @Post('payments/:id/check')
+  @HttpCode(200)
+  check(@Ctx() ctx: RequestContext, @Param('id') id: string) {
+    return this.finance.checkCheckout(ctx, id);
   }
 
   @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'CONTADOR')

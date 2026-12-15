@@ -11,9 +11,13 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export const startSessionSchema = z.object({
   connectorId: z.string().min(1),
   targetSoc: z.union([z.literal(80), z.literal(100)]),
-  billing: z.enum(['WALLET', 'EXPENSAS', 'QR_AL_TERMINAR']),
+  billing: z.enum(['WALLET', 'EXPENSAS', 'QR_AL_TERMINAR', 'TARJETA_AL_TERMINAR']),
   vehicleKind: z.enum(['AUTO', 'MOTO']).default('AUTO'),
   reservationId: z.string().optional(),
+  /** Batería actual aproximada (%), datos del vehículo de la unidad. */
+  startSoc: z.number().int().min(1).max(95).optional(),
+  vehicleLabel: z.string().max(60).optional(),
+  batteryKwh: z.number().min(1).max(200).optional(),
 });
 export type StartSessionInput = z.infer<typeof startSessionSchema>;
 
@@ -23,6 +27,9 @@ export const chargerReservationSchema = z.object({
   durationMinutes: z.number().int().min(15).max(480),
   targetSoc: z.union([z.literal(80), z.literal(100)]),
   vehicleKind: z.enum(['AUTO', 'MOTO']),
+  billing: z.enum(['WALLET', 'EXPENSAS', 'QR_AL_TERMINAR', 'TARJETA_AL_TERMINAR']).optional(),
+  startSoc: z.number().int().min(1).max(95).optional(),
+  batteryKwh: z.number().min(1).max(200).optional(),
 });
 export type ChargerReservationInput = z.infer<typeof chargerReservationSchema>;
 

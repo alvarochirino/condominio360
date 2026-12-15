@@ -174,6 +174,7 @@ export const ChargeBilling = {
   WALLET: 'WALLET',
   EXPENSAS: 'EXPENSAS',
   QR_AL_TERMINAR: 'QR_AL_TERMINAR',
+  TARJETA_AL_TERMINAR: 'TARJETA_AL_TERMINAR',
 } as const;
 export type ChargeBilling = (typeof ChargeBilling)[keyof typeof ChargeBilling];
 

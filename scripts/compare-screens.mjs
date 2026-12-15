@@ -73,6 +73,40 @@ async function withSession(page, base, email, doLogin) {
   sessions.set(key, await page.evaluate(() => Object.entries(localStorage)));
 }
 
+const API_URL = process.env.API_URL ?? 'http://localhost:3000/api/v1';
+
+/**
+ * El prototipo muestra «Cargar» con una carga en curso. Para comparar la misma vista se inicia una carga real
+ * por la API en EV-01 (el cargador del simulador OCPP) si el residente no tiene ninguna activa.
+ */
+async function ensureActiveCharge() {
+  const call = async (token, method, path, body, condo) => {
+    const res = await fetch(API_URL + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(condo ? { 'X-Condominium-Id': condo } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    return { status: res.status, data: text ? JSON.parse(text) : undefined };
+  };
+  const login = await call(null, 'POST', '/auth/login', { email: RESIDENT_EMAIL, password: PASSWORD });
+  if (login.status !== 200) throw new Error(`login ${RESIDENT_EMAIL}: ${login.status}`);
+  const R = (m, p, b) => call(login.data.accessToken, m, p, b, login.data.user.memberships[0].condominiumId);
+  const active = await R('GET', '/smartcharge/sessions?mine=true&active=true');
+  if (active.data?.length) return;
+  const cp = (await R('GET', '/smartcharge/chargers')).data.find((c) => c.chargePointId === 'TOBOROCHI-CP01');
+  const conn = cp?.connectors.find((k) => k.status === 'AVAILABLE');
+  if (!conn) throw new Error('EV-01 sin conector disponible: ¿está corriendo el simulador OCPP?');
+  const start = await R('POST', '/smartcharge/sessions/start', { connectorId: conn.id, targetSoc: 80, billing: 'EXPENSAS', vehicleKind: 'AUTO', startSoc: 30, vehicleLabel: 'BYD Dolphin', batteryKwh: 45 });
+  if (start.status !== 201) throw new Error(`no se pudo iniciar la carga: ${start.status} ${JSON.stringify(start.data)}`);
+  for (let i = 0; i < 30; i++) {
+    const s = await R('GET', `/smartcharge/sessions/${start.data.id}`);
+    if (s.data?.status === 'ACTIVE') return;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error('la carga no pasó a ACTIVE');
+}
+
 const loginWeb = (page, email) =>
   withSession(page, WEB_URL, email, async (p) => {
     await p.locator('input[type=email]').fill(email);
@@ -233,6 +267,67 @@ const SCREENS = {
     impl: async (page) => {
       await loginApp(page, RESIDENT_EMAIL);
       await page.getByText('Inicio', { exact: true }).first().waitFor({ timeout: 20000 });
+    },
+  },
+  'pagos-app': {
+    title: 'App residente · Pagos',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=pagos]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/payments');
+      await page.getByText('Estado de cuenta').first().waitFor({ timeout: 20000 });
+    },
+  },
+  'cargar-app': {
+    title: 'App residente · Cargar',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=cargar]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await ensureActiveCharge();
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/charge');
+      await page.getByText('Cargá tu vehículo').first().waitFor({ timeout: 20000 });
+    },
+  },
+  'packs-app': {
+    title: 'App residente · Promos de carga',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=cargar]').click(); document.querySelector('[data-a=push][data-v=packs]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/packs');
+      await page.getByText('Packs disponibles').first().waitFor({ timeout: 20000 });
+    },
+  },
+  'creserve-app': {
+    title: 'App residente · Reservar carga',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=cargar]').click(); document.querySelector('[data-a=cnew][data-v=res]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/creserve?mode=res');
+      await page.getByText('¿Cuándo?').first().waitFor({ timeout: 20000 });
     },
   },
 };

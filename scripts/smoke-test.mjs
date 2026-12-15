@@ -115,6 +115,15 @@ async function main() {
   check('contador confirma el pago', conf.status === 200 && conf.data.status === 'CONFIRMED', conf.data);
   const st1 = (await R('GET', `/finance/statement/${unitId}`)).data;
   check('saldo queda en cero y cargos pagados', st1.balanceCents === 0 && st1.charges.every((c) => c.status === 'PAID'), st1.balanceCents);
+  // Fase 5: pasarela de pago (proveedor simulado) desde la app.
+  const co = await R('POST', '/finance/payments/checkout', { unitId, amountCents: 1000, method: 'QR', concept: 'Pago de expensas' });
+  check('checkout QR crea pago pendiente con QR', co.status === 201 && co.data.payment.status === 'PENDING' && !!co.data.qrPayload && !!co.data.expiresAt, co.data);
+  const rec = await call(contador.accessToken, 'POST', '/finance/payments/reconcile', { ids: [co.data.payment.id] });
+  check('checkout en curso no se concilia a mano', rec.status === 200 && rec.data.reconciled === 0, rec.data);
+  const chk = await R('POST', `/finance/payments/${co.data.payment.id}/check`);
+  check('consulta a la pasarela confirma el pago', chk.status === 200 && chk.data.status === 'CONFIRMED', chk.data);
+  const tr = await R('POST', '/finance/payments/checkout', { unitId, amountCents: 1000, method: 'TRANSFER', concept: 'Pago de expensas' });
+  check('transferencia con referencia de la unidad y datos bancarios', tr.status === 201 && tr.data.payment.reference.startsWith('C-07-') && !!tr.data.bank, tr.data);
   const sum0 = (await A('GET', '/finance/summary')).data;
   check('resumen del período activo (último emitido)', /^\d{4}-\d{2}$/.test(sum0.period) && sum0.units === 36 && sum0.emittedCents > 0, sum0 && { period: sum0.period, units: sum0.units });
   const period = sum0.nextPeriod;
@@ -176,7 +185,9 @@ async function main() {
   const moto = packs.find((p) => p.name === 'Pack Moto');
   const w = await R('POST', `/smartcharge/packs/${moto.id}/buy`, {});
   check('compra de pack acredita 20 kWh', w.status === 201 && w.data.balanceWh >= 20_000, w.data);
-  const start = await R('POST', '/smartcharge/sessions/start', { connectorId: conn.id, targetSoc: 80, billing: 'WALLET', vehicleKind: 'AUTO' });
+  const veh = await R('GET', '/smartcharge/vehicles');
+  check('vehículos de la unidad', veh.status === 200 && veh.data.some((v) => v.plate === '3487KTR') && veh.data.some((v) => v.kind === 'MOTO'), veh.data);
+  const start = await R('POST', '/smartcharge/sessions/start', { connectorId: conn.id, targetSoc: 80, billing: 'WALLET', vehicleKind: 'AUTO', startSoc: 30, vehicleLabel: 'BYD Dolphin', batteryKwh: 45 });
   check('inicio remoto aceptado por el cargador', start.status === 201 && start.data.status === 'PENDING', start.data);
   const dup = await R('POST', '/smartcharge/sessions/start', { connectorId: conn.id, targetSoc: 80, billing: 'WALLET' });
   check('segunda carga simultánea rechazada', dup.status === 409, dup.status);
@@ -188,6 +199,8 @@ async function main() {
     if (s.status === 'ACTIVE' && s.energyWh > 0) break;
   }
   check('sesión activa con lecturas de energía', s.status === 'ACTIVE' && s.energyWh > 0, s);
+  const upd = await R('PATCH', `/smartcharge/sessions/${start.data.id}`, { targetSoc: 100, notify80: false });
+  check('ajustes de la carga (100 % y sin aviso al 80 %)', upd.status === 200 && upd.data.targetSoc === 100 && upd.data.notify80 === false, upd.data);
   const stop = await R('POST', `/smartcharge/sessions/${start.data.id}/stop`);
   check('detención remota solicitada', stop.status === 200);
   for (let i = 0; i < 20; i++) {
@@ -198,8 +211,12 @@ async function main() {
   check('sesión completada y valorizada', s.status === 'COMPLETED' && s.costCents > 0, s);
   const w2 = (await R('GET', '/smartcharge/wallet')).data;
   check('consumo descontado de la bolsa', w2.transactions.some((t) => t.type === 'CONSUMPTION'), w2.transactions.slice(0, 3));
-  const resv = await R('POST', '/smartcharge/reservations', { connectorId: conn.id, startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), durationMinutes: 60, targetSoc: 80, vehicleKind: 'AUTO' });
+  const resv = await R('POST', '/smartcharge/reservations', { connectorId: conn.id, startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), durationMinutes: 60, targetSoc: 80, vehicleKind: 'AUTO', billing: 'QR_AL_TERMINAR', startSoc: 30, batteryKwh: 45 });
   check('reserva de cargador', resv.status === 201, resv.data);
+  check('reserva guarda cobro y estimación', resv.data.billing === 'QR_AL_TERMINAR' && resv.data.estimatedWh > 0 && resv.data.estimatedMinutes > 0, resv.data);
+  const resvDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date(resv.data.startsAt));
+  const bk = await R('GET', `/smartcharge/connectors/${conn.id}/booked?date=${resvDay}`);
+  check('horarios ocupados del conector', bk.status === 200 && bk.data.some((x) => x.startsAt === resv.data.startsAt), bk.data);
   check('cancelación de reserva', (await R('POST', `/smartcharge/reservations/${resv.data.id}/cancel`)).data.status === 'CANCELLED');
 
   console.log('\nPolíticas EV y mantenimiento');

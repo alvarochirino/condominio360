@@ -37,6 +37,8 @@ import type {
   Tariff,
   Unit,
   Wallet,
+  PaymentCheckout,
+  Vehicle,
 } from './types';
 import type {
   AccessPassInput,
@@ -234,6 +236,11 @@ export function createApiClient(opts: ApiClientOptions) {
         post<Payment>('/finance/payments', b),
       confirmPayment: (id: string) => post<Payment>(`/finance/payments/${id}/confirm`),
       rejectPayment: (id: string, reason: string) => post<Payment>(`/finance/payments/${id}/reject`, { reason }),
+      /** Hoja de pago de la app (`paySheet`): inicia el cobro en la pasarela (QR, tarjeta, transferencia o billetera). */
+      checkout: (b: { unitId?: string; amountCents: number; method: 'QR' | 'CARD' | 'TRANSFER' | 'EWALLET'; concept: string }) =>
+        post<PaymentCheckout>('/finance/payments/checkout', b),
+      /** «Ya pagué»: consulta a la pasarela y confirma el pago si quedó aprobado. */
+      checkoutStatus: (id: string) => post<Payment>(`/finance/payments/${id}/check`),
     },
     reservations: {
       areas: () => get<CommonArea[]>('/common-areas'),
@@ -293,6 +300,8 @@ export function createApiClient(opts: ApiClientOptions) {
       wallet: (unitId?: string) => get<Wallet>('/smartcharge/wallet', { unitId }),
       estimate: (b: EstimateRequest) => post<EstimateResponse>('/smartcharge/estimate', b),
       reservations: (q?: { mine?: boolean }) => get<ChargerReservation[]>('/smartcharge/reservations', q),
+      /** Turnos ocupados de un conector en un día (AAAA-MM-DD, hora de La Paz). */
+      booked: (connectorId: string, date: string) => get<{ startsAt: string; endsAt: string }[]>(`/smartcharge/connectors/${connectorId}/booked`, { date }),
       reserve: (b: ChargerReservationInput & { unitId?: string }) => post<ChargerReservation>('/smartcharge/reservations', b),
       cancelReservation: (id: string) => post<ChargerReservation>(`/smartcharge/reservations/${id}/cancel`),
       sessions: (q?: { mine?: boolean; active?: boolean }) => get<ChargeSession[]>('/smartcharge/sessions', q),
@@ -313,6 +322,11 @@ export function createApiClient(opts: ApiClientOptions) {
       reportFault: (chargerId: string, message?: string) => post<Charger>(`/smartcharge/chargers/${chargerId}/fault`, { message }),
       repair: (chargerId: string) => post<Charger>(`/smartcharge/chargers/${chargerId}/repair`),
       stop: (id: string) => post<ChargeSession>(`/smartcharge/sessions/${id}/stop`),
+      /** Sesión en curso: «Seguir hasta 100 %» / «Parar en 80 %» y avisos al 80 % y al terminar. */
+      updateSession: (id: string, b: { targetSoc?: number; notify80?: boolean; notifyEnd?: boolean }) =>
+        patch<ChargeSession>(`/smartcharge/sessions/${id}`, b),
+      /** Vehículos de la unidad (`S.veh`). */
+      vehicles: () => get<Vehicle[]>('/smartcharge/vehicles'),
     },
   };
 }

@@ -209,6 +209,8 @@ enum ChargeBilling {
   WALLET
   EXPENSAS
   QR_AL_TERMINAR
+  /// Tarjeta al terminar (proveedor autorizado), prototipo app `payLabel.card`.
+  TARJETA_AL_TERMINAR
 }
 
 enum ChargerReservationStatus {
@@ -286,6 +288,7 @@ model Condominium {
   wallets             Wallet[]
   chargerReservations ChargerReservation[]
   chargeSessions      ChargeSession[]
+  vehicles            Vehicle[]
 
   @@index([organizationId])
 }
@@ -402,6 +405,7 @@ model Unit {
   chargeSessions      ChargeSession[]
   chargerReservations ChargerReservation[]
   privateChargers     Charger[]            @relation("PrivateChargers")
+  vehicles            Vehicle[]
 
   @@unique([condominiumId, code])
 }
@@ -459,22 +463,26 @@ model Charge {
 }
 
 model Payment {
-  id              String        @id @default(cuid())
-  condominiumId   String
-  unitId          String
-  amountCents     Int
-  method          PaymentMethod
-  status          PaymentStatus @default(PENDING)
-  reference       String?
-  receiptFileId   String?
-  provider        String?
-  providerTxId    String?       @unique
-  paidAt          DateTime      @default(now())
-  confirmedAt     DateTime?
-  confirmedById   String?
-  rejectionReason String?
-  createdById     String?
-  createdAt       DateTime      @default(now())
+  id                String        @id @default(cuid())
+  condominiumId     String
+  unitId            String
+  amountCents       Int
+  method            PaymentMethod
+  status            PaymentStatus @default(PENDING)
+  reference         String?
+  receiptFileId     String?
+  provider          String?
+  providerTxId      String?       @unique
+  paidAt            DateTime      @default(now())
+  confirmedAt       DateTime?
+  confirmedById     String?
+  rejectionReason   String?
+  /// Concepto del pago desde la app (`paySheet(amt, concept)`), ej. «Reserva Salón de eventos».
+  concept           String?
+  /// Cobro iniciado en la pasarela (checkout): vence a los 15 min si no se paga.
+  checkoutExpiresAt DateTime?
+  createdById       String?
+  createdAt         DateTime      @default(now())
 
   condominium Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
   unit        Unit                @relation(fields: [unitId], references: [id], onDelete: Cascade)
@@ -706,6 +714,13 @@ model Announcement {
   /// Acción en la app: pay, reserve:<areaId>, rsvp, detail, interest
   ctaAction     String?
   progress      Int?
+  /// Ilustración de ejemplo del carrusel cuando no hay foto (`slideArt`: cal, salon, solar, navidad, deposito, bombas, plantaton).
+  art           String?
+  /// Fechas destacadas (`dates`): [{ label: "10 dic", text: "Vence", hot: true }].
+  dates         Json?
+  /// Etapas de la obra (`detail`) y responsable (`resp`).
+  details       String[]         @default([])
+  responsible   String?
   startsAt      DateTime?
   endsAt        DateTime?
   visible       Boolean          @default(true)
@@ -847,10 +862,31 @@ model EnergyPack {
   validStartHour Int?
   validEndHour   Int?
   vehicleKind    VehicleKind?
+  /// Color del pack en la app (`PACKS[].col` del prototipo), ej. #cf3d84.
+  color          String?
   active         Boolean      @default(true)
   createdAt      DateTime     @default(now())
 
   condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+}
+
+/// Vehículo eléctrico de una unidad (prototipo app `S.veh`: modelo, placa, batería y potencia de carga).
+model Vehicle {
+  id            String      @id @default(cuid())
+  condominiumId String
+  unitId        String
+  kind          VehicleKind
+  name          String
+  plate         String
+  batteryKwh    Float
+  maxKw         Float
+  createdAt     DateTime    @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit        Unit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, plate])
+  @@index([condominiumId])
 }
 
 model Wallet {
@@ -896,6 +932,11 @@ model ChargerReservation {
   endsAt            DateTime
   targetSoc         Int                      @default(80)
   vehicleKind       VehicleKind              @default(AUTO)
+  /// Forma de pago elegida, batería inicial y estimación al reservar (prototipo `S.cres`).
+  billing           ChargeBilling            @default(EXPENSAS)
+  startSoc          Int?
+  estimatedWh       Int?
+  estimatedMinutes  Int?
   status            ChargerReservationStatus @default(BOOKED)
   /// Id de reserva OCPP enviado con ReserveNow.
   ocppReservationId Int                      @default(autoincrement())
@@ -947,6 +988,9 @@ model ChargeSession {
   /// Último límite de potencia enviado por el EMS (SetChargingProfile), en W. null = sin límite.
   powerLimitW   Int?
   notified80    Boolean       @default(false)
+  /// Avisos que pide el residente (`sesBig`: «Avisarme al llegar al 80 %» y «Avisarme cuando termine»).
+  notify80      Boolean       @default(true)
+  notifyEnd     Boolean       @default(true)
   stopReason    String?
   startedAt     DateTime?
   endedAt       DateTime?

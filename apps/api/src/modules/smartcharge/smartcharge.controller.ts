@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ChargeBilling, ConnectorType, PowerAllocation, VehicleKind } from '@prisma/client';
 import { Type } from 'class-transformer';
@@ -66,6 +66,7 @@ class PackDto {
   @IsOptional() @IsInt() @Min(0) @Max(23) validStartHour?: number;
   @IsOptional() @IsInt() @Min(1) @Max(24) validEndHour?: number;
   @IsOptional() @IsEnum(VehicleKind) vehicleKind?: VehicleKind;
+  @IsOptional() @Matches(/^#[0-9a-fA-F]{6}$/) color?: string;
   @IsOptional() @IsBoolean() active?: boolean;
 }
 
@@ -88,6 +89,16 @@ class ReserveDto {
   @IsIn([80, 100]) targetSoc: number;
   @IsEnum(VehicleKind) vehicleKind: VehicleKind;
   @IsOptional() @IsString() unitId?: string;
+  @IsOptional() @IsEnum(ChargeBilling) billing?: ChargeBilling;
+  @IsOptional() @IsInt() @Min(1) @Max(95) startSoc?: number;
+  @IsOptional() @IsNumber() @Min(1) @Max(200) batteryKwh?: number;
+}
+
+class UpdateSessionDto {
+  /** «Seguir hasta 100 %» / «Parar en 80 %». */
+  @IsOptional() @IsIn([80, 100]) targetSoc?: number;
+  @IsOptional() @IsBoolean() notify80?: boolean;
+  @IsOptional() @IsBoolean() notifyEnd?: boolean;
 }
 
 class StartDto {
@@ -121,8 +132,19 @@ class FaultDto {
   @IsOptional() @IsString() @MaxLength(120) message?: string;
 }
 
-function toPack(p: { id: string; name: string; description: string | null; energyWh: number; priceCents: number; validStartHour: number | null; validEndHour: number | null; vehicleKind: VehicleKind | null; active: boolean }): EnergyPack {
-  return { ...p };
+function toPack(p: { id: string; name: string; description: string | null; energyWh: number; priceCents: number; validStartHour: number | null; validEndHour: number | null; vehicleKind: VehicleKind | null; color: string | null; active: boolean }): EnergyPack {
+  return {
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    energyWh: p.energyWh,
+    priceCents: p.priceCents,
+    validStartHour: p.validStartHour,
+    validEndHour: p.validEndHour,
+    vehicleKind: p.vehicleKind,
+    color: p.color,
+    active: p.active,
+  };
 }
 
 /** Módulo extra SMART CHARGE: sólo disponible si el condominio lo tiene activo. */
@@ -196,6 +218,12 @@ export class SmartChargeController {
     return this.sc.buyPack(ctx, id, dto.unitId);
   }
 
+  /** Vehículos de la unidad del residente (`S.veh`). */
+  @Get('vehicles')
+  vehicles(@Ctx() ctx: RequestContext) {
+    return this.sc.vehicles(ctx);
+  }
+
   @Get('wallet')
   wallet(@Ctx() ctx: RequestContext, @Query('unitId') unitId?: string) {
     return this.sc.wallet(ctx, unitId);
@@ -210,6 +238,13 @@ export class SmartChargeController {
   @Get('reservations')
   reservations(@Ctx() ctx: RequestContext, @Query('mine') mine?: string) {
     return this.sc.reservations(ctx, mine === 'true');
+  }
+
+  /** Turnos ocupados de un conector en un día (La Paz), sin datos de la unidad: grilla de horarios de la app. */
+  @Get('connectors/:id/booked')
+  booked(@Ctx() ctx: RequestContext, @Param('id') id: string, @Query('date') date: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) throw new BadRequestException('Fecha inválida (AAAA-MM-DD)');
+    return this.sc.booked(ctx, id, date);
   }
 
   @Post('reservations')
@@ -264,6 +299,12 @@ export class SmartChargeController {
   @HttpCode(200)
   repair(@Ctx() ctx: RequestContext, @Param('id') id: string) {
     return this.sc.repair(ctx, id);
+  }
+
+  /** Sesión en curso desde la app: objetivo 80/100 % y avisos. */
+  @Patch('sessions/:id')
+  updateSession(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() dto: UpdateSessionDto) {
+    return this.sc.updateSession(ctx, id, dto);
   }
 
   @Post('sessions/:id/stop')

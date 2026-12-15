@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Module, NotFoundException, Par
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AnnouncementType, type Announcement as Row } from '@prisma/client';
 import { IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import type { Announcement } from '@condominio360/shared';
+import type { Announcement, AnnouncementDate } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
 import { Ctx, Roles } from '../../common/decorators';
@@ -19,6 +19,10 @@ function toAnnouncement(a: Row): Announcement {
     ctaLabel: a.ctaLabel,
     ctaAction: a.ctaAction,
     progress: a.progress,
+    art: a.art,
+    dates: Array.isArray(a.dates) ? (a.dates as unknown as AnnouncementDate[]) : [],
+    details: a.details,
+    responsible: a.responsible,
     startsAt: a.startsAt?.toISOString() ?? null,
     endsAt: a.endsAt?.toISOString() ?? null,
     visible: a.visible,
@@ -63,7 +67,8 @@ export class AnnouncementsController {
           : {
               visible: true,
               AND: [
-                { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+                // En eventos y obras `startsAt` es la fecha del evento (alimenta «Lo que viene»): se anuncian antes.
+                { OR: [{ startsAt: null }, { startsAt: { lte: now } }, { type: { in: ['EVENTO', 'OBRA'] } }] },
                 { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
               ],
             }),

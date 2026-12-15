@@ -144,7 +144,24 @@ export interface Payment {
   paidAt: ISODate;
   confirmedAt: ISODate | null;
   rejectionReason: string | null;
+  concept: string | null;
   createdByName?: string;
+}
+
+/**
+ * Cobro iniciado desde la hoja de pago de la app (`paySheet`). El pago queda PENDING hasta que la pasarela
+ * lo confirma (webhook o consulta de estado). `qrPayload` sólo en QR; `redirectUrl` en tarjeta y billetera;
+ * `bank` en transferencia.
+ */
+export interface PaymentCheckout {
+  payment: Payment;
+  provider: string;
+  /** true mientras la pasarela sea el proveedor simulado (sin banco real detrás). */
+  simulated: boolean;
+  expiresAt: ISODate | null;
+  qrPayload: string | null;
+  redirectUrl: string | null;
+  bank: { holder: string; bank: string; reference: string } | null;
 }
 
 export interface AccountStatement {
@@ -323,6 +340,12 @@ export interface ChargingPolicy {
   maxActiveSessionsPerUnit: number;
 }
 
+export interface AnnouncementDate {
+  label: string;
+  text: string;
+  hot?: boolean;
+}
+
 export interface Announcement {
   id: string;
   type: AnnouncementType;
@@ -332,6 +355,13 @@ export interface Announcement {
   ctaLabel: string | null;
   ctaAction: string | null;
   progress: number | null;
+  /** Ilustración de ejemplo (`slideArt`) cuando no hay foto. */
+  art: string | null;
+  /** Fechas destacadas del carrusel (`dates`). */
+  dates: AnnouncementDate[];
+  /** Etapas de la obra y responsable (hoja de detalle). */
+  details: string[];
+  responsible: string | null;
   startsAt: ISODate | null;
   endsAt: ISODate | null;
   visible: boolean;
@@ -608,7 +638,20 @@ export interface EnergyPack {
   validStartHour: number | null;
   validEndHour: number | null;
   vehicleKind: VehicleKind | null;
+  /** Color del pack en la app (`PACKS[].col`). */
+  color: string | null;
   active: boolean;
+}
+
+/** Vehículo eléctrico de la unidad (`S.veh`). */
+export interface Vehicle {
+  id: string;
+  unitId: string;
+  kind: VehicleKind;
+  name: string;
+  plate: string;
+  batteryKwh: number;
+  maxKw: number;
 }
 
 export interface WalletTx {
@@ -636,6 +679,10 @@ export interface ChargerReservation {
   endsAt: ISODate;
   targetSoc: number;
   vehicleKind: VehicleKind;
+  billing: ChargeBilling;
+  startSoc: number | null;
+  estimatedWh: number | null;
+  estimatedMinutes: number | null;
   status: ChargerReservationStatus;
 }
 
@@ -666,6 +713,9 @@ export interface ChargeSession {
   batteryKwh: number | null;
   startSoc: number | null;
   priority: number;
+  /** Avisos pedidos por el residente: al 80 % y al terminar. */
+  notify80: boolean;
+  notifyEnd: boolean;
   /** Ocupación después de terminar (minutos) y su cargo, si correspondió. */
   idleMinutes: number | null;
   idleFeeCents: number;

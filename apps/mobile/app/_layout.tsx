@@ -14,7 +14,7 @@ import {
 import { AuthProvider, useAuth } from '../src/auth';
 import { useRealtime } from '../src/realtime';
 import { useTheme } from '../src/theme';
-import { Loading, ToastProvider } from '../src/ui';
+import { Loading, ToastProvider, useToast } from '../src/ui';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } });
 
@@ -24,7 +24,8 @@ function Gate() {
   const segments = useSegments();
   const router = useRouter();
   const t = useTheme();
-  useRealtime(!!me);
+  const toast = useToast();
+  useRealtime(!!me, toast);
 
   useEffect(() => {
     if (!ready) return;

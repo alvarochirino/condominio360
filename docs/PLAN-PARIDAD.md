@@ -24,10 +24,10 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 
 | # | Pantalla del prototipo | Elementos | Estado | Qué falta |
 |---|---|---|---|---|
-| M0 | Marco | `TABS` Inicio/Pagos/**Cargar (fab)**/Reservar/Más con insignia de no leídos, pila de pantallas (`push/back`), hojas (`sheet`), toasts (`toast`/`note`), modo oscuro | 🟡 | Barra, fab y hojas idénticas; fuentes Plus Jakarta Sans + Inter (`@expo-google-fonts`) |
-| M1 | Inicio | Saludo, carrusel administrado (`carHtml/carInit/carGo`, `slideArt/slidePic`), “Lo que viene”, sesión en curso mini (`evMini`), accesos | 🟡 | Ilustraciones y estilo exactos del carrusel; tarjeta “Cargá al mediodía con el sol del techo” |
-| M2 | Pagos | Estado de cuenta, desglose pendiente (`pendBreak`), **hoja de pago** (`paySheet`: QR interoperable, tarjeta, transferencia, billetera), “¡Listo, pagado!” | 🟡 | Hoja de métodos idéntica; QR interoperable vía proveedor de pagos (interfaz + webhook ya existen) |
-| M3 | Cargar | “Cargá tu vehículo”, auto/moto, ¿Cuándo?, ¿Hasta cuánto?, ¿Cómo pagás?, estimación (`est`), sesión grande con anillo (`sesBig`, `ringSvg`), aviso “¡Ya está al 80 %!”, reservas de carga, Packs (`PACKS` con colores) | 🟡 | Interfaz idéntica (anillo, chips, hojas); lógica ya implementada |
+| M0 | Marco | `TABS` Inicio/Pagos/**Cargar (fab)**/Reservar/Más con insignia de no leídos, pila de pantallas (`push/back`), hojas (`sheet`), toasts (`toast`/`note`), modo oscuro | ✅ (fase 5) | Barra, fab y hojas idénticas; fuentes Plus Jakarta Sans + Inter (`@expo-google-fonts`) |
+| M1 | Inicio | Saludo, carrusel administrado (`carHtml/carInit/carGo`, `slideArt/slidePic`), “Lo que viene”, sesión en curso mini (`evMini`), accesos | ✅ (fase 5; sin clima ni accesos de fases 6–7) | Ilustraciones y estilo exactos del carrusel; tarjeta “Cargá al mediodía con el sol del techo” |
+| M2 | Pagos | Estado de cuenta, desglose pendiente (`pendBreak`), **hoja de pago** (`paySheet`: QR interoperable, tarjeta, transferencia, billetera), “¡Listo, pagado!” | ✅ (fase 5; pasarela simulada) | Hoja de métodos idéntica; QR interoperable vía proveedor de pagos (interfaz + webhook ya existen) |
+| M3 | Cargar | “Cargá tu vehículo”, auto/moto, ¿Cuándo?, ¿Hasta cuánto?, ¿Cómo pagás?, estimación (`est`), sesión grande con anillo (`sesBig`, `ringSvg`), aviso “¡Ya está al 80 %!”, reservas de carga, Packs (`PACKS` con colores) | ✅ (fase 5) | Interfaz idéntica (anillo, chips, hojas); lógica ya implementada |
 | M4 | Reservar | Áreas con galería de fotos (`spacePic/spaceSvg`), días (`dayName`), franjas, pago de reserva, pase para invitados (`respass`), Mis reservas | 🟡 | Galería y estilo; pase QR de la reserva |
 | M5 | Más → Agenda | “Lo que viene” (expensas, reservas, eventos, obras) | ❌ | `GET /agenda` que combina fuentes |
 | M6 | Más → Avisos | “Avisos que querés recibir” (`pref`) | ❌ | Modelo `NotificationPreference`; filtrar envíos por categoría |
@@ -48,6 +48,8 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
    **Fase 4 ✅** con dos ajustes: `DispatchRule` quedó como columnas de `EnergySite` (una sola regla por sitio, como el
    formulario `fEms`) y el modo se cambia con `PUT /energy/rules` (no hay `/energy/mode`). Se agregó `POST /energy/outage`.
 2. **Finanzas**: cuota extraordinaria prorrateada; agregados por concepto/período; métodos de pago en la hoja.
+   **Fase 5**: `PaymentProvider` con `SimulatedPaymentProvider`; `POST /finance/payments/checkout` y
+   `POST /finance/payments/:id/check`; el webhook existente confirma pagos de cualquier proveedor.
 3. **Áreas**: `rules`, fotos; reserva con pase QR para invitados.
 4. **EV**: `ChargingPolicy`; inicio asistido.
 5. **Mantenimiento**: `Asset`.
@@ -64,7 +66,7 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | 2 ✅ | W2 + W3 + W4 + W5 | Flujos de cobro, reservas y accesos completos contra la API |
 | 3 ✅ | W6 + W8 | Políticas EV y activos funcionando; OT por falla ligada a activo |
 | 4 ✅ | W7 (SMART ENERGY simulado) + W9 + W10 | EMS con curva, balance y reglas; comparación corporativa |
-| 5 | M0 + M1 + M2 + M3 | App: inicio, pagos y carga idénticos |
+| 5 ✅ | M0 + M1 + M2 + M3 | App: inicio, pagos y carga idénticos |
 | 6 | M4 + M5 + M6 + M7 + M8 + M9 | Reservas, agenda, avisos, portería, servicios, cámaras |
 | 7 | M10 + M11 | Verde Toborochi y Rincón de los changos con consentimiento |
 | 8 | Prueba E2E ampliada + revisión visual final | `smoke-test.mjs` cubre todo; 0 diferencias visibles |
@@ -226,3 +228,50 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
   - Plataforma: alta de condominios y filtros de auditoría. La Hoja de ruta es el texto fijo del prototipo.
 - Capturas: `docs/capturas/energia.png`, `indicadores.png` y `plataforma.png` (más el resto de pantallas web
   regeneradas por el cambio de menú), sobre una base recién sembrada.
+
+### Fase 5 ✅ — App: marco, inicio, pagos y carga (rama `feat/fase-5-app-nucleo`)
+- **Migración** `20261217000000_fase5_app_nucleo`: `ChargeBilling.TARJETA_AL_TERMINAR`; `Vehicle` (vehículos de la unidad,
+  `S.veh` del prototipo); `ChargerReservation` con forma de cobro, batería inicial y estimación; `ChargeSession.notify80` y
+  `notifyEnd`; `Announcement` con `art`, `dates`, `details` y `responsible` (detalle de `DEF_SLIDES`);
+  `EnergyPack.color`; `Payment.concept` y `checkoutExpiresAt`.
+- **API**:
+  - Pagos: `PaymentProvider` → `SimulatedPaymentProvider` (**simulado**). QR con vencimiento de 15 min, tarjeta y
+    billetera con referencia del proveedor, transferencia con referencia `<unidad>-<período>` (ej. `C-07-NOV26`).
+    «Ya pagué» consulta la pasarela (`/check`); el simulado siempre responde pagado. Un cobro de pasarela en curso
+    no cuenta como «pendiente de conciliar» ni se puede conciliar a mano.
+  - Carga: `GET /smartcharge/vehicles`, `GET /smartcharge/connectors/:id/booked?date=` (horarios tomados),
+    `PATCH /smartcharge/sessions/:id` (meta 80/100 % y avisos; si ya llegó a la nueva meta, se detiene). La
+    estimación usa la física del prototipo (`pw`/`est` → `chargePowerKw`/`chargeTime` en shared). El aviso al
+    80 % lleva el texto del prototipo y respeta los interruptores de la sesión. Cargas con QR o tarjeta al terminar
+    abren la hoja de pago en la app al completarse.
+- **App** (`apps/mobile`): piezas del prototipo en `src/kit.tsx`, ilustraciones en `src/art.ts` (`slideArt`,
+  `spaceSvg`, `ringSvg`), hoja de pago en `src/pay.tsx`. Pantallas: Inicio (carrusel con autoavance, detalle e
+  interés), Pagos, Pagar, Cargar (`sesBig`, reservas, «¿Por qué al 80 %?»), Cargar ahora / Reservar carga y Promos.
+  Aviso «¡Ya está al 80 %!» como hoja en cualquier pantalla. La insignia de «Más» suma no leídas y paquetes por retirar.
+- **Seed**: las 7 publicaciones de `DEF_SLIDES` (fechas del mes siguiente), packs con descripción y color del
+  prototipo, y los dos vehículos de C-07 (BYD Dolphin 3487KTR y moto MOT-218).
+- **Decisiones** (regla 3: nada inventado):
+  - El clima de la cabecera («31 °C, soleado») no se muestra: no hay fuente real todavía.
+  - Accesos de Inicio sólo a pantallas existentes; Cámaras, Agenda, Verde, Changos y Servicios llegan en las fases 6–7.
+    «Lo que viene» se arma en la app con reservas y publicaciones hasta que exista `/agenda` (fase 6).
+  - Las publicaciones de evento («¡Voy!») abren el detalle; la confirmación de asistencia llega en la fase 6.
+  - «Gestionar portada» no está en la app: el editor sigue en el panel web (M12).
+  - «Cargar ahora» inicia la carga por OCPP (RemoteStart); el escaneo del QR del cargador queda pendiente, por eso
+    no se muestra la nota «Simulación: …» del prototipo.
+  - El panel (admin v0.1) no tiene estaciones de moto (M-01/M-02 de la app); se listan los cargadores del
+    condominio para auto y moto, y la estimación usa la potencia del vehículo elegido.
+  - La residente de demostración es Carla Rivero (seed), no «Mariana».
+  - Se quitó «Informar un pago» con comprobante de Pagos: no está en el prototipo (el panel sigue conciliando).
+- **Ajustes tras las capturas**:
+  - Portada: la API ocultaba eventos y obras futuros porque en ellos `startsAt` es la fecha del evento; ahora se
+    anuncian antes (el prototipo sólo filtra por `show`). El carrusel muestra las 7 publicaciones.
+  - `Button` no parte el texto (`.btn{white-space:nowrap}`); `Sum` replica el grid de `.sum` (columna de valores
+    común y línea 1,45); `Opt` y descripciones de packs con la línea heredada del prototipo; insignia de kWh en dos filas.
+  - Reservar carga: «Tu cargador privado · garaje C-07» y ubicaciones del prototipo en el seed («Parqueo común · fila A»,
+    «Parqueo común · AC 22 kW»). El cargador preseleccionado es el primero libre, como en el prototipo.
+  - `compare-screens` inicia una carga real en EV-01 (simulador OCPP) antes de capturar «Cargar», para comparar `sesBig`.
+- **Verificación**: builds, 53 pruebas de la API, typecheck de la app, `smoke-test` 132/132 sobre base recién sembrada y
+  capturas `marco-app`, `pagos-app`, `cargar-app`, `packs-app`, `creserve-app` (claro y oscuro).
+  Diferencias que quedan, todas de datos o decisiones de arriba: nombre de la residente, montos, mes de la expensa,
+  EV-03 (existe en el panel), clima, accesos de fases 6–7 y el enlace de demostración «Gestionar portada».
+- **Pendiente** (fuera de la fase): proveedor real de pagos (QR interoperable / tarjeta) cuando se elija la entidad.

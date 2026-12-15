@@ -344,16 +344,36 @@ async function main() {
     }
   }
 
-  // Publicaciones del carrusel
-  if ((await prisma.announcement.count({ where: { condominiumId: cid } })) === 0) {
-    await prisma.announcement.createMany({
-      data: [
-        { condominiumId: cid, type: 'PAGO', title: 'Expensas de este mes', body: 'Emisión el día 5, vencimiento el 10. Pagá desde la app con QR o comprobante.', ctaLabel: 'Pagar', ctaAction: 'pay', sortOrder: 1 },
-        { condominiumId: cid, type: 'OBRA', title: 'Ampliación del techo solar', body: 'Instalación de nuevos paneles sobre el estacionamiento techado.', progress: 45, ctaLabel: 'Ver avance', ctaAction: 'detail', sortOrder: 2 },
-        { condominiumId: cid, type: 'ALQUILER', title: 'Salón de eventos disponible', body: 'Reservalo para tu cumpleaños o reunión familiar.', ctaLabel: 'Ver fechas', ctaAction: 'reserve', sortOrder: 3 },
-        { condominiumId: cid, type: 'EVENTO', title: 'Plantatón Verde Toborochi', body: 'Sábado 9:00 en el área verde norte. ¡Traé a los changos!', ctaLabel: 'Confirmo', ctaAction: 'interest', sortOrder: 4 },
-      ],
+  // ---------- Publicaciones del carrusel de la app (DEF_SLIDES del prototipo de la app) ----------
+  {
+    // Fechas del mes que viene, como la expensa de diciembre del prototipo (emisión 5, vence 10, recargo 16).
+    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const [ny, nm] = new Date().toLocaleDateString('en-CA', { timeZone: 'America/La_Paz' }).split('-').map(Number);
+    const next = nm % 12; // índice 0–11 del mes siguiente
+    const mes = MESES[next];
+    const m3 = mes.slice(0, 3);
+    const nextYear = nm === 12 ? ny + 1 : ny;
+    const at = (day: number, h = 12) => new Date(Date.UTC(nextYear, next, day, h + 4));
+    const salonId = areaIds.get('Salón de eventos')!;
+    const slides = [
+      { type: 'PAGO' as const, art: 'cal', title: `Expensa de ${mes}: pagá hasta el 10`, body: 'Se emite el viernes 5. Pagá por la app con QR, tarjeta o transferencia.', ctaLabel: 'Pagar ahorita', ctaAction: 'pay', dates: [{ label: `5 ${m3}`, text: 'Emisión' }, { label: `10 ${m3}`, text: 'Vence', hot: true }, { label: `16 ${m3}`, text: 'Recargo según reglamento' }] },
+      { type: 'ALQUILER' as const, art: 'salon', title: `Salón de eventos con fechas libres en ${mes}`, body: 'Bs 450 por turno · hasta 60 personas · pa’ la cena de fin de año de la familia.', ctaLabel: 'Ver fechas', ctaAction: `reserve:${salonId}` },
+      { type: 'OBRA' as const, art: 'solar', title: 'Ampliación del techo solar', body: `20 kWp nuevos sobre la galería de la churrasquera. Fin estimado: 15 de ${mes}.`, progress: 65, ctaAction: 'detail', details: ['Estructura metálica instalada', 'Montaje de paneles en curso', 'Conexión del inversor y pruebas'], responsible: 'ARQPLAN SOLAR O&M' },
+      { type: 'EVENTO' as const, art: 'navidad', title: 'Encendido del árbol navideño', body: `Sábado 12 de ${mes}, 19:00 · plaza de ingreso · traé tu cuñapé y tu buena onda.`, ctaLabel: '¡Voy!', ctaAction: 'event', startsAt: at(12, 19) },
+      { type: 'ALQUILER' as const, art: 'deposito', title: 'Depósito 2 en alquiler', body: `12 m² junto al parqueo común · Bs 250 al mes · libre desde el 1 de ${mes}.`, ctaLabel: 'Me interesa', ctaAction: 'interest' },
+      { type: 'OBRA' as const, art: 'bombas', title: 'Mantenimiento de bombas y tanque elevado', body: `Martes 8 de ${mes} · corte de agua de 09:00 a 13:00. Guardá agua la noche anterior.`, progress: 20, ctaAction: 'detail', details: ['Compra de repuestos lista', `Cambio de sellos y válvulas el 8 de ${mes}`, 'Limpieza y desinfección del tanque'], responsible: 'Hidrotec Oriente', startsAt: at(8, 9) },
+      { type: 'EVENTO' as const, art: 'plantaton', title: 'Plantatón: 20 tajibos nuevos', body: `Domingo 6 de ${mes}, 10:00 · borde del curichi · cada familia planta uno con sus changos.`, ctaLabel: '¡Voy!', ctaAction: 'event', startsAt: at(6, 10) },
+    ];
+    // Publicaciones de demostración de versiones anteriores del seed.
+    await prisma.announcement.deleteMany({
+      where: { condominiumId: cid, title: { in: ['Expensas de este mes', 'Salón de eventos disponible', 'Plantatón Verde Toborochi'] } },
     });
+    for (const [i, sl] of slides.entries()) {
+      const exists = await prisma.announcement.findFirst({ where: { condominiumId: cid, OR: [{ title: sl.title }, { art: sl.art }] } });
+      const data = { ...sl, sortOrder: i + 1, visible: true };
+      if (exists) await prisma.announcement.update({ where: { id: exists.id }, data });
+      else await prisma.announcement.create({ data: { ...data, condominiumId: cid } });
+    }
   }
 
   // ---------- SMART CHARGE ----------
@@ -369,25 +389,39 @@ async function main() {
       },
     });
   }
+  // Packs del prototipo de la app (PACKS): precio, descripción y color.
   const packs = [
-    { name: 'Pack Moto', description: '20 kWh para motos eléctricas', energyWh: 20_000, priceCents: 3_000, vehicleKind: 'MOTO' as const },
-    { name: 'Pack Auto', description: '100 kWh para autos', energyWh: 100_000, priceCents: 16_000 },
-    { name: 'Pack Mediodía Solar', description: '150 kWh utilizables de 10 a 15 h', energyWh: 150_000, priceCents: 21_000, validStartHour: 10, validEndHour: 15 },
-    { name: 'Pack Familia', description: '300 kWh para toda la familia', energyWh: 300_000, priceCents: 39_000 },
+    { name: 'Pack Moto', description: 'Pa’ la moto de todos los días, rinde como un mes', energyWh: 20_000, priceCents: 3_000, vehicleKind: 'MOTO' as const, color: '#cf3d84' },
+    { name: 'Pack Auto', description: 'Unas cuatro cargas completas de auto mediano', energyWh: 100_000, priceCents: 16_000, color: '#1d5bc9' },
+    { name: 'Pack Mediodía Solar', description: 'Cargá de 10:00 a 15:00, cuando el techo solar produce más', energyWh: 150_000, priceCents: 21_000, validStartHour: 10, validEndHour: 15, color: '#b88300' },
+    { name: 'Pack Familia', description: 'Auto y moto de la casa, todo el trimestre', energyWh: 300_000, priceCents: 39_000, color: '#18764a' },
   ];
   for (const p of packs) {
     const exists = await prisma.energyPack.findFirst({ where: { condominiumId: cid, name: p.name } });
-    if (!exists) await prisma.energyPack.create({ data: { ...p, condominiumId: cid } });
+    if (exists) await prisma.energyPack.update({ where: { id: exists.id }, data: { description: p.description, color: p.color } });
+    else await prisma.energyPack.create({ data: { ...p, condominiumId: cid } });
+  }
+
+  // Vehículos de la casa C-07 (S.veh del prototipo de la app).
+  for (const v of [
+    { kind: 'AUTO' as const, name: 'BYD Dolphin', plate: '3487KTR', batteryKwh: 45, maxKw: 7 },
+    { kind: 'MOTO' as const, name: 'Moto eléctrica urbana', plate: 'MOT-218', batteryKwh: 3.6, maxKw: 1.5 },
+  ]) {
+    await prisma.vehicle.upsert({
+      where: { unitId_plate: { unitId: c07.id, plate: v.plate } },
+      create: { ...v, unitId: c07.id, condominiumId: cid },
+      update: {},
+    });
   }
 
   // ---------- Movilidad eléctrica: los 6 cargadores del prototipo (o.ch) ----------
   const c21 = await prisma.unit.findUniqueOrThrow({ where: { condominiumId_code: { condominiumId: cid, code: 'C-21' } } });
   const chargers = [
     // EV-01 conserva el identificador OCPP del simulador (2 conectores).
-    { name: 'EV-01', chargePointId: 'TOBOROCHI-CP01', kw: 7, ownerUnitId: null as string | null, connectors: 2, spot: 'Estacionamiento de visitas' },
-    { name: 'EV-02', chargePointId: 'TOBOROCHI-EV02', kw: 7, ownerUnitId: null, connectors: 1, spot: 'Estacionamiento de visitas' },
-    { name: 'EV-03', chargePointId: 'TOBOROCHI-EV03', kw: 7, ownerUnitId: null, connectors: 1, spot: 'Estacionamiento de visitas' },
-    { name: 'EV-04', chargePointId: 'TOBOROCHI-EV04', kw: 22, ownerUnitId: null, connectors: 1, spot: 'Acceso principal' },
+    { name: 'EV-01', chargePointId: 'TOBOROCHI-CP01', kw: 7, ownerUnitId: null as string | null, connectors: 2, spot: 'Parqueo común · fila A' },
+    { name: 'EV-02', chargePointId: 'TOBOROCHI-EV02', kw: 7, ownerUnitId: null, connectors: 1, spot: 'Parqueo común · fila A' },
+    { name: 'EV-03', chargePointId: 'TOBOROCHI-EV03', kw: 7, ownerUnitId: null, connectors: 1, spot: 'Parqueo común · fila A' },
+    { name: 'EV-04', chargePointId: 'TOBOROCHI-EV04', kw: 22, ownerUnitId: null, connectors: 1, spot: 'Parqueo común · AC 22 kW' },
     { name: 'EV-05', chargePointId: 'TOBOROCHI-EV05', kw: 7, ownerUnitId: c07.id, connectors: 1, spot: 'Garaje C-07' },
     { name: 'EV-06', chargePointId: 'TOBOROCHI-EV06', kw: 7, ownerUnitId: c21.id, connectors: 1, spot: 'Garaje C-21' },
   ];
