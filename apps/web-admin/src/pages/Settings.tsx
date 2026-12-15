@@ -4,6 +4,7 @@ import { formatBs, LABELS, type Role } from '@condominio360/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Badge, ErrorBox, parseBs } from '../components/ui';
+import { GateAndServicesPanel } from './Community';
 
 const MODULE_INFO: Record<string, { name: string; desc: string }> = {
   CORE: { name: 'Núcleo condominio', desc: 'Unidades, finanzas, reservas, accesos, paquetería, mantenimiento.' },
@@ -66,6 +67,7 @@ export function SettingsPage() {
   });
 
   return (
+    <>
     <div className="grid2e">
       <div className="panel">
         <h2>Módulos del condominio</h2>
@@ -136,6 +138,8 @@ export function SettingsPage() {
         <div><button className="btn pri" disabled={addUser.isPending}>Agregar</button></div>
       </form>
     </div>
+    <GateAndServicesPanel />
+    </>
   );
 }
 

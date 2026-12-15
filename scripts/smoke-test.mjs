@@ -288,7 +288,7 @@ async function main() {
   const saOther = sa.user.memberships.find((m) => m.condominiumName !== 'Condominio Toborochi');
   check('superadministrador opera en otro condominio', (await call(sa.accessToken, 'GET', '/dashboard/summary', null, saOther.condominiumId)).status === 200);
 
-  await fase4(A, R, admin, sa, toborochi.condominiumId, other.condominiumId);
+  await fase4(A, R, admin, sa, toborochi.condominiumId, other.condominiumId, unitId);
 
   console.log(failures ? `\n${failures} verificación(es) fallaron` : '\nTodas las verificaciones pasaron');
   process.exit(failures ? 1 : 0);
@@ -384,7 +384,7 @@ async function fase2(A, R, residentUnitId) {
 }
 
 /** Fase 4: EMS (W7), Indicadores (W9) y Plataforma (W10). */
-async function fase4(A, R, admin, sa, tobId, motacuId) {
+async function fase4(A, R, admin, sa, tobId, motacuId, residentUnitId) {
   console.log('\nEnergía · EMS');
   const SA = (m, p, b, c = tobId) => call(sa.accessToken, m, p, b, c);
   const rules = await A('GET', '/energy/rules');
@@ -420,6 +420,75 @@ async function fase4(A, R, admin, sa, tobId, motacuId) {
   check('administración local sin comparación corporativa', (await A('GET', '/analytics/organization')).status === 403);
   const cmp = await SA('GET', '/analytics/organization');
   check('comparación entre condominios (perfil corporativo)', cmp.status === 200 && cmp.data.length === 3 && cmp.data.some((x) => x.shortName === 'Cupesí'), cmp.data);
+
+  console.log('\nApp: Reservar y Más (fase 6)');
+  const G = (() => { let tk; return async (m, p, b) => { tk ??= (await login('guardia@toborochi.bo')).accessToken; return call(tk, m, p, b, tobId); }; })();
+  const ag = await R('GET', '/agenda');
+  check('agenda del condominio', ag.status === 200 && ag.data.length >= 8 && ag.data.some((e) => e.kind === 'ASAMBLEA' && e.agendaItems.length === 4), ag.data?.length);
+  const act = ag.data.find((e) => e.kind === 'ACTIVIDAD' && !e.going);
+  const go = await R('POST', `/agenda/${act.id}/going`, { going: true });
+  check('¡Voy! agenda la actividad', go.status === 200 && go.data.going === true && go.data.goingCount >= 1, go.data);
+  await R('POST', `/agenda/${act.id}/going`, { going: false });
+  const aviso = ag.data.find((e) => e.kind === 'AVISO');
+  check('los avisos no llevan ¡Voy!', (await R('POST', `/agenda/${aviso.id}/going`, { going: true })).status === 400);
+  check('residente no publica en la agenda', (await R('POST', '/agenda', { kind: 'ACTIVIDAD', title: 'X', place: 'Y', startsAt: new Date().toISOString(), timeLabel: '10:00' })).status === 403);
+
+  const pr = await R('PUT', '/notifications/preferences', { paquetes: false });
+  check('avisos que querés recibir', pr.status === 200 && pr.data.paquetes === false && pr.data.pagos === true, pr.data);
+  const resUnit = { id: residentUnitId };
+  const before = (await R('GET', '/notifications')).data.length;
+  const pk = await G('POST', '/parcels', { unitId: resUnit.id, description: 'Caja chica · prueba' });
+  check('paquete con código de retiro', pk.status === 201 && /^P-\d{4}$/.test(pk.data.pickupCode), pk.data);
+  check('preferencia apagada: sin aviso de paquete', (await R('GET', '/notifications')).data.length === before);
+  await R('PUT', '/notifications/preferences', { paquetes: true });
+  const pu = await R('POST', `/parcels/${pk.data.id}/pickup`);
+  check('retiro con el código desde la app', pu.status === 201 && pu.data.status === 'DELIVERED', pu.data);
+  check('retiro repetido → 400', (await R('POST', `/parcels/${pk.data.id}/pickup`)).status === 400);
+
+  const dl = await R('POST', '/access/passes', { kind: 'DELIVERY', visitorName: 'Salteñería del barrio', validFrom: new Date().toISOString(), validUntil: new Date(Date.now() + 2 * 3_600_000).toISOString(), deliveryMode: 'puerta' });
+  check('autorizar delivery', dl.status === 201 && dl.data.kind === 'DELIVERY' && dl.data.deliveryMode === 'puerta', dl.data);
+
+  const areas6 = (await R('GET', '/common-areas')).data;
+  const churr = areas6.find((a) => a.name === 'Churrasquera');
+  const d6 = new Date(Date.now() - 4 * 3_600_000 + 20 * 86_400_000).toISOString().slice(0, 10);
+  const rv = await R('POST', '/reservations', { commonAreaId: churr.id, startsAt: new Date(`${d6}T18:00:00-04:00`).toISOString(), endsAt: new Date(`${d6}T23:00:00-04:00`).toISOString(), motive: 'Cumpleaños', guests: 15, honoree: 'Sofía, 8 años' });
+  check('reserva con pase pa’ invitados', rv.status === 201 && rv.data.status === 'APPROVED' && !!rv.data.passCode && rv.data.guests === 15, rv.data);
+  check('invitados por encima del cupo → 400', (await R('POST', '/reservations', { commonAreaId: churr.id, startsAt: new Date(`${d6}T11:00:00-04:00`).toISOString(), endsAt: new Date(`${d6}T16:00:00-04:00`).toISOString(), guests: 99 })).status === 400);
+  const bk = await R('GET', `/common-areas/${churr.id}/booked?month=${d6.slice(0, 7)}`);
+  check('calendario: turno ocupado', bk.status === 200 && bk.data.some((b) => b.date === d6 && b.slot === '18:00–23:00'), bk.data);
+  const vp = await G('POST', '/access/validate', { code: rv.data.passCode });
+  check('portería: pase de invitados fuera de turno', vp.status === 200 && vp.data.valid === false && /todavía no/.test(vp.data.message), vp.data);
+  const cn = await R('POST', `/reservations/${rv.data.id}/cancel`);
+  check('cancelar reserva anula el pase', cn.status === 201 && (await G('POST', '/access/validate', { code: rv.data.passCode })).data.message === 'Pase anulado por el residente');
+
+  const cat = await R('GET', '/services');
+  check('servicios pa’ tu casa', cat.status === 200 && cat.data.length === 6, cat.data?.length);
+  const lav = cat.data.find((x) => x.name.startsWith('Lavandería'));
+  const tomorrow = new Date(Date.now() - 4 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
+  const sr = await R('POST', '/services/requests', { serviceId: lav.id, date: tomorrow, time: '10:00', notes: 'dejar en portería' });
+  check('pedir un servicio', sr.status === 201 && sr.data.status === 'SOLICITADO', sr.data);
+  check('no se califica antes de confirmar', (await R('POST', `/services/requests/${sr.data.id}/rate`, { rating: 5 })).status === 400);
+  const sc = await A('PATCH', `/services/requests/${sr.data.id}`, { status: 'CONFIRMADO' });
+  check('administración confirma el pedido', sc.status === 200 && sc.data.status === 'CONFIRMADO');
+  const bal0 = (await R('GET', `/finance/statement/${resUnit.id}`)).data;
+  const rt = await R('POST', `/services/requests/${sr.data.id}/rate`, { rating: 5 });
+  const bal1 = (await R('GET', `/finance/statement/${resUnit.id}`)).data;
+  check('calificar carga el servicio a la cuenta', rt.status === 200 && rt.data.status === 'COMPLETADO' && rt.data.rating === 5 && bal1.balanceCents - bal0.balanceCents === lav.priceCents, { r: rt.data?.status, d: bal1?.balanceCents - bal0?.balanceCents });
+
+  const cams = await R('GET', '/security/cameras');
+  check('cámaras de áreas comunes (simuladas)', cams.status === 200 && cams.data.length === 5, cams.data?.length);
+  check('visualización registrada', (await R('POST', '/security/cameras/porteria/view')).status === 200);
+  const inc = await R('POST', '/security/incidents', { type: 'Persona sospechosa', detail: 'Merodeando el portón', cameraKey: 'porteria' });
+  check('reportar a seguridad', inc.status === 201 && inc.data.cameraName === 'Portería principal' && inc.data.status === 'ABIERTO', inc.data);
+  const gInc = await G('GET', '/security/incidents?status=ABIERTO');
+  check('portería ve el reporte', gInc.status === 200 && gInc.data.some((i) => i.id === inc.data.id));
+  const at = await G('POST', `/security/incidents/${inc.data.id}/attend`);
+  check('portería lo atiende', at.status === 200 && at.data.status === 'ATENDIDO');
+  check('residente no atiende reportes', (await R('POST', `/security/incidents/${inc.data.id}/attend`)).status === 403);
+  const cur = await R('GET', '/condominiums/current');
+  check('portería 24 horas en la configuración', cur.status === 200 && cur.data.settings.gateLabel === 'Interno 100', cur.data?.settings);
+  await R('POST', '/notifications/read-all');
+  check('notificaciones leídas al abrir', (await R('GET', '/notifications')).data.every((n) => n.readAt));
 
   console.log('\nPlataforma');
   check('administración local no accede a Plataforma', (await A('GET', '/platform/condominiums')).status === 403);

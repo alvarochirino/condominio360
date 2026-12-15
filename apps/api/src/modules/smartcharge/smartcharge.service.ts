@@ -1081,6 +1081,7 @@ export class SmartChargeService {
     this.realtime.toCondominium(c.condominiumId, RealtimeEvent.SESSION_UPDATED, toSession(full));
     if (full.userId) {
       await this.notifications.toUsers([full.userId], {
+        category: 'ev',
         condominiumId: c.condominiumId,
         title: '⚡ Carga iniciada',
         body: `${c.name} · conector ${dto.connectorId}. Te avisamos al ${full.targetSoc} %.`,
@@ -1119,6 +1120,7 @@ export class SmartChargeService {
         if (s.notify80) {
           const veh = s.vehicleKind === 'MOTO' ? 'moto' : 'auto';
           await this.notifications.toUsers([s.userId], {
+            category: 'ev',
             condominiumId: s.condominiumId,
             title: 'Tu vehículo llegó al 80 %',
             body: `¡Tu ${veh} llegó al 80 %! Es el punto más rápido: ${whToKwh(energyWh, 1)} kWh, ${formatBs(updated.costCents)}.`,
@@ -1211,6 +1213,7 @@ export class SmartChargeService {
     if (s.userId && s.notifyEnd) {
       const walletTxt = billedFromWalletWh > 0 ? ` (${whToKwh(billedFromWalletWh)} kWh de tu bolsa)` : '';
       await this.notifications.toUsers([s.userId], {
+        category: 'ev',
         condominiumId: s.condominiumId,
         title: '✅ Carga concluida',
         body: `${whToKwh(energyWh)} kWh · ${formatBs(full.costCents)}${walletTxt}. Liberá el espacio, por favor.`,
@@ -1250,6 +1253,7 @@ export class SmartChargeService {
       await this.ocpp.remoteStop(s.connector.charger.chargePointId, s.transactionId).catch(() => undefined);
       if (s.userId) {
         await this.notifications.toUsers([s.userId], {
+          category: 'ev',
           condominiumId: s.condominiumId,
           title: 'Carga detenida',
           body: `Se alcanzó la duración máxima de ${rules.maxSessionMinutes} min por sesión.`,
@@ -1288,6 +1292,7 @@ export class SmartChargeService {
       await this.prisma.chargerReservation.update({ where: { id: r.id }, data: { status: 'EXPIRED' } });
       if (r.ocppSent) await this.ocpp.cancelReservation(r.connector.charger.chargePointId, r.ocppReservationId).catch(() => undefined);
       await this.notifications.toUnit(r.unitId, {
+        category: 'ev',
         condominiumId: r.condominiumId,
         title: 'Reserva de carga vencida',
         body: `No se usó la reserva en ${r.connector.charger.name}. El cargador quedó libre.`,

@@ -228,9 +228,9 @@ async function main() {
 
   // ---------- Áreas comunes y reglamento por área (AREAS del prototipo) ----------
   const areas = [
-    { name: 'Piscina', maxPerSlot: 6, priceCents: 0, depositCents: 0, slots: ['08:00–12:00', '12:00–16:00', '16:00–20:00'], rules: 'Cupo de 6 reservas por turno; menores con adulto.' },
-    { name: 'Churrasquera', maxPerSlot: 1, priceCents: 15_000, depositCents: 20_000, slots: ['11:00–16:00', '18:00–23:00'], rules: 'Garantía devuelta tras inspección; ruido hasta 23:00.' },
-    { name: 'Salón de eventos', maxPerSlot: 1, priceCents: 45_000, depositCents: 50_000, slots: ['10:00–15:00', '18:00–00:00'], rules: 'Máximo 60 personas; limpieza incluida.', capacity: 60 },
+    { name: 'Piscina', maxPerSlot: 6, priceCents: 0, depositCents: 0, slots: ['08:00–12:00', '12:00–16:00', '16:00–20:00'], rules: 'Cupo de 6 reservas por turno; menores con adulto.', capacity: 10, description: 'Hasta 10 invitados; changos siempre con un adulto.' },
+    { name: 'Churrasquera', maxPerSlot: 1, priceCents: 15_000, depositCents: 20_000, slots: ['11:00–16:00', '18:00–23:00'], rules: 'Garantía devuelta tras inspección; ruido hasta 23:00.', capacity: 20, description: 'Parrilla, mesón y galería. Pa’ la churrasqueada del domingo.' },
+    { name: 'Salón de eventos', maxPerSlot: 1, priceCents: 45_000, depositCents: 50_000, slots: ['10:00–15:00', '18:00–00:00'], rules: 'Máximo 60 personas; limpieza incluida.', capacity: 60, description: 'Cocina equipada, 8 mesas, sonido y baños. Pa’l cumple como debe ser.' },
     { name: 'Cancha polifuncional', maxPerSlot: 1, priceCents: 4_000, depositCents: 0, slots: ['07:00–09:00', '17:00–19:00', '19:00–21:00'], rules: 'Iluminación nocturna incluida en la tarifa.' },
     { name: 'Gimnasio', maxPerSlot: 4, priceCents: 0, depositCents: 0, slots: ['06:00–09:00', '17:00–20:00', '20:00–22:00'], rules: 'Cupo de 4 por turno.' },
   ];
@@ -373,6 +373,63 @@ async function main() {
       const data = { ...sl, sortOrder: i + 1, visible: true };
       if (exists) await prisma.announcement.update({ where: { id: exists.id }, data });
       else await prisma.announcement.create({ data: { ...data, condominiumId: cid } });
+    }
+  }
+
+  // ---------- Fase 6: comunidad (prototipo app: pkgs, visits, events, SERV, services) ----------
+  {
+    const DAYF = 86_400_000;
+    const dayLP = (off: number) => new Date(nowMs - 4 * 3_600_000 + off * DAYF).toISOString().slice(0, 10);
+    const at = (off: number, hm: string) => new Date(`${dayLP(off)}T${hm}:00-04:00`);
+    // Paquetes de C-07 con su código de retiro.
+    if ((await prisma.parcel.count({ where: { unitId: c07.id, pickupCode: { not: null } } })) === 0) {
+      await prisma.parcel.create({ data: { condominiumId: cid, unitId: c07.id, carrier: 'Courier Express', description: 'Caja mediana · Courier Express', receivedById: guardia.id, receivedAt: atToday(9 * 60 + 12, 20), pickupCode: 'P-4821' } });
+      await prisma.parcel.create({ data: { condominiumId: cid, unitId: c07.id, carrier: 'DHL', description: 'Sobre · DHL', receivedById: guardia.id, receivedAt: at(-1, '17:40'), status: 'DELIVERED', deliveredAt: at(-1, '18:05'), deliveredTo: 'Carla Rivero', pickupCode: 'P-4790' } });
+    }
+    let pc = 5000;
+    for (const p of await prisma.parcel.findMany({ where: { condominiumId: cid, pickupCode: null } })) {
+      await prisma.parcel.update({ where: { id: p.id }, data: { pickupCode: `P-${pc++}` } });
+    }
+    // Visita autorizada de C-07.
+    if ((await prisma.accessPass.count({ where: { unitId: c07.id, visitorName: 'Lucía Antelo' } })) === 0) {
+      const from = at(0, '19:00');
+      await prisma.accessPass.create({ data: { condominiumId: cid, unitId: c07.id, createdById: residente.id, code: code(), kind: 'VISIT', visitorName: 'Lucía Antelo', validFrom: from, validUntil: new Date(from.getTime() + 6 * 3_600_000) } });
+    }
+    // Agenda del condominio (fechas relativas a hoy, como el prototipo respecto de su «hoy»).
+    if ((await prisma.communityEvent.count({ where: { condominiumId: cid } })) === 0) {
+      const evs: [number, string, string, string, 'ACTIVIDAD' | 'AVISO' | 'ASAMBLEA' | 'VERDE', boolean, string[]?][] = [
+        [1, '08:00', 'Yoga al aire libre', 'Parque central · traé tu matecito', 'ACTIVIDAD', true],
+        [1, '10:00–12:00', 'Fumigación de áreas verdes', 'Todo el condominio · dejá tus mascotas adentro', 'AVISO', false],
+        [2, '16:00', 'Torneo de fulbito interbloques', 'Cancha polifuncional', 'ACTIVIDAD', false],
+        [2, '09:00', 'Riego y cuidado de árboles con los changos', 'Sendero norte · guardianes del toborochi', 'VERDE', true],
+        [5, '19:30', 'Asamblea ordinaria de copropietarios', 'Salón de eventos y en línea', 'ASAMBLEA', false, ['Informe de gestión y estados financieros', 'Presupuesto 2027', 'Más paneles solares y cargadores para motos', 'Varios']],
+        [8, '09:00–13:00', 'Feria de emprendedores: cuñapé, masaco y más', 'Salón de eventos', 'ACTIVIDAD', false],
+        [11, '09:00–13:00', 'Corte programado de agua', 'Mantenimiento de bombas y tanque elevado', 'AVISO', false],
+        [9, '10:00', 'Plantatón: 20 tajibos nuevos', 'Borde del curichi · cada familia planta uno', 'VERDE', false],
+        [15, '19:00', 'Encendido del árbol navideño', 'Plaza de ingreso', 'ACTIVIDAD', false],
+        [22, '18:00', 'Cena navideña comunitaria', 'Salón de eventos', 'ACTIVIDAD', false],
+      ];
+      for (const [off, timeLabel, title, place, kind, going, agendaItems] of evs) {
+        const e = await prisma.communityEvent.create({ data: { condominiumId: cid, kind, title, place, timeLabel, startsAt: at(off, timeLabel.slice(0, 5)), agendaItems: agendaItems ?? [] } });
+        if (going) await prisma.eventAttendance.create({ data: { eventId: e.id, userId: residente.id } });
+      }
+    }
+    // Servicios pa’ tu casa (proveedores de ejemplo).
+    if ((await prisma.serviceCatalog.count({ where: { condominiumId: cid } })) === 0) {
+      const serv: [string, number, string, string, string][] = [
+        ['Lavandería con recojo', 3500, 'por bolsa de 5 kg', 'Lavandería Las Palmas', 'box'],
+        ['Limpieza de la casa', 12000, 'turno de 4 h', 'Hogar Limpio SC', 'home'],
+        ['Jardinería de patio', 9000, 'por visita', 'Verde Oriente', 'leaf'],
+        ['Lavado de auto en tu parqueo', 6000, 'por vehículo', 'AutoSpa Urubó', 'car'],
+        ['Electricista y plomero', 0, 'con cotización', 'ElectroSur Servicios', 'serv'],
+        ['Paseo y baño de mascotas', 3000, 'paseo de 45 min', 'Patitas Felices', 'visit'],
+      ];
+      for (const [i, [name, priceCents, unitLabel, provider, icon]] of serv.entries()) {
+        const it = await prisma.serviceCatalog.create({ data: { condominiumId: cid, name, priceCents, unitLabel, provider, icon, sortOrder: i } });
+        if (icon === 'car') {
+          await prisma.serviceRequest.create({ data: { condominiumId: cid, serviceId: it.id, unitId: c07.id, userId: residente.id, date: dayLP(0), time: '16:00', status: 'CONFIRMADO', priceCents } });
+        }
+      }
     }
   }
 

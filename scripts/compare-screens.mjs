@@ -330,6 +330,143 @@ const SCREENS = {
       await page.getByText('¿Cuándo?').first().waitFor({ timeout: 20000 });
     },
   },
+  'reservas-app': {
+    title: 'App residente · Reservá',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=reservas]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/reservations');
+      await page.getByText("Reservá").first().waitFor({ timeout: 20000 });
+    },
+  },
+  'reservar-app': {
+    title: 'App residente · Reservar un área',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=reservas]').click(); document.querySelector('[data-a=area][data-v=salon]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/reservations');
+      await page.getByText("Salón de eventos").first().waitFor({ timeout: 20000 });
+      await page.getByText('Salón de eventos').first().click();
+      await page.getByText('Elegí una fecha en el calendario.').first().waitFor({ timeout: 20000 });
+    },
+  },
+  'mas-app': {
+    title: 'App residente · Más',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/more');
+      await page.getByText("Portería 24 horas").first().waitFor({ timeout: 20000 });
+    },
+  },
+  'agenda-app': {
+    title: 'App residente · Agenda',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=agenda]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/agenda');
+      await page.getByText("Agenda del condominio").first().waitFor({ timeout: 20000 });
+    },
+  },
+  'servicios-app': {
+    title: 'App residente · Servicios',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=servicios]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/services');
+      await page.getByText("Mis pedidos").first().waitFor({ timeout: 20000 });
+    },
+  },
+  'paquetes-app': {
+    title: 'App residente · Paquetes y delivery',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=paquetes]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/(resident)/parcels');
+      await page.getByText("Autorizar un delivery").first().waitFor({ timeout: 20000 });
+    },
+  },
+  'visitas-app': {
+    title: 'App residente · Visitas',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=visitas]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/(resident)/visits');
+      await page.getByText("Autorizar una visita").first().waitFor({ timeout: 20000 });
+    },
+  },
+  'camaras-app': {
+    title: 'App residente · Cámaras',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=camaras]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/cameras');
+      await page.getByText("Portería principal").first().waitFor({ timeout: 20000 });
+    },
+  },
+  'perfil-app': {
+    title: 'App residente · Mi perfil',
+    viewports: ['movil'],
+    needsApp: true,
+    proto: async (page) => {
+      await page.goto(protoUrl('app-residente-v0.3.html'));
+      await page.evaluate(() => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=perfil]').click(); });
+      await settle(page);
+    },
+    impl: async (page) => {
+      await loginApp(page, RESIDENT_EMAIL);
+      await page.goto(APP_URL + '/perfil');
+      await page.getByText("Avisos que querés recibir").first().waitFor({ timeout: 20000 });
+    },
+  },
 };
 
 function serveStatic(dir, port) {

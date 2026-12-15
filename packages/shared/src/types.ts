@@ -75,6 +75,9 @@ export interface CondominiumSettings {
   lateFeePercent: number;
   graceDays: number;
   autoEmitExpensas: boolean;
+  /** Portería 24 horas (prototipo app «Interno 100»). */
+  gateLabel: string;
+  gatePhone: string | null;
 }
 
 export interface Condominium {
@@ -232,6 +235,11 @@ export interface Reservation {
   endsAt: ISODate;
   status: ReservationStatus;
   notes: string | null;
+  motive?: string | null;
+  guests?: number | null;
+  honoree?: string | null;
+  /** Código del pase pa’ los invitados. */
+  passCode?: string | null;
   /** Sólo en la respuesta de cancelación: penalización aplicada (cancelación con menos de 24 h). */
   penaltyCents?: number;
 }
@@ -245,6 +253,7 @@ export interface AccessPass {
   visitorName: string;
   visitorDocument: string | null;
   vehiclePlate: string | null;
+  deliveryMode?: string | null;
   validFrom: ISODate;
   validUntil: ISODate;
   maxUses: number;
@@ -286,6 +295,8 @@ export interface Parcel {
   receivedAt: ISODate;
   deliveredAt: ISODate | null;
   deliveredTo: string | null;
+  pickupCode?: string | null;
+  receivedByName?: string | null;
 }
 
 export interface MaintenanceTicket {
@@ -738,4 +749,72 @@ export interface EstimateResponse {
   centsPerKwh: number;
   tariffName: string;
   walletBalanceWh: number | null;
+}
+
+// ---------- Fase 6: comunidad (agenda, avisos, servicios, seguridad, cámaras) ----------
+
+export type EventKind = 'ACTIVIDAD' | 'AVISO' | 'ASAMBLEA' | 'VERDE';
+
+export interface CommunityEvent {
+  id: string;
+  kind: EventKind;
+  title: string;
+  place: string;
+  startsAt: ISODate;
+  timeLabel: string;
+  agendaItems: string[];
+  going: boolean;
+  goingCount: number;
+}
+
+export type NotificationCategory = 'pagos' | 'paquetes' | 'agenda' | 'ev' | 'verde' | 'seguridad';
+export type NotificationPrefs = Record<NotificationCategory, boolean>;
+
+export interface ServiceItem {
+  id: string;
+  name: string;
+  provider: string;
+  priceCents: number;
+  unitLabel: string;
+  icon: string;
+  active: boolean;
+}
+
+export type ServiceRequestStatus = 'SOLICITADO' | 'CONFIRMADO' | 'COMPLETADO' | 'CANCELADO';
+
+export interface ServiceRequest {
+  id: string;
+  serviceId: string;
+  serviceName: string;
+  provider: string;
+  icon: string;
+  unitCode: string;
+  date: string;
+  time: string;
+  notes: string | null;
+  status: ServiceRequestStatus;
+  priceCents: number;
+  rating: number | null;
+  createdAt: ISODate;
+}
+
+export interface SecurityIncident {
+  id: string;
+  type: string;
+  detail: string | null;
+  cameraKey: string | null;
+  cameraName: string | null;
+  unitCode: string | null;
+  reportedByName: string;
+  status: 'ABIERTO' | 'ATENDIDO';
+  createdAt: ISODate;
+  attendedAt: ISODate | null;
+}
+
+/** Cámara de área común (proveedor simulado detrás de `CameraProvider`). */
+export interface Camera {
+  key: string;
+  name: string;
+  zone: string;
+  live: boolean;
 }

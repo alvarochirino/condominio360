@@ -64,6 +64,8 @@ enum ChargeType {
   RESERVA
   EV_CHARGING
   ENERGY_PACK
+  /// Servicios pa’ tu casa (se paga al completar, a tu cuenta).
+  SERVICIO
 }
 
 enum ChargeStatus {
@@ -257,10 +259,13 @@ model Condominium {
   lateFeePercent     Float    @default(0)
   graceDays          Int      @default(5)
   autoEmitExpensas   Boolean  @default(false)
+  /// Portería 24 h (prototipo app «Interno 100»): etiqueta visible y número para llamar.
+  gateLabel          String   @default("Interno 100")
+  gatePhone          String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  organization        Organization         @relation(fields: [organizationId], references: [id])
+  organization        Organization             @relation(fields: [organizationId], references: [id])
   modules             CondominiumModule[]
   memberships         Membership[]
   units               Unit[]
@@ -289,6 +294,11 @@ model Condominium {
   chargerReservations ChargerReservation[]
   chargeSessions      ChargeSession[]
   vehicles            Vehicle[]
+  events              CommunityEvent[]
+  serviceCatalog      ServiceCatalog[]
+  serviceRequests     ServiceRequest[]
+  securityIncidents   SecurityIncident[]
+  notificationPrefs   NotificationPreference[]
 
   @@index([organizationId])
 }
@@ -324,17 +334,21 @@ model User {
   refreshTokens       RefreshToken[]
   deviceTokens        DeviceToken[]
   notifications       Notification[]
-  payments            Payment[]            @relation("PaymentCreatedBy")
-  confirmedPays       Payment[]            @relation("PaymentConfirmedBy")
+  payments            Payment[]                @relation("PaymentCreatedBy")
+  confirmedPays       Payment[]                @relation("PaymentConfirmedBy")
   reservations        Reservation[]
   accessPasses        AccessPass[]
   accessLogs          AccessLog[]
   parcelsReceived     Parcel[]
-  ticketsReported     MaintenanceTicket[]  @relation("TicketReporter")
-  ticketsAssigned     MaintenanceTicket[]  @relation("TicketAssignee")
+  ticketsReported     MaintenanceTicket[]      @relation("TicketReporter")
+  ticketsAssigned     MaintenanceTicket[]      @relation("TicketAssignee")
   auditLogs           AuditLog[]
   chargeSessions      ChargeSession[]
   chargerReservations ChargerReservation[]
+  eventAttendances    EventAttendance[]
+  notificationPrefs   NotificationPreference[]
+  serviceRequests     ServiceRequest[]
+  securityIncidents   SecurityIncident[]
 }
 
 model Membership {
@@ -406,6 +420,8 @@ model Unit {
   chargerReservations ChargerReservation[]
   privateChargers     Charger[]            @relation("PrivateChargers")
   vehicles            Vehicle[]
+  serviceRequests     ServiceRequest[]
+  securityIncidents   SecurityIncident[]
 
   @@unique([condominiumId, code])
 }
@@ -547,6 +563,12 @@ model Reservation {
   endsAt        DateTime
   status        ReservationStatus @default(PENDING)
   notes         String?
+  /// Motivo (Cumpleaños, Churrasqueada, Reunión familiar, Otro), invitados y homenajeado (prototipo `resDraft`).
+  motive        String?
+  guests        Int?
+  honoree       String?
+  /// Código del pase pa’ los invitados que valida portería (`respass`).
+  passCode      String?           @unique
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
@@ -569,6 +591,8 @@ model AccessPass {
   visitorName     String
   visitorDocument String?
   vehiclePlate    String?
+  /// Delivery: «porteria» (se deja en portería) o «puerta» (entra hasta la casa).
+  deliveryMode    String?
   validFrom       DateTime
   validUntil      DateTime
   maxUses         Int              @default(1)
@@ -613,6 +637,8 @@ model Parcel {
   receivedAt    DateTime     @default(now())
   deliveredAt   DateTime?
   deliveredTo   String?
+  /// Código que el residente muestra en portería pa’ retirar (`P-4821`).
+  pickupCode    String?      @unique
 
   condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
   unit        Unit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
@@ -1119,4 +1145,134 @@ model GridEvent {
   condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
 
   @@index([condominiumId, startedAt])
+}
+
+/// Agenda del condominio (prototipo app `S.events`): actividades, avisos, asambleas y verde.
+enum EventKind {
+  ACTIVIDAD
+  AVISO
+  ASAMBLEA
+  VERDE
+}
+
+model CommunityEvent {
+  id            String    @id @default(cuid())
+  condominiumId String
+  kind          EventKind
+  title         String
+  place         String
+  startsAt      DateTime
+  /// Horario como lo muestra el prototipo: «08:00» o «09:00–13:00».
+  timeLabel     String
+  /// Orden del día de la asamblea.
+  agendaItems   String[]  @default([])
+  createdAt     DateTime  @default(now())
+
+  condominium Condominium       @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  attendees   EventAttendance[]
+
+  @@index([condominiumId, startsAt])
+}
+
+/// «¡Voy!»: asistencia confirmada por un residente.
+model EventAttendance {
+  eventId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  event CommunityEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId])
+}
+
+/// «Avisos que querés recibir» (prototipo `S.prefs`). Sin fila = todo activado.
+model NotificationPreference {
+  userId        String
+  condominiumId String
+  pagos         Boolean  @default(true)
+  paquetes      Boolean  @default(true)
+  agenda        Boolean  @default(true)
+  ev            Boolean  @default(true)
+  verde         Boolean  @default(true)
+  seguridad     Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@id([userId, condominiumId])
+}
+
+/// Servicios pa’ tu casa habilitados por la administración (prototipo `SERV`).
+model ServiceCatalog {
+  id            String   @id @default(cuid())
+  condominiumId String
+  name          String
+  provider      String
+  /// 0 = con cotización.
+  priceCents    Int      @default(0)
+  unitLabel     String
+  icon          String   @default("serv")
+  active        Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  condominium Condominium      @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  requests    ServiceRequest[]
+}
+
+enum ServiceRequestStatus {
+  SOLICITADO
+  CONFIRMADO
+  COMPLETADO
+  CANCELADO
+}
+
+model ServiceRequest {
+  id            String               @id @default(cuid())
+  condominiumId String
+  serviceId     String
+  unitId        String
+  userId        String
+  date          String
+  time          String
+  notes         String?
+  status        ServiceRequestStatus @default(SOLICITADO)
+  priceCents    Int                  @default(0)
+  rating        Int?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  condominium Condominium    @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  service     ServiceCatalog @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  unit        Unit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  user        User           @relation(fields: [userId], references: [id])
+
+  @@index([condominiumId, status])
+}
+
+enum IncidentStatus {
+  ABIERTO
+  ATENDIDO
+}
+
+/// «Reportar a seguridad» desde la app (desde Cámaras); llega a portería y administración.
+model SecurityIncident {
+  id            String         @id @default(cuid())
+  condominiumId String
+  unitId        String?
+  reportedById  String
+  type          String
+  detail        String?
+  cameraKey     String?
+  status        IncidentStatus @default(ABIERTO)
+  createdAt     DateTime       @default(now())
+  attendedAt    DateTime?
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit        Unit?       @relation(fields: [unitId], references: [id])
+  reportedBy  User        @relation(fields: [reportedById], references: [id])
+
+  @@index([condominiumId, status])
 }

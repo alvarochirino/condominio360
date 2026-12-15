@@ -12,6 +12,7 @@ import { useAuth } from '../../src/auth';
 import { chargerKw, eta, sessionKw, sessionSoc, vehicleOf } from '../../src/ev';
 import { bs, dateLaPaz, dayNum, dur, fmt, kwh, laPaz, MON, monShort, timeLaPaz } from '../../src/format';
 import { Icon, type IconName } from '../../src/Icon';
+import { EventSheet, useEvChip } from '../../src/community';
 import { Box, CountBadge, DateBox, IconBtn, Item, Money, Mute, Page, Pill, Ring, Sec } from '../../src/kit';
 import { useSheet } from '../../src/pay';
 import { body, heading, tint, useTheme } from '../../src/theme';
@@ -240,6 +241,8 @@ export default function Home() {
   const packs = useQuery({ queryKey: ['packs'], queryFn: api.smartcharge.packs, enabled: ev });
   const tariff = useQuery({ queryKey: ['tariff'], queryFn: api.smartcharge.tariff, enabled: ev });
   const myRes = useQuery({ queryKey: ['reservations', 'mine'], queryFn: () => api.reservations.list({ mine: true }), enabled: hasModule('COMMUNITY') });
+  const agenda = useQuery({ queryKey: ['agenda'], queryFn: () => api.agenda.list() });
+  const evChip = useEvChip();
   const evRes = useQuery({ queryKey: ['ev-reservations'], queryFn: () => api.smartcharge.reservations({ mine: true }), enabled: ev });
 
   const first = me?.fullName.split(' ')[0] ?? '';
@@ -279,15 +282,15 @@ export default function Home() {
     ...(evRes.data ?? [])
       .filter((r) => r.status === 'BOOKED' && dateLaPaz(r.startsAt) >= today)
       .map((r) => ({ key: r.id, date: dateLaPaz(r.startsAt), title: `Carga de ${r.vehicleKind === 'MOTO' ? 'moto' : 'auto'} en ${r.chargerName ?? ''}`, sub: `${timeLaPaz(r.startsAt)} · Hasta ${r.targetSoc} %`, chip: ['Carga', tint(t.cyan, 15), t.cyan] as [string, string, string], onPress: () => router.navigate('/(resident)/charge') })),
-    ...(news.data ?? [])
-      .filter((a) => a.startsAt && dateLaPaz(a.startsAt) >= today)
-      .map((a) => ({
-        key: a.id,
-        date: dateLaPaz(a.startsAt!),
-        title: a.title,
-        sub: a.body,
-        chip: a.type === 'OBRA' || a.type === 'AVISO' ? (['Aviso', tint(t.sun, 20), t.waitInk] as [string, string, string]) : undefined,
-        onPress: () => sheet(<SlideSheet a={a} onClose={closeSheet} />),
+    ...(agenda.data ?? [])
+      .filter((e) => dateLaPaz(e.startsAt) >= today && (e.going || e.kind === 'AVISO'))
+      .map((e) => ({
+        key: e.id,
+        date: dateLaPaz(e.startsAt),
+        title: e.title,
+        sub: `${e.timeLabel} · ${e.place}`,
+        chip: evChip(e.kind, e.going),
+        onPress: () => sheet(<EventSheet e={e} />),
       })),
   ]
     .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
@@ -298,10 +301,13 @@ export default function Home() {
     ...(hasModule('COMMUNITY') ? [['reservas', 'cake', 'Reservar', '#cf3d84', () => router.navigate('/(resident)/reservations')] as [string, IconName, string, string, () => void]] : []),
     ...(hasModule('ACCESS')
       ? [
+          ['camaras', 'cam', 'Cámaras', '#1d5bc9', () => router.push('/(resident)/cameras')] as [string, IconName, string, string, () => void],
           ['paquetes', 'box', 'Paquetes', '#b88300', () => router.push('/(resident)/parcels'), pendPk] as [string, IconName, string, string, () => void, number],
-          ['visitas', 'visit', 'Visitas', '#5b4fc4', () => router.push('/(resident)/visits')] as [string, IconName, string, string, () => void],
         ]
       : []),
+    ['agenda', 'agenda', 'Agenda', '#3b4245', () => router.push('/(resident)/agenda')] as [string, IconName, string, string, () => void],
+    ...(hasModule('COMMUNITY') ? [['servicios', 'serv', 'Servicios', '#06839a', () => router.push('/(resident)/services')] as [string, IconName, string, string, () => void]] : []),
+    ...(hasModule('ACCESS') ? [['visitas', 'visit', 'Visitas', '#5b4fc4', () => router.push('/(resident)/visits')] as [string, IconName, string, string, () => void]] : []),
   ];
 
   return (

@@ -28,12 +28,12 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | M1 | Inicio | Saludo, carrusel administrado (`carHtml/carInit/carGo`, `slideArt/slidePic`), “Lo que viene”, sesión en curso mini (`evMini`), accesos | ✅ (fase 5; sin clima ni accesos de fases 6–7) | Ilustraciones y estilo exactos del carrusel; tarjeta “Cargá al mediodía con el sol del techo” |
 | M2 | Pagos | Estado de cuenta, desglose pendiente (`pendBreak`), **hoja de pago** (`paySheet`: QR interoperable, tarjeta, transferencia, billetera), “¡Listo, pagado!” | ✅ (fase 5; pasarela simulada) | Hoja de métodos idéntica; QR interoperable vía proveedor de pagos (interfaz + webhook ya existen) |
 | M3 | Cargar | “Cargá tu vehículo”, auto/moto, ¿Cuándo?, ¿Hasta cuánto?, ¿Cómo pagás?, estimación (`est`), sesión grande con anillo (`sesBig`, `ringSvg`), aviso “¡Ya está al 80 %!”, reservas de carga, Packs (`PACKS` con colores) | ✅ (fase 5) | Interfaz idéntica (anillo, chips, hojas); lógica ya implementada |
-| M4 | Reservar | Áreas con galería de fotos (`spacePic/spaceSvg`), días (`dayName`), franjas, pago de reserva, pase para invitados (`respass`), Mis reservas | 🟡 | Galería y estilo; pase QR de la reserva |
-| M5 | Más → Agenda | “Lo que viene” (expensas, reservas, eventos, obras) | ❌ | `GET /agenda` que combina fuentes |
-| M6 | Más → Avisos | “Avisos que querés recibir” (`pref`) | ❌ | Modelo `NotificationPreference`; filtrar envíos por categoría |
-| M7 | Más → Visitas y portería | Autorizar visita, **Autorizar delivery**, Retirar paquete, **Llamando a portería**, **Reportar a seguridad** | 🟡 | Tipo de pase `DELIVERY`; modelo `SecurityIncident`; llamada (enlace `tel:` a portería configurada) |
-| M8 | Más → Servicios y pedidos | Mis pedidos, solicitud de servicio (`svc/svcreq`), “¿Qué tal el servicio?” (calificación) | ❌ | Modelos `ServiceCatalog`, `ServiceRequest` con calificación |
-| M9 | Más → Cámaras | Escena de cámaras (`camScene`) | ❌ | Interfaz idéntica con proveedor simulado; integración NVR/streaming cifrado en fase posterior |
+| M4 | Reservar | Áreas con galería de fotos (`spacePic/spaceSvg`), días (`dayName`), franjas, pago de reserva, pase para invitados (`respass`), Mis reservas | ✅ | Galería y estilo; pase QR de la reserva |
+| M5 | Más → Agenda | “Lo que viene” (expensas, reservas, eventos, obras) | ✅ | `GET /agenda` que combina fuentes |
+| M6 | Más → Avisos | “Avisos que querés recibir” (`pref`) | ✅ | Modelo `NotificationPreference`; filtrar envíos por categoría |
+| M7 | Más → Visitas y portería | Autorizar visita, **Autorizar delivery**, Retirar paquete, **Llamando a portería**, **Reportar a seguridad** | ✅ | Tipo de pase `DELIVERY`; modelo `SecurityIncident`; llamada (enlace `tel:` a portería configurada) |
+| M8 | Más → Servicios y pedidos | Mis pedidos, solicitud de servicio (`svc/svcreq`), “¿Qué tal el servicio?” (calificación) | ✅ | Modelos `ServiceCatalog`, `ServiceRequest` con calificación |
+| M9 | Más → Cámaras | Escena de cámaras (`camScene`) | ✅ | Interfaz idéntica con proveedor simulado; integración NVR/streaming cifrado en fase posterior |
 | M10 | Verde Toborochi | Adoptá un árbol con tus changos, Cuidados de hoy, Cómo va creciendo (`treeArt`), Bitácora, Mes a mes (`treeTotal`), carnet | ❌ | Modelos `Tree`, `TreeAdoption`, `TreeCareLog`, `CarbonFactor`; texto: estimación, no crédito verificado |
 | M11 | Rincón de los changos | Videos (`vidScene`), Juegos (quiz, memoria, separación de residuos), Normas, Mis insignias, puntos (`addPts`) | ❌ | Modelos `KidsContent`, `KidsProgress`, `Badge`; consentimiento del adulto |
 | M12 | Portada (administración) | Editor de publicaciones (`adm`, `admed`, `admreset`) | ✅ en web | En la app sólo para rol administración, si se desea |
@@ -67,7 +67,7 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | 3 ✅ | W6 + W8 | Políticas EV y activos funcionando; OT por falla ligada a activo |
 | 4 ✅ | W7 (SMART ENERGY simulado) + W9 + W10 | EMS con curva, balance y reglas; comparación corporativa |
 | 5 ✅ | M0 + M1 + M2 + M3 | App: inicio, pagos y carga idénticos |
-| 6 | M4 + M5 + M6 + M7 + M8 + M9 | Reservas, agenda, avisos, portería, servicios, cámaras |
+| 6 ✅ | M4 + M5 + M6 + M7 + M8 + M9 | Reservas, agenda, avisos, portería, servicios, cámaras |
 | 7 | M10 + M11 | Verde Toborochi y Rincón de los changos con consentimiento |
 | 8 | Prueba E2E ampliada + revisión visual final | `smoke-test.mjs` cubre todo; 0 diferencias visibles |
 
@@ -275,3 +275,39 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
   Diferencias que quedan, todas de datos o decisiones de arriba: nombre de la residente, montos, mes de la expensa,
   EV-03 (existe en el panel), clima, accesos de fases 6–7 y el enlace de demostración «Gestionar portada».
 - **Pendiente** (fuera de la fase): proveedor real de pagos (QR interoperable / tarjeta) cuando se elija la entidad.
+
+### Fase 6 ✅ — App: reservas, agenda, avisos, portería, servicios y cámaras (rama `feat/fase-6-app-comunidad`)
+- **Migración** `20261218000000_fase6_app_comunidad`: `Condominium.gateLabel`/`gatePhone` (portería); `Reservation`
+  con motivo, invitados, homenajeado y `passCode`; `AccessPass.deliveryMode`; `Parcel.pickupCode`; `ChargeType.SERVICIO`;
+  modelos `CommunityEvent` + `EventAttendance`, `NotificationPreference`, `ServiceCatalog`, `ServiceRequest` (con
+  calificación) y `SecurityIncident`.
+- **API** (módulo `community`):
+  - `GET /agenda` («Lo que viene»), `POST /agenda/:id/going` (¡Voy! / Ya no voy; los avisos no llevan asistencia),
+    alta/edición/baja para la administración con aviso a residentes.
+  - `GET/PUT /notifications/preferences`: `NotificationsService` filtra cada envío por categoría
+    (pagos, paquetes, agenda, ev, verde, seguridad). `POST /notifications/read-all`.
+  - Reservas: `GET /common-areas/:id/booked?month=`; con invitados se crea un pase de acceso (QR) ligado a la reserva,
+    que se activa al aprobarse y se revoca al cancelarse. Invitados por encima del aforo → 400.
+  - Portería: pase `DELIVERY` con modo (portería / hasta la puerta); `POST /parcels/:id/pickup` (retiro con código
+    `P-####`); teléfono de portería configurable; `POST /security/incidents` avisa a GUARDIA y ADMINISTRADOR.
+  - Servicios: catálogo, pedidos (franjas 08–18 h), confirmación de administración y calificación, que genera el
+    cargo `SERVICIO` en la cuenta de la unidad.
+  - Cámaras: `CameraProvider` → `SimulatedCameraProvider` (**simulado**, 5 escenas `camScene`); cada visualización se
+    audita. Integración NVR/streaming cifrado en fase posterior.
+- **App**: Reservar (galería `spaceSvg`, calendario con ocupación, franjas, motivo/invitados, pago y pase QR), Mis
+  reservas, Más, Agenda, Servicios (pedido y calificación), Paquetes y delivery, Visitas, Llamando a portería,
+  Reportar a seguridad, Cámaras y cámara en vivo, Mi perfil con «Avisos que querés recibir». «Lo que viene» de Inicio
+  usa `/agenda`.
+- **Web**: paneles de Agenda (en Publicaciones), Seguridad e incidentes (en Accesos) y Portería + catálogo y pedidos
+  de servicios (en Configuración).
+- **Seed**: áreas con descripción y aforo del prototipo, agenda de 10 eventos, 6 servicios, pedido confirmado,
+  paquetes P-4821/P-4790 y visita de Lucía Antelo para C-07.
+- **Decisiones**:
+  - Verde Toborochi y Rincón de los changos (accesos, filas de Más y «Changos registrados» del perfil) llegan en la fase 7.
+  - La casilla «Agregar fotos reales del espacio» no está en la app: las fotos se cargan desde el panel web.
+  - «Simular retiro en portería» llama al endpoint real de retiro del residente.
+  - El prototipo admin no tiene vistas de agenda/servicios/incidentes: se agregaron como paneles dentro de páginas
+    existentes, con los mismos componentes del panel.
+  - Los selectores del prototipo se muestran como chips (no hay `<select>` nativo en la app).
+  - «Cerrar sesión» al pie de Mi perfil (necesario en la app real; el prototipo no tiene sesión).
+

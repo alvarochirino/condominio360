@@ -39,6 +39,12 @@ import type {
   Wallet,
   PaymentCheckout,
   Vehicle,
+  CommunityEvent,
+  NotificationPrefs,
+  ServiceItem,
+  ServiceRequest,
+  SecurityIncident,
+  Camera,
 } from './types';
 import type {
   AccessPassInput,
@@ -249,6 +255,8 @@ export function createApiClient(opts: ApiClientOptions) {
       create: (b: ReservationInput & { unitId?: string }) => post<Reservation>('/reservations', b),
       setStatus: (id: string, status: 'APPROVED' | 'REJECTED') => patch<Reservation>(`/reservations/${id}/status`, { status }),
       cancel: (id: string) => post<Reservation>(`/reservations/${id}/cancel`),
+      /** Turnos ocupados de un área por día (calendario libre / un turno / lleno). */
+      booked: (commonAreaId: string, month: string) => get<{ date: string; slot: string }[]>(`/common-areas/${commonAreaId}/booked`, { month }),
     },
     access: {
       passes: (q?: { mine?: boolean; status?: string }) => get<AccessPass[]>('/access/passes', q),
@@ -262,6 +270,8 @@ export function createApiClient(opts: ApiClientOptions) {
       list: (q?: { status?: string; mine?: boolean }) => get<Parcel[]>('/parcels', q),
       create: (b: { unitId: string; description: string; carrier?: string; recipientName?: string }) => post<Parcel>('/parcels', b),
       deliver: (id: string, deliveredTo?: string) => post<Parcel>(`/parcels/${id}/deliver`, { deliveredTo }),
+      /** Retiro con el código de la app (prototipo «Simular retiro en portería»). */
+      pickup: (id: string) => post<Parcel>(`/parcels/${id}/pickup`),
     },
     maintenance: {
       list: (q?: { status?: string; mine?: boolean }) => get<MaintenanceTicket[]>('/maintenance/tickets', q),
@@ -280,8 +290,34 @@ export function createApiClient(opts: ApiClientOptions) {
       remove: (id: string) => del<void>(`/announcements/${id}`),
       interest: (id: string) => post<{ ok: true }>(`/announcements/${id}/interest`),
     },
+    agenda: {
+      list: (q?: { from?: string; all?: boolean }) => get<CommunityEvent[]>('/agenda', q),
+      going: (id: string, going: boolean) => post<CommunityEvent>(`/agenda/${id}/going`, { going }),
+      create: (b: Partial<CommunityEvent>) => post<CommunityEvent>('/agenda', b),
+      update: (id: string, b: Partial<CommunityEvent>) => patch<CommunityEvent>(`/agenda/${id}`, b),
+      remove: (id: string) => del<void>(`/agenda/${id}`),
+    },
+    services: {
+      catalog: (all = false) => get<ServiceItem[]>('/services', { all }),
+      createItem: (b: Partial<ServiceItem>) => post<ServiceItem>('/services', b),
+      updateItem: (id: string, b: Partial<ServiceItem>) => patch<ServiceItem>(`/services/${id}`, b),
+      requests: (q?: { mine?: boolean; status?: string }) => get<ServiceRequest[]>('/services/requests', q),
+      request: (b: { serviceId: string; date: string; time: string; notes?: string; unitId?: string }) => post<ServiceRequest>('/services/requests', b),
+      setStatus: (id: string, status: 'CONFIRMADO' | 'CANCELADO') => patch<ServiceRequest>(`/services/requests/${id}`, { status }),
+      rate: (id: string, rating: number) => post<ServiceRequest>(`/services/requests/${id}/rate`, { rating }),
+    },
+    security: {
+      incidents: (q?: { status?: string }) => get<SecurityIncident[]>('/security/incidents', q),
+      report: (b: { type: string; detail?: string; cameraKey?: string }) => post<SecurityIncident>('/security/incidents', b),
+      attend: (id: string) => post<SecurityIncident>(`/security/incidents/${id}/attend`),
+      cameras: () => get<Camera[]>('/security/cameras'),
+      viewCamera: (key: string) => post<{ ok: true }>(`/security/cameras/${key}/view`),
+    },
     notifications: {
       list: () => get<AppNotification[]>('/notifications'),
+      prefs: () => get<NotificationPrefs>('/notifications/preferences'),
+      setPrefs: (b: Partial<NotificationPrefs>) => put<NotificationPrefs>('/notifications/preferences', b),
+      readAll: () => post('/notifications/read-all'),
       markRead: (id: string) => post(`/notifications/${id}/read`),
       registerDevice: (token: string, platform: 'ios' | 'android' | 'web') => post('/notifications/devices', { token, platform }),
     },

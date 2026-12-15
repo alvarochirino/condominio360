@@ -41,6 +41,7 @@ export const accessPassSchema = z.object({
   validFrom: z.string().datetime(),
   validUntil: z.string().datetime(),
   maxUses: z.number().int().min(1).max(20).default(1),
+  deliveryMode: z.enum(['porteria', 'puerta']).optional(),
 });
 export type AccessPassInput = z.infer<typeof accessPassSchema>;
 
@@ -49,6 +50,9 @@ export const reservationSchema = z.object({
   startsAt: z.string().datetime(),
   endsAt: z.string().datetime(),
   notes: z.string().max(500).optional(),
+  motive: z.string().max(40).optional(),
+  guests: z.number().int().min(1).max(500).optional(),
+  honoree: z.string().max(80).optional(),
 });
 export type ReservationInput = z.infer<typeof reservationSchema>;
 

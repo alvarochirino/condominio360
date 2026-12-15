@@ -12,8 +12,7 @@ import {
   IsString,
   Max,
   Min,
-  ValidateNested,
-} from 'class-validator';
+  ValidateNested, MaxLength } from 'class-validator';
 import type { Condominium } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
 import type { AuthUser, RequestContext } from '../../common/context';
@@ -39,6 +38,8 @@ export function toCondominium(c: CondoWithModules): Condominium {
       lateFeePercent: c.lateFeePercent,
       graceDays: c.graceDays,
       autoEmitExpensas: c.autoEmitExpensas,
+      gateLabel: c.gateLabel,
+      gatePhone: c.gatePhone,
     },
     modules: Object.values(ModuleKey).map((key) => ({
       key,
@@ -58,6 +59,8 @@ class SettingsDto {
   @IsOptional() @IsNumber() @Min(0) @Max(100) lateFeePercent?: number;
   @IsOptional() @IsInt() @Min(0) @Max(60) graceDays?: number;
   @IsOptional() @IsBoolean() autoEmitExpensas?: boolean;
+  @IsOptional() @IsString() @MaxLength(40) gateLabel?: string;
+  @IsOptional() @IsString() @MaxLength(30) gatePhone?: string;
   @IsOptional() @IsString() name?: string;
   @IsOptional() @IsString() address?: string;
   @IsOptional() @IsString() logoUrl?: string;

@@ -10,7 +10,12 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 
-const include = { unit: { select: { code: true } } } satisfies Prisma.ParcelInclude;
+const include = { unit: { select: { code: true } }, receivedBy: { select: { fullName: true } } } satisfies Prisma.ParcelInclude;
+
+/** Código de retiro corto (prototipo `P-4821`). */
+function pickupCode() {
+  return 'P-' + String(1000 + Math.floor(Math.random() * 9000));
+}
 function toParcel(p: Prisma.ParcelGetPayload<{ include: typeof include }>): Parcel {
   return {
     id: p.id,
@@ -23,6 +28,8 @@ function toParcel(p: Prisma.ParcelGetPayload<{ include: typeof include }>): Parc
     receivedAt: p.receivedAt.toISOString(),
     deliveredAt: p.deliveredAt?.toISOString() ?? null,
     deliveredTo: p.deliveredTo,
+    pickupCode: p.pickupCode,
+    receivedByName: p.receivedBy?.fullName ?? null,
   };
 }
 
@@ -71,12 +78,13 @@ export class ParcelsController {
     const unit = await this.prisma.unit.findFirst({ where: { id: dto.unitId, condominiumId: ctx.condominiumId } });
     if (!unit) throw new NotFoundException('Unidad no encontrada');
     const p = await this.prisma.parcel.create({
-      data: { ...dto, condominiumId: ctx.condominiumId, receivedById: ctx.userId },
+      data: { ...dto, condominiumId: ctx.condominiumId, receivedById: ctx.userId, pickupCode: await this.freeCode() },
       include,
     });
     const dtoOut = toParcel(p);
     this.realtime.toCondominium(ctx.condominiumId, RealtimeEvent.PARCEL_RECEIVED, dtoOut);
     await this.notifications.toUnit(unit.id, {
+      category: 'paquetes',
       condominiumId: ctx.condominiumId,
       title: 'Tenés un paquete en portería',
       body: `${dto.carrier ? dto.carrier + ': ' : ''}${dto.description}`,
@@ -99,6 +107,34 @@ export class ParcelsController {
     });
     await this.audit.log(ctx, 'PARCEL_DELIVERED', 'Parcel', id, { to: dto.deliveredTo });
     return toParcel(updated);
+  }
+
+  /**
+   * Retiro desde la app (prototipo «Simular retiro en portería»): el residente muestra su código y confirma
+   * el retiro de un paquete de su unidad. Queda auditado como retirado por el residente.
+   */
+  @Post(':id/pickup')
+  async pickup(@Ctx() ctx: RequestContext, @Param('id') id: string) {
+    const p = await this.prisma.parcel.findFirst({ where: { id, condominiumId: ctx.condominiumId } });
+    if (!p) throw new NotFoundException();
+    ctx.assertUnitAccess(p.unitId);
+    if (p.status === 'DELIVERED') throw new BadRequestException('El paquete ya fue entregado');
+    const me = await this.prisma.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { fullName: true } });
+    const updated = await this.prisma.parcel.update({
+      where: { id },
+      data: { status: 'DELIVERED', deliveredAt: new Date(), deliveredTo: me.fullName },
+      include,
+    });
+    await this.audit.log(ctx, 'PARCEL_PICKED_UP', 'Parcel', id, { code: p.pickupCode });
+    return toParcel(updated);
+  }
+
+  private async freeCode() {
+    for (let i = 0; i < 20; i++) {
+      const c = pickupCode();
+      if (!(await this.prisma.parcel.findUnique({ where: { pickupCode: c } }))) return c;
+    }
+    return 'P-' + Date.now().toString().slice(-6);
   }
 }
 

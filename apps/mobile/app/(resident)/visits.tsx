@@ -1,84 +1,108 @@
 import { useState } from 'react';
-import { Share, View } from 'react-native';
-import QRCode from 'react-native-qrcode-svg';
+import { Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 import type { AccessPass } from '@condominio360/shared';
 import { api } from '../../src/api';
-import { Badge, Button, Card, Chip, ErrorText, Field, fmtDate, fmtTime, H2, P, Row, Screen } from '../../src/ui';
+import { useAuth } from '../../src/auth';
+import { Pick, SheetTitle } from '../../src/community';
+import { dateLaPaz, laPaz, timeLaPaz } from '../../src/format';
+import { Hdr, Ico, Item, Mute, Page, Pill, QrBox } from '../../src/kit';
+import { useSheet } from '../../src/pay';
+import { heading, tint, useTheme } from '../../src/theme';
+import { Button, ErrorText, Field, useToast } from '../../src/ui';
 
-const VALIDITY = [
-  ['Hoy', 0],
-  ['24 h', 24],
-  ['Fin de semana', 72],
-] as const;
+const hours = (p: AccessPass) => Math.round((new Date(p.validUntil).getTime() - new Date(p.validFrom).getTime()) / 3_600_000);
+const whenTxt = (p: AccessPass) => `${dateLaPaz(p.validFrom) === laPaz().date ? 'Hoy' : 'Mañana'} ${timeLaPaz(p.validFrom)}`;
+const ST: Record<string, string> = { ACTIVE: 'Autorizada', USED: 'Ingresó', EXPIRED: 'Vencida', REVOKED: 'Anulada' };
 
-export default function Visits() {
+/** Hoja `vqr`: QR del pase y «Copiar pa’ compartir». */
+function PassQr({ p }: { p: AccessPass }) {
+  const toast = useToast();
+  const { closeSheet } = useSheet();
+  const { membership } = useAuth();
+  return (
+    <View>
+      <SheetTitle>{p.visitorName}</SheetTitle>
+      <Mute>{`Visita · ${whenTxt(p)} · vigencia ${hours(p)} h`}</Mute>
+      <QrBox value={p.code} />
+      <Text style={[heading(18, 800), { textAlign: 'center' }]}>{p.code}</Text>
+      <View style={{ marginTop: 12 }}>
+        <Button
+          block
+          title="Copiar pa’ compartir"
+          onPress={() =>
+            void Clipboard.setStringAsync(`Tu ingreso a ${membership?.condominiumName ?? ''} (casa ${membership?.units[0]?.code ?? ''}) está autorizado. Código: ${p.code}`).then(() => toast('Copiado.', 'check'))
+          }
+        />
+      </View>
+      <View style={{ marginTop: 8 }}>
+        <Button block variant="soft" title="Cerrar" onPress={closeSheet} />
+      </View>
+    </View>
+  );
+}
+
+/** Hoja `visit` → `visitok`. */
+function VisitSheet() {
   const qc = useQueryClient();
-  const passes = useQuery({ queryKey: ['passes', 'mine'], queryFn: () => api.access.passes({ mine: true }) });
-  const [name, setName] = useState('');
+  const toast = useToast();
+  const { sheet } = useSheet();
+  const [n, setN] = useState('');
   const [plate, setPlate] = useState('');
-  const [hours, setHours] = useState<number>(0);
-  const [shown, setShown] = useState<AccessPass | null>(null);
-
-  const create = useMutation({
+  const [w, setW] = useState<'Hoy' | 'Mañana'>('Hoy');
+  const [v, setV] = useState<'2 h' | '6 h' | '24 h'>('6 h');
+  const gen = useMutation({
     mutationFn: () => {
-      const from = new Date();
-      const until = new Date();
-      if (hours === 0) until.setHours(23, 59, 0, 0);
-      else until.setTime(from.getTime() + hours * 3_600_000);
-      return api.access.createPass({ visitorName: name, vehiclePlate: plate || undefined, validFrom: from.toISOString(), validUntil: until.toISOString(), maxUses: hours > 24 ? 6 : 2 });
+      const now = new Date();
+      const from = w === 'Hoy' ? now : new Date(`${new Date(now.getTime() - 4 * 3_600_000 + 86_400_000).toISOString().slice(0, 10)}T00:00:00-04:00`);
+      return api.access.createPass({ kind: 'VISIT', visitorName: n.trim(), vehiclePlate: plate.trim() || undefined, validFrom: from.toISOString(), validUntil: new Date(from.getTime() + parseInt(v, 10) * 3_600_000).toISOString(), maxUses: 1 });
     },
     onSuccess: (p) => {
-      setShown(p);
-      setName('');
-      setPlate('');
       void qc.invalidateQueries({ queryKey: ['passes'] });
+      sheet(<PassQr p={p} />);
     },
   });
-  const revoke = useMutation({ mutationFn: (id: string) => api.access.revokePass(id), onSuccess: () => qc.invalidateQueries({ queryKey: ['passes'] }) });
-
   return (
-    <Screen title="Visitas" subtitle="Pases QR para tus invitados" onRefresh={() => void passes.refetch()} refreshing={passes.isFetching}>
-      {shown && (
-        <Card tone="primary" style={{ alignItems: 'center' }}>
-          <H2>Pase para {shown.visitorName}</H2>
-          <View style={{ backgroundColor: '#fff', padding: 14, borderRadius: 14 }}>
-            <QRCode value={shown.code} size={200} />
-          </View>
-          <P bold>{shown.code}</P>
-          <P muted>Válido hasta {fmtDate(shown.validUntil)} {fmtTime(shown.validUntil)}</P>
-          <Button title="Compartir por WhatsApp" onPress={() => void Share.share({ message: `Tu pase de ingreso al condominio: ${shown.code}\nMostrá este código en portería. Válido hasta ${fmtDate(shown.validUntil)} ${fmtTime(shown.validUntil)}.` })} />
-          <Button small variant="secondary" title="Cerrar" onPress={() => setShown(null)} />
-        </Card>
-      )}
+    <View>
+      <SheetTitle>Autorizar visita</SheetTitle>
+      <View style={{ gap: 12, marginTop: 12 }}>
+        <Field label="Nombre" value={n} onChangeText={setN} placeholder="Nombre y apellido" />
+        <Field label="Placa (opcional)" value={plate} onChangeText={(x) => setPlate(x.toUpperCase())} placeholder="1234ABC" autoCapitalize="characters" />
+        <Pick label="Cuándo" value={w} options={['Hoy', 'Mañana'] as const} onChange={setW} />
+        <Pick label="Vigencia" value={v} options={['2 h', '6 h', '24 h'] as const} onChange={setV} />
+        {gen.error ? <ErrorText error={gen.error} /> : null}
+        <Button block title="Generar código QR" loading={gen.isPending} onPress={() => (n.trim().length >= 2 ? gen.mutate() : toast('Poné el nombre de tu visita.', 'alert'))} />
+      </View>
+    </View>
+  );
+}
 
-      <Card>
-        <H2>Nuevo pase</H2>
-        <Field label="Nombre de la visita" value={name} onChangeText={setName} />
-        <Field label="Placa del vehículo (opcional)" value={plate} onChangeText={setPlate} autoCapitalize="characters" />
-        <Row gap={8} wrap>
-          {VALIDITY.map(([label, h]) => <Chip key={label} label={label} active={hours === h} onPress={() => setHours(h)} />)}
-        </Row>
-        <ErrorText error={create.error} />
-        <Button title="Generar QR" disabled={name.length < 2} loading={create.isPending} onPress={() => create.mutate()} />
-      </Card>
-
-      <H2>Mis pases</H2>
-      {passes.data?.map((p) => (
-        <Card key={p.id}>
-          <Row gap={10}>
-            <P bold>{p.visitorName}</P>
-            <Badge tone={p.status === 'ACTIVE' ? 'ok' : p.status === 'USED' ? 'info' : undefined} label={p.status === 'ACTIVE' ? 'Activo' : p.status === 'USED' ? 'Usado' : p.status === 'REVOKED' ? 'Anulado' : 'Vencido'} />
-          </Row>
-          <P muted>{fmtDate(p.validFrom)} → {fmtDate(p.validUntil)} {fmtTime(p.validUntil)} · usos {p.uses}/{p.maxUses}</P>
-          {p.status === 'ACTIVE' && (
-            <Row gap={8}>
-              <Button small variant="secondary" title="Ver QR" onPress={() => setShown(p)} />
-              <Button small variant="danger" title="Anular" onPress={() => revoke.mutate(p.id)} />
-            </Row>
-          )}
-        </Card>
-      ))}
-    </Screen>
+/** Visitas (prototipo `P.visitas`). */
+export default function Visits() {
+  const t = useTheme();
+  const { sheet } = useSheet();
+  const passes = useQuery({ queryKey: ['passes', 'mine'], queryFn: () => api.access.passes({ mine: true }) });
+  const list = (passes.data ?? []).filter((p) => p.kind === 'VISIT' && !p.visitorName.startsWith('Invitados ·'));
+  return (
+    <Page>
+      <Hdr title="Visitas" />
+      <View style={{ marginHorizontal: 16 }}>
+        <Button block title="Autorizar una visita" onPress={() => sheet(<VisitSheet />)} />
+      </View>
+      <View style={{ gap: 10, marginHorizontal: 16, marginTop: 12 }}>
+        {list.map((p) => (
+          <Item
+            key={p.id}
+            lead={<Ico icon="qr" color={t.cyan} />}
+            title={p.visitorName}
+            sub={`Visita · ${whenTxt(p)} · vigencia ${hours(p)} h`}
+            end={<Pill label={ST[p.status] ?? p.status} bg={tint(t.cyan, 15)} color={t.cyan} />}
+            onPress={() => sheet(<PassQr p={p} />)}
+          />
+        ))}
+      </View>
+      <View style={{ height: 24 }} />
+    </Page>
   );
 }

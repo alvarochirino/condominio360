@@ -54,6 +54,7 @@ export const ChargeType = {
   RESERVA: 'RESERVA',
   EV_CHARGING: 'EV_CHARGING',
   ENERGY_PACK: 'ENERGY_PACK',
+  SERVICIO: 'SERVICIO',
 } as const;
 export type ChargeType = (typeof ChargeType)[keyof typeof ChargeType];
 
@@ -208,6 +209,7 @@ export const LABELS = {
     RESERVA: 'Reserva de área',
     EV_CHARGING: 'Carga de vehículo',
     ENERGY_PACK: 'Pack de energía',
+    SERVICIO: 'Servicio',
   } satisfies Record<ChargeType, string>,
   connectorStatus: {
     AVAILABLE: 'Libre',

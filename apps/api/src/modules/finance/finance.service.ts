@@ -162,6 +162,7 @@ export class FinanceService {
         created++;
         await this.applyCredit(u.id);
         await this.notifications.toUnit(u.id, {
+          category: 'pagos',
           condominiumId,
           title: 'Nueva expensa emitida',
           body: `Expensa ${periodLabel(period)}: ${formatBs(amount)}. Vence el ${dueDate.toISOString().slice(0, 10)}.`,
@@ -247,6 +248,7 @@ export class FinanceService {
     await this.applyCredit(p.unitId);
     await this.audit.log(actor, 'PAYMENT_CONFIRMED', 'Payment', p.id, { amountCents: p.amountCents });
     await this.notifications.toUnit(p.unitId, {
+      category: 'pagos',
       condominiumId: p.condominiumId,
       title: 'Pago confirmado',
       body: `Recibimos tu pago de ${formatBs(p.amountCents)}. ¡Gracias!`,
@@ -269,6 +271,7 @@ export class FinanceService {
     });
     await this.audit.log(ctx, 'PAYMENT_REJECTED', 'Payment', p.id, { reason });
     await this.notifications.toUnit(p.unitId, {
+      category: 'pagos',
       condominiumId: p.condominiumId,
       title: 'Pago observado',
       body: `Tu pago de ${formatBs(p.amountCents)} fue observado: ${reason}`,
@@ -427,6 +430,7 @@ export class FinanceService {
       if (s.amountCents <= 0) continue;
       await this.applyCredit(s.unitId);
       await this.notifications.toUnit(s.unitId, {
+        category: 'pagos',
         condominiumId: ctx.condominiumId,
         title: 'Cuota extraordinaria',
         body: `${concept}: ${formatBs(s.amountCents)}. Vence el ${dueDate.toISOString().slice(0, 10)}.`,
@@ -622,6 +626,7 @@ export class FinanceService {
           },
         });
         await this.notifications.toUnit(ch.unitId, {
+          category: 'pagos',
           condominiumId: c.id,
           title: 'Recargo por mora',
           body: `Se aplicó un recargo de ${formatBs(fee)} por ${ch.description}.`,

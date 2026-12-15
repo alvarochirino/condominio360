@@ -133,7 +133,7 @@ export default function ResidentTabs() {
         <Tabs.Screen name="reservations" options={{ title: 'Reservar', tabBarIcon: ({ color }) => <Icon name="cal" color={color} /> }} />
         <Tabs.Screen name="more" options={{ title: 'Más', tabBarBadge: badge || undefined, tabBarIcon: ({ color }) => <Icon name="more" color={color} /> }} />
         {/* Pantallas apiladas (push) del prototipo: sin botón en la barra. */}
-        {['pagar', 'packs', 'creserve', 'visits', 'parcels', 'maintenance', 'notifications'].map((n) => (
+        {['pagar', 'packs', 'creserve', 'reservar', 'agenda', 'services', 'visits', 'parcels', 'cameras', 'cam', 'perfil', 'maintenance', 'notifications'].map((n) => (
           <Tabs.Screen key={n} name={n} options={{ href: null }} />
         ))}
       </Tabs>

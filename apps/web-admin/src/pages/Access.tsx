@@ -4,6 +4,7 @@ import { LABELS, type AccessPass, type AccessPassKind } from '@condominio360/sha
 import { api } from '../api';
 import { QrSvg } from '../components/QrSvg';
 import { ErrorBox, useToast } from '../components/ui';
+import { SecurityPanel } from './Community';
 import { hhmm, localDate } from '../lib/format';
 import { unitLabel } from '../lib/units';
 
@@ -277,6 +278,7 @@ export function AccessPage() {
           </table>
         </div>
       </section>
+      <SecurityPanel />
     </>
   );
 }

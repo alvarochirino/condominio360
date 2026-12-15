@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Module, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AccessDirection, AccessPassKind, AccessPassStatus, Prisma } from '@prisma/client';
-import { IsDateString, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsDateString, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, IsIn } from 'class-validator';
 import { randomBytes } from 'crypto';
 import { RealtimeEvent, type AccessPass, type AccessValidation, type AccessVisit } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
@@ -22,6 +22,7 @@ function toPass(p: Prisma.AccessPassGetPayload<{ include: typeof include }>): Ac
     visitorName: p.visitorName,
     visitorDocument: p.visitorDocument,
     vehiclePlate: p.vehiclePlate,
+    deliveryMode: p.deliveryMode,
     validFrom: p.validFrom.toISOString(),
     validUntil: p.validUntil.toISOString(),
     maxUses: p.maxUses,
@@ -31,7 +32,7 @@ function toPass(p: Prisma.AccessPassGetPayload<{ include: typeof include }>): Ac
 }
 
 /** Código legible para QR, sin caracteres ambiguos. */
-function newCode() {
+export function newCode() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const bytes = randomBytes(10);
   return 'C360-' + Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
@@ -46,6 +47,7 @@ class CreatePassDto {
   @IsDateString() validFrom: string;
   @IsDateString() validUntil: string;
   @IsOptional() @IsInt() @Min(1) @Max(20) maxUses?: number;
+  @IsOptional() @IsIn(['porteria', 'puerta']) deliveryMode?: string;
 }
 
 class ValidateDto {
@@ -102,6 +104,7 @@ export class AccessController {
         visitorName: dto.visitorName,
         visitorDocument: dto.visitorDocument,
         vehiclePlate: dto.vehiclePlate?.toUpperCase(),
+        deliveryMode: dto.kind === 'DELIVERY' ? (dto.deliveryMode ?? 'porteria') : null,
         validFrom,
         validUntil,
         maxUses: dto.maxUses ?? 1,
@@ -183,6 +186,7 @@ export class AccessController {
     this.realtime.toCondominium(ctx.condominiumId, RealtimeEvent.ACCESS_VALIDATED, result);
     if (direction === 'IN') {
       await this.notifications.toUnit(p.unitId, {
+        category: 'seguridad',
         condominiumId: ctx.condominiumId,
         title: 'Tu visita llegó',
         body: `${p.visitorName} ingresó al condominio.`,
