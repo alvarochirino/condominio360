@@ -80,7 +80,7 @@ export default function Quiz() {
                 accessibilityRole="button"
                 disabled={sel !== null}
                 onPress={() => answer(k)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: right ? t.green : wrong ? t.red : t.line, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: t.card }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: right ? t.green : wrong ? t.red : t.line, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 14, backgroundColor: t.card }}
               >
                 {chip('plain', 'ABC'[k])}
                 <Text style={[body(15, 700), { color: t.ink, flex: 1 }]}>{o}</Text>

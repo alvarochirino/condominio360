@@ -9,13 +9,15 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | POST | `/auth/login` | público | Inicia sesión → tokens + perfil con membresías |
 | POST | `/auth/refresh` | público | Renueva tokens (rotación del refresh token) |
 | POST | `/auth/logout` | público | Revoca el refresh token |
+| POST | `/auth/change-password` | autenticado | Cambio de contraseña (revoca las sesiones abiertas) |
 | GET | `/auth/me` | autenticado | Perfil, condominios, roles, módulos y unidades |
 | GET | `/condominiums` · `/condominiums/current` | autenticado | Condominios accesibles / activo |
 | PATCH | `/condominiums/current/modules` | administración | Activa o desactiva un módulo del condominio activo |
 | PATCH | `/condominiums/current/settings` | administración | Presupuesto, vencimiento, mora, emisión automática |
-| GET/POST | `/users` | administración | Personal del condominio y alta con contraseña temporal |
+| GET/POST | `/users` · PATCH `/users/memberships/:id` | administración | Personal del condominio, alta con contraseña temporal y habilitar/deshabilitar membresía |
+| GET/POST | `/organizations` · POST `/condominiums` | SUPER_ADMIN / ORG_ADMIN | Organizaciones y alta de condominios |
 | GET | `/units` · `/units/mine` · `/units/:id` | personal / residente | Unidades con saldo; `GET /units` agrega `inMora` (debe períodos anteriores al activo) |
-| POST | `/units` · `/units/:id/residents` | administración | Alta de unidad y vinculación de residentes |
+| POST | `/units` · `/units/:id/residents` · `/units/:id/residents/:residentId/end` | administración | Alta de unidad, vinculación y baja de residentes |
 | GET | `/finance/charges` · `/finance/payments` | todos (filtrado) | Cargos y pagos |
 | POST | `/finance/charges` · `/finance/charges/emit-monthly` | finanzas | Cargo manual / emisión de expensas (`budgetCents` opcional actualiza el presupuesto; prorrateo exacto por coeficiente) |
 | POST | `/finance/charges/extraordinary` | finanzas | Cuota extraordinaria `{concept, totalCents}` prorrateada por coeficiente entre todas las unidades (suma exacta) |
@@ -23,18 +25,27 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | POST | `/finance/payments/reconcile` | finanzas | Concilia (confirma) los pagos pendientes indicados `{ids}` |
 | GET | `/finance/statement/:unitId` | dueño de la unidad / personal | Estado de cuenta |
 | POST | `/finance/payments` | residente / finanzas | Informar pago: QR, transferencia, billetera electrónica (`EWALLET`); efectivo/tarjeta sólo personal |
+| POST | `/finance/payments/checkout` · `/finance/payments/:id/check` | residente | Pago en línea con el proveedor (**simulado**): QR, tarjeta, transferencia o billetera; `check` consulta el estado |
 | POST | `/finance/payments/:id/confirm` · `/reject` | finanzas | Confirmación con imputación automática |
 | POST | `/finance/webhooks/:provider` | firma HMAC | Confirmación automática de pagos QR |
+| GET | `/common-areas/:id/booked?date` | autenticado | Turnos ocupados de un área en un día |
+| PATCH | `/common-areas/:id` | administración | Edición parcial del área |
 | GET/POST | `/common-areas` | todos / administración | Áreas comunes con reglamento (`rules`), garantía (`depositCents`), turnos (`slots`) y cupo por turno (`maxPerSlot`) |
 | GET/POST | `/reservations` · PATCH `/reservations/:id/status` · POST `/:id/cancel` | — | Reservas. La administración reserva a nombre de una unidad (`unitId`) y queda aprobada. Cancelar con menos de 24 h aplica 50 % de penalización (`penaltyCents`) |
 | GET/POST | `/access/passes` · POST `/access/passes/:id/revoke` | residente / administración | Pases QR con tipo (`kind`: VISIT, DELIVERY, PROVIDER, MOVING) |
 | POST | `/access/validate` · GET `/access/logs` | guardia / administración | Validación en portería (ingreso y salida) y bitácora |
 | GET | `/access/visits` | guardia / administración | Registro de visitas: estado autorizada / dentro / salió según la bitácora |
 | GET/POST | `/parcels` · POST `/parcels/:id/deliver` | guardia / residente | Paquetería (`deliveredTo` opcional al entregar) |
+| POST | `/parcels/:id/pickup` | residente | Aviso «paso a retirar» a portería |
 | GET/POST/PATCH | `/maintenance/tickets` | todos (filtrados por unidad para residentes) | Tickets y órdenes de trabajo. Administración crea órdenes vinculadas a activos; cerrarlas actualiza el mantenimiento del activo |
 | GET | `/maintenance/assets` | ORG_ADMIN, ADMINISTRADOR, TECNICO, CONTADOR | Inventario por condominio, ubicación, estado y próxima fecha de mantenimiento |
 | GET/POST/PATCH/DELETE | `/announcements` · POST `/:id/interest` | administración / residente | Carrusel |
-| GET | `/notifications` · POST `/:id/read` · POST `/devices` | autenticado | Bandeja y token push |
+| GET | `/notifications` · POST `/:id/read` · `/read-all` · `/devices` | autenticado | Bandeja, marcar leídas y token push |
+| GET/PUT | `/notifications/preferences` | autenticado | Preferencias de aviso por categoría |
+| GET/POST/PATCH/DELETE | `/agenda` · POST `/agenda/:id/going` | todos / administración | Agenda del condominio y «voy» |
+| GET/POST/PATCH | `/services` · `/services/requests` · PATCH `/requests/:id` · POST `/requests/:id/rate` | residente / administración | Servicios a domicilio: catálogo, solicitudes, confirmación y calificación |
+| GET | `/security/cameras` · POST `/security/cameras/:key/view` | residente / personal | Cámaras (proveedor **simulado**); cada vista se audita |
+| GET/POST | `/security/incidents` · POST `/incidents/:id/attend` | residente / guardia | Reportes de seguridad y atención por portería |
 | POST · GET | `/files` · `/files/:id` | autenticado / público por id | Imágenes y comprobantes |
 | GET | `/dashboard/summary` · `/audit` | personal | Indicadores (incluye cargadores en falla) y auditoría |
 | GET | `/dashboard/feed` | personal | Novedades del día: auditoría + avisos al personal + sesiones EV |
@@ -49,6 +60,20 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | PUT | `/platform/condominiums/:id/modules/:key` | ORG_ADMIN, SUPER_ADMIN | Activa o desactiva un módulo `{enabled}`; 409 sin infraestructura (Energía sin FV, Movilidad EV sin cargadores) |
 | GET | `/platform/audit?limit` | ORG_ADMIN, SUPER_ADMIN | Auditoría de la organización `{total, items}` |
 
+## Verde Toborochi y Rincón de los changos
+
+| Método | Ruta | Roles | Descripción |
+|---|---|---|---|
+| GET | `/green` | autenticado | Captura **estimada** (no es crédito de carbono verificado), por área, por mes y solar evitado |
+| GET | `/green/trees/:id` | autenticado | Ficha del árbol con mediciones y bitácora |
+| POST | `/green/trees/:id/adopt` · `/care` · `/measure` · `/photo` | residente con chango registrado | Adopción, cuidados (regar una vez por día), altura y foto |
+| GET/PUT | `/green/species` | personal / administración | Factores de captura por especie (de ejemplo, configurables) |
+| GET/POST/PATCH | `/green/admin/trees` | administración | Alta, edición y baja de árboles |
+| GET/POST/DELETE | `/kids/profiles` | residente | Changos con consentimiento del adulto (`consent: true`, 6–17 años); DELETE revoca |
+| GET | `/kids` · PUT `/kids/mode` | residente con consentimiento | Inicio del Rincón (el quiz llega sin respuesta) y modo changuitos/jóvenes |
+| POST | `/kids/quiz/:id/answer` · `/kids/award` | residente con consentimiento | Respuesta validada en el servidor y puntos por video, basura y memoria |
+| GET/POST/PATCH | `/kids/content` | administración | Videos, preguntas y normas |
+
 Módulos: COMMUNITY (reservas), PAY (finanzas), ACCESS (accesos y paquetería), FACILITY (mantenimiento), ANALYTICS,
 SMART_ENERGY y SMART_CHARGE. Con el módulo desactivado, sus rutas responden 403.
 
@@ -57,6 +82,8 @@ SMART_ENERGY y SMART_CHARGE. Con el módulo desactivado, sus rutas responden 403
 | Método | Ruta | Descripción |
 |---|---|---|
 | GET/POST | `/smartcharge/chargers` | Cargadores y conectores con estado en vivo / alta |
+| GET | `/smartcharge/vehicles` · `/smartcharge/connectors/:id/booked` | Vehículos de la unidad y turnos ocupados de un conector |
+| PATCH | `/smartcharge/sessions/:id` | Ajuste de una sesión activa (prioridad / objetivo) |
 | POST | `/smartcharge/chargers/:id/command` | `RESET`, `ENABLE`, `DISABLE` |
 | GET/PUT | `/smartcharge/policy` | personal / ORG_ADMIN, ADMINISTRADOR | Tarifa EV, duración máxima, tolerancia de reserva, ocupación, sesiones máximas por unidad y parámetros EMS |
 | POST | `/smartcharge/chargers/:id/fault` · `/repair` | ORG_ADMIN, ADMINISTRADOR, TECNICO | Falla manual / reparación; la falla abre una OT sobre el activo del cargador |

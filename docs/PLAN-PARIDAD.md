@@ -69,7 +69,7 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | 5 ✅ | M0 + M1 + M2 + M3 | App: inicio, pagos y carga idénticos |
 | 6 ✅ | M4 + M5 + M6 + M7 + M8 + M9 | Reservas, agenda, avisos, portería, servicios, cámaras |
 | 7 ✅ | M10 + M11 | Verde Toborochi y Rincón de los changos con consentimiento |
-| 8 | Prueba E2E ampliada + revisión visual final | `smoke-test.mjs` cubre todo; 0 diferencias visibles |
+| 8 ✅ | Prueba E2E ampliada + revisión visual final | `smoke-test.mjs` cubre todo; 0 diferencias visibles |
 
 ## E. Registro de fases
 
@@ -340,3 +340,23 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
     registrado, el Rincón muestra el formulario de consentimiento en lugar del contenido.
   - Las lecturas agregadas mensuales (intervalo > 60 min) no entran en los cálculos diarios del EMS.
   - Las escenas animadas se muestran estáticas en la app (sin las animaciones CSS del prototipo).
+
+### Fase 8 — Prueba E2E ampliada y revisión visual final ✅
+
+- **`scripts/smoke-test.mjs`** cubre todas las fases: **248 verificaciones** contra la API, el gateway OCPP y el
+  cargador simulado. La sección «Cobertura completa» suma salud, perfil, organizaciones y condominios (alta),
+  usuarios (alta, cambio de contraseña, cierre de sesión, membresía deshabilitada → 403 y rehabilitada), unidades y
+  residentes (alta y baja), cargo manual, rechazo de pago, webhook firmado (firma inválida → 401, válida confirma),
+  archivos (subida y descarga), foto de árbol, alta de cargador, comando `ENABLE`, falla/reparación, packs, tarifa,
+  edición de publicaciones, áreas, servicios y agenda, aprobación de reserva, lectura de avisos, dispositivos,
+  revocación de pases y módulos/ajustes del condominio. Las rutas `/internal/ocpp/*` se recorren con el simulador.
+  `login()` respeta el límite de 10 intentos por minuto (espera y reintenta ante un 429; el límite no se relajó).
+- **`scripts/compare-screens.mjs`**: se agregaron Pagar, Notificaciones, Cámara, Video, Quiz y Separá la basura.
+  Se capturan **35 pantallas** (web en escritorio y móvil, app en 390×844), en claro y en oscuro, sin errores.
+  Las diferencias que quedan son de datos reales (hora, montos, novedades) y de los controles propios del
+  prototipo (selector de perfil y reloj simulado), que no forman parte del producto.
+- **Correcciones**:
+  - `PATCH /common-areas/:id` exigía `name` (usaba el DTO de alta): ahora usa `UpdateAreaDto` con todos los
+    campos opcionales y se audita (`AREA_UPDATED`).
+  - Quiz: alto de las opciones igual al prototipo.
+- **Documentación**: README (funcionalidades y verificación), `docs/API.md` (rutas de las fases 5 a 7) y este plan.

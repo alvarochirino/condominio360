@@ -59,6 +59,21 @@ class CreateAreaDto {
   @IsOptional() @IsArray() @Matches(SLOT, { each: true }) slots?: string[];
   @IsOptional() @IsInt() @Min(1) maxPerSlot?: number;
 }
+/** Edición parcial: todos los campos opcionales. */
+class UpdateAreaDto {
+  @IsOptional() @IsString() @MaxLength(80) name?: string;
+  @IsOptional() @IsString() description?: string;
+  @IsOptional() @IsInt() @Min(1) capacity?: number;
+  @IsOptional() @IsInt() @Min(0) priceCents?: number;
+  @IsOptional() @IsBoolean() requiresApproval?: boolean;
+  @IsOptional() @Matches(/^\d{2}:\d{2}$/) openTime?: string;
+  @IsOptional() @Matches(/^\d{2}:\d{2}$/) closeTime?: string;
+  @IsOptional() @IsArray() @IsString({ each: true }) photos?: string[];
+  @IsOptional() @IsString() @MaxLength(500) rules?: string;
+  @IsOptional() @IsInt() @Min(0) depositCents?: number;
+  @IsOptional() @IsArray() @Matches(SLOT, { each: true }) slots?: string[];
+  @IsOptional() @IsInt() @Min(1) maxPerSlot?: number;
+}
 
 class CreateReservationDto {
   @IsString() commonAreaId: string;
@@ -133,9 +148,10 @@ export class ReservationsController {
 
   @Roles('ORG_ADMIN', 'ADMINISTRADOR')
   @Patch('common-areas/:id')
-  async updateArea(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() dto: CreateAreaDto) {
+  async updateArea(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() dto: UpdateAreaDto) {
     const r = await this.prisma.commonArea.updateMany({ where: { id, condominiumId: ctx.condominiumId }, data: dto });
     if (!r.count) throw new NotFoundException();
+    await this.audit.log(ctx, 'AREA_UPDATED', 'CommonArea', id, { ...dto });
     return this.prisma.commonArea.findUnique({ where: { id } });
   }
 

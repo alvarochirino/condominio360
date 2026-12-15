@@ -9,6 +9,7 @@
  * reservas, accesos QR, paquetería, mantenimiento, publicaciones y una carga completa SMART CHARGE.
  */
 import { readFileSync } from 'node:fs';
+import { createHmac } from 'node:crypto';
 
 const API = process.env.API_URL ?? 'http://localhost:3000/api/v1';
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo2026!';
@@ -73,8 +74,13 @@ async function internal(method, path, body) {
   return { status: res.status, data };
 }
 
-async function login(email) {
-  const r = await call(null, 'POST', '/auth/login', { email, password: PASSWORD });
+async function login(email, password = PASSWORD) {
+  let r = await call(null, 'POST', '/auth/login', { email, password });
+  // El login tiene límite de 10 intentos por minuto: si se alcanza, se espera la ventana (no se relaja la seguridad).
+  if (r.status === 429) {
+    await new Promise((ok) => setTimeout(ok, 61_000));
+    r = await call(null, 'POST', '/auth/login', { email, password });
+  }
   if (r.status !== 200) throw new Error(`login ${email}: ${r.status} ${JSON.stringify(r.data)}`);
   return r.data;
 }
@@ -578,6 +584,106 @@ async function fase4(A, R, admin, sa, tobId, motacuId, residentUnitId) {
   await SA('PUT', `/platform/condominiums/${mot.id}/modules/PAY`, { enabled: true });
   const au = await SA('GET', '/platform/audit?limit=5');
   check('auditoría de la organización', au.status === 200 && au.data.total > 0 && au.data.items.length <= 5 && au.data.items.some((x) => x.condominiumName === 'Motacú'), au.data?.items?.slice?.(0, 3));
+
+  // ---------------- Fase 8: cobertura de todos los endpoints restantes ----------------
+  console.log('\nCobertura completa (fase 8)');
+  {
+  check('salud del servicio', (await call(null, 'GET', '/health')).status === 200);
+  const me = await A('GET', '/auth/me');
+  check('perfil propio', me.status === 200 && me.data.email === 'admin@toborochi.bo', me.data?.email);
+  check('condominios y organizaciones visibles', (await A('GET', '/condominiums')).status === 200 && (await SA('GET', '/organizations')).status === 200);
+  check('auditoría del condominio', (await A('GET', '/audit')).status === 200);
+  check('curva del EMS', (await A('GET', '/energy/curve')).status === 200);
+  for (const p of ['/finance/charges', '/reservations', '/services/requests', '/smartcharge/reservations', '/smartcharge/sessions', '/smartcharge/tariff', '/users', '/access/passes', '/access/logs', '/green/admin/trees', '/kids/content'])
+    check(`listado ${p}`, (await A('GET', p)).status === 200);
+  check('mis unidades y preferencias', (await R('GET', '/units/mine')).data?.[0]?.code === 'C-07' && (await R('GET', '/notifications/preferences')).status === 200);
+
+  // Usuarios: alta, contraseña, sesión y baja de acceso.
+  const mail = `smoke${Date.now()}@toborochi.bo`;
+  const nu = await A('POST', '/users', { email: mail, fullName: 'Usuario de prueba', role: 'CONTADOR', password: 'Prueba2026!' });
+  check('alta de usuario con rol', nu.status === 201, nu.data);
+  const nuLogin = await login(mail, 'Prueba2026!');
+  const NU = (m, p, b) => call(nuLogin.accessToken, m, p, b, tobId);
+  check('cambio de contraseña', (await NU('POST', '/auth/change-password', { currentPassword: 'Prueba2026!', newPassword: 'Nueva2026!x' })).status < 300 && !!(await login(mail, 'Nueva2026!x')).accessToken);
+  check('cerrar sesión invalida el refresh', (await NU('POST', '/auth/logout', { refreshToken: nuLogin.refreshToken })).status < 300 && (await call(null, 'POST', '/auth/refresh', { refreshToken: nuLogin.refreshToken })).status === 401);
+  const mem = (await A('GET', '/users')).data.find((u) => u.email === mail);
+  const mid = mem?.membershipId;
+  check('deshabilitar acceso', (await A('PATCH', `/users/memberships/${mid}`, { active: false })).status === 200 && (await NU('GET', '/finance/summary')).status === 403, mem);
+  check('rehabilitar acceso', (await A('PATCH', `/users/memberships/${mid}`, { active: true })).status === 200 && (await NU('GET', '/finance/summary')).status === 200);
+
+  // Unidades y residentes.
+  const zu = await A('POST', '/units', { code: `Z-${String(Date.now()).slice(-4)}`, coefficient: 0.001 });
+  check('alta de unidad', zu.status === 201 && (await A('GET', `/units/${zu.data.id}`)).data.code === zu.data.code, zu.data);
+  const zr = await A('POST', `/units/${zu.data.id}/residents`, { email: `res${Date.now()}@toborochi.bo`, fullName: 'Inquilina de prueba', type: 'TENANT', password: 'Prueba2026!' });
+  check('alta de residente', zr.status === 201, zr.data);
+  const zrId = zr.data.residents?.find((r) => r.fullName === 'Inquilina de prueba')?.id;
+  check('fin de residencia', (await A('POST', `/units/${zu.data.id}/residents/${zrId}/end`)).status < 300);
+
+  // Cargos, rechazo y webhook firmado de la pasarela.
+  const ch = await A('POST', '/finance/charges', { unitId: zu.data.id, type: 'MULTA', description: 'Multa de prueba', amountCents: 5000, dueDate: new Date(Date.now() + 7 * 86_400_000).toISOString() });
+  check('cargo manual', ch.status === 201 && (await A('GET', `/finance/charges?unitId=${zu.data.id}`)).data.some((c) => c.description === 'Multa de prueba'), ch.data);
+  const tp = await R('POST', '/finance/payments', { amountCents: 1234, method: 'TRANSFER', reference: 'SMOKE-RECHAZO' });
+  check('rechazar pago con motivo', (await A('POST', `/finance/payments/${tp.data.id}/reject`, { reason: 'Comprobante ilegible' })).status < 300, tp.data);
+  const co2 = await R('POST', '/finance/payments/checkout', { amountCents: 777, method: 'QR', concept: 'Pago de prueba' });
+  const ref = co2.data.payment.reference;
+  const hook = JSON.stringify({ reference: ref, amountCents: 777, status: 'PAID', providerTxId: 'TX-SMOKE' });
+  const secret = process.env.PAYMENT_WEBHOOK_SECRET ?? localEnvValue('PAYMENT_WEBHOOK_SECRET') ?? 'dev-webhook-secret';
+  const sign = (b) => createHmac('sha256', secret).update(b).digest('hex');
+  const wh = (sig) => fetch(API + '/finance/webhooks/simulado', { method: 'POST', headers: { 'content-type': 'application/json', 'x-signature': sig }, body: hook });
+  check('webhook con firma inválida → 401', (await wh('00')).status === 401);
+  const ok = await (await wh(sign(hook))).json();
+  check('webhook firmado confirma el pago', ok.ok === true && (await R('GET', '/finance/payments')).data.some((p) => p.reference === ref && p.status === 'CONFIRMED'), ok);
+
+  // Archivos y foto del árbol.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const form = new FormData();
+  form.append('file', new Blob([png], { type: 'image/png' }), 'arbol.png');
+  const up = await (await fetch(API + '/files', { method: 'POST', headers: { authorization: `Bearer ${nuLogin.accessToken}`, 'x-condominium-id': tobId }, body: form })).json();
+  check('subir archivo', !!up.id && !!up.url, up);
+  check('descargar archivo', (await fetch(API + `/files/${up.id}`, { headers: { authorization: `Bearer ${nuLogin.accessToken}`, 'x-condominium-id': tobId } })).status === 200);
+  const mineTree = (await R('GET', '/green')).data.trees.find((x) => x.mine);
+  const ph = await R('POST', `/green/trees/${mineTree.id}/photo`, { photoUrl: up.url });
+  check('foto del árbol suma 10', ph.status === 201 && ph.data.photoUrl === up.url && ph.data.award.added === 10, ph.data?.award);
+
+  // SMART CHARGE: cargadores, comandos, fallas, packs y tarifa.
+  const nc2 = await A('POST', '/smartcharge/chargers', { name: 'EV-99', chargePointId: `SMOKE-${Date.now()}`, maxPowerKw: 7.4, connectors: [{ connectorNumber: 1, type: 'TYPE2', maxPowerKw: 7.4 }] });
+  check('alta de cargador', nc2.status === 201, nc2.data);
+  const cp01 = (await A('GET', '/smartcharge/chargers')).data.find((c) => c.chargePointId === 'TOBOROCHI-CP01');
+  check('comando remoto por OCPP', (await A('POST', `/smartcharge/chargers/${cp01.id}/command`, { action: 'ENABLE' })).status < 300);
+  const fl = await A('POST', `/smartcharge/chargers/${nc2.data.id}/fault`, { message: 'Prueba de falla' });
+  check('reportar falla', fl.status < 300, fl.data);
+  check('reparar cargador', (await A('POST', `/smartcharge/chargers/${nc2.data.id}/repair`)).status < 300);
+  const npk = await A('POST', '/smartcharge/packs', { name: 'Pack prueba', energyWh: 10000, priceCents: 1500 });
+  check('alta y baja de pack', npk.status === 201 && (await A('PUT', `/smartcharge/packs/${npk.data.id}`, { name: 'Pack prueba', energyWh: 10000, priceCents: 1500, active: false })).status === 200, npk.data);
+  const tf = (await A('GET', '/smartcharge/tariff')).data;
+  check('tarifa configurable', (await A('PUT', '/smartcharge/tariff', { centsPerKwh: tf.centsPerKwh, solarCentsPerKwh: tf.solarCentsPerKwh, solarStartHour: tf.solarStartHour, solarEndHour: tf.solarEndHour })).status === 200, tf);
+
+  // Comunidad: publicaciones, áreas, aprobación de reservas, servicios, agenda, avisos y accesos.
+  const an = (await A('GET', '/announcements')).data[0];
+  check('editar publicación', (await A('PATCH', `/announcements/${an.id}`, { progress: 50 })).status === 200);
+  const ar = await A('POST', '/common-areas', { name: `Quincho prueba ${Date.now() % 1000}`, capacity: 12, priceCents: 0, requiresApproval: true, openTime: '08:00', closeTime: '22:00' });
+  check('alta y edición de área', ar.status === 201 && (await A('PATCH', `/common-areas/${ar.data.id}`, { capacity: 15 })).status === 200, ar.data);
+  const d5 = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date(Date.now() + 5 * 86_400_000));
+  const rq = await R('POST', '/reservations', { commonAreaId: ar.data.id, startsAt: `${d5}T10:00:00-04:00`, endsAt: `${d5}T12:00:00-04:00` });
+  const ap = await A('PATCH', `/reservations/${rq.data.id}/status`, { status: 'APPROVED' });
+  check('aprobar reserva pendiente', rq.data.status === 'PENDING' && ap.status === 200 && ap.data.status === 'APPROVED', [rq.data?.status, ap.data?.status]);
+  const sv2 = await A('POST', '/services', { name: 'Servicio de prueba', provider: 'Proveedor SC', priceCents: 1000, unitLabel: 'por visita', icon: 'serv' });
+  check('alta y pausa de servicio', sv2.status === 201 && (await A('PATCH', `/services/${sv2.data.id}`, { active: false })).status === 200, sv2.data);
+  const ev2 = await A('POST', '/agenda', { kind: 'ACTIVIDAD', title: 'Actividad de prueba', place: 'Plaza', startsAt: new Date(Date.now() + 3 * 86_400_000).toISOString(), timeLabel: '10:00' });
+  check('editar y quitar de la agenda', (await A('PATCH', `/agenda/${ev2.data.id}`, { place: 'Parque central' })).status === 200 && (await A('DELETE', `/agenda/${ev2.data.id}`)).status < 300);
+  const nn = (await R('GET', '/notifications')).data[0];
+  check('marcar aviso leído y registrar dispositivo', (await R('POST', `/notifications/${nn.id}/read`)).status < 300 && (await R('POST', '/notifications/devices', { token: 'ExponentPushToken[smoke]', platform: 'android' })).status < 300);
+  const vp = await R('POST', '/access/passes', { kind: 'VISIT', visitorName: 'Visita a revocar', validFrom: new Date().toISOString(), validUntil: new Date(Date.now() + 3_600_000).toISOString() });
+  check('revocar pase', (await R('POST', `/access/passes/${vp.data.id}/revoke`)).status < 300 && (await R('GET', '/access/passes?mine=true')).data.find((p) => p.id === vp.data.id)?.status === 'REVOKED', vp.data);
+
+  // Plataforma: organización, condominio, módulos y configuración del condominio actual.
+  const org = await SA('POST', '/organizations', { name: `Org prueba ${Date.now() % 10000}` });
+  check('alta de organización', org.status === 201, org.data);
+  const cn = await SA('POST', '/condominiums', { organizationId: org.data.id, name: 'Condominio de prueba', city: 'Santa Cruz' });
+  check('alta de condominio', cn.status === 201, cn.data);
+  check('módulos del condominio actual', (await A('PATCH', '/condominiums/current/modules', { key: 'ANALYTICS', enabled: true })).status === 200);
+  check('configuración del condominio actual', (await A('PATCH', '/condominiums/current/settings', { graceDays: 5 })).status === 200);
+  }
 }
 
 main().catch((e) => {

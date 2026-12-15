@@ -437,6 +437,37 @@ const SCREENS = {
       await page.getByText("Autorizar una visita").first().waitFor({ timeout: 20000 });
     },
   },
+  ...Object.fromEntries(
+    [
+      // [nombre, título, preparación del prototipo, ruta de la app, texto que indica pantalla lista, clic previo en la app]
+      ['pagar-app', 'Pagar', () => { document.querySelector('#tabs [data-v=pagos]').click(); document.querySelector('[data-a=push][data-v=pagar]').click(); }, '/pagar', 'Pagar'],
+      ['notas-app', 'Notificaciones', () => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=notas]').click(); }, '/notifications', 'Notificaciones'],
+      ['cam-app', 'Cámara en vivo', () => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=camaras]').click(); document.querySelector('[data-a=cam][data-v=porteria]').click(); }, '/cam?key=porteria', 'Hablar con portería'],
+      ['video-app', 'Video animado', () => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=changos]').click(); document.querySelector('[data-a=video][data-v=normas]').click(); document.querySelector('[data-a=vplay]').click(); }, '/changos', 'Escena 1 de', 'Las normas del condominio en un ratito'],
+      ['quiz-app', '¿Qué harías vos?', () => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=changos]').click(); document.querySelector('[data-a=game][data-v=quiz]').click(); }, '/quiz', 'Pregunta 1 de'],
+      ['waste-app', 'Separá la basura', () => { document.querySelector('#tabs [data-v=mas]').click(); document.querySelector('[data-a=push][data-v=changos]').click(); document.querySelector('[data-a=game][data-v=waste]').click(); }, '/waste', '¿En qué basurero va?'],
+    ].map(([name, title, prep, path, ready, click]) => [
+      name,
+      {
+        title: `App residente · ${title}`,
+        viewports: ['movil'],
+        needsApp: true,
+        proto: async (page) => {
+          await page.goto(protoUrl('app-residente-v0.3.html'));
+          await page.evaluate(prep);
+          await settle(page);
+        },
+        impl: async (page) => {
+          await loginApp(page, RESIDENT_EMAIL);
+          await page.goto(APP_URL + path);
+          if (click) await page.getByText(click).first().click();
+          await page.getByText(ready).first().waitFor({ timeout: 20000 });
+          // El video corre igual que el prototipo (pausa en la escena 1): se pausa al instante en ambos.
+          if (name === 'video-app') await page.getByText('Pausa').first().click();
+        },
+      },
+    ]),
+  ),
   'verde-app': {
     title: 'App residente · Verde Toborochi',
     viewports: ['movil'],

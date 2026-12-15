@@ -108,6 +108,8 @@ export function auditText(action: string, entity: string, data: Data): string {
       return 'Residente quitado de una unidad';
     case 'AREA_CREATED':
       return 'Área común creada';
+    case 'AREA_UPDATED':
+      return 'Área común editada';
     case 'USER_ADDED':
       return 'Personal agregado';
     case 'MEMBERSHIP_ENABLED':

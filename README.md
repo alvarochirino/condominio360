@@ -30,7 +30,17 @@ vehículos eléctricos (OCPP 1.6J).
   imputación automática a la deuda más antigua, saldo a favor, recargo por mora configurable, webhook de pasarela QR firmado (HMAC).
 - Reservas de áreas comunes con control de horario y superposición, aprobación y cobro.
 - Accesos: pases QR de visita, validación por el guardia, bitácora de portería.
-- Paquetería, mantenimiento (tickets/OT), publicaciones del carrusel de la app, notificaciones in-app + push, auditoría.
+- Paquetería, mantenimiento (tickets/OT e inventario de activos), publicaciones del carrusel de la app, notificaciones in-app + push, auditoría.
+- Pago en línea desde la app (QR, tarjeta, transferencia, billetera) con proveedor **simulado** detrás de `PaymentProvider`.
+- Comunidad: agenda con «voy», servicios a domicilio con calificación, preferencias de aviso, cámaras (**simulado**) y reportes de seguridad atendidos por portería.
+- Indicadores del condominio y comparación entre condominios; Plataforma corporativa con módulos por condominio.
+
+**SMART ENERGY**
+- Balance FV, BESS, red, consumo y carga EV cada 5 min (FV/BESS/red con proveedor **simulado**), reglas de despacho, simulación de corte y reparto de potencia a los cargadores con `SetChargingProfile`.
+
+**Verde Toborochi y Rincón de los changos**
+- Captura de carbono **estimada** por especie (no es un crédito de carbono verificado), adopción y cuidado de árboles, bitácora y crecimiento.
+- Rincón de los changos con consentimiento del adulto responsable: videos, quiz validado en el servidor, juegos, puntos e insignias.
 
 **SMART CHARGE (módulo activable por condominio)**
 - Servidor central OCPP 1.6J: Boot, Heartbeat, Status, Authorize, Start/Stop Transaction, MeterValues;
@@ -59,7 +69,8 @@ npm run dev:web        # Panel web en http://localhost:5173
 npm run dev:mobile     # App: escaneá el QR con Expo Go (EXPO_PUBLIC_API_URL con la IP de tu PC)
 
 npm run simulate:charger -- --id TOBOROCHI-CP01   # cargador simulado
-node scripts/smoke-test.mjs                        # prueba de extremo a extremo (42 verificaciones)
+node scripts/smoke-test.mjs                        # prueba de extremo a extremo (248 verificaciones, todas las fases)
+node scripts/compare-screens.mjs                   # prototipo vs implementación, claro y oscuro (35 pantallas → docs/capturas)
 ```
 
 Con Docker: `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build` (ver [DESPLIEGUE](docs/DESPLIEGUE.md)).
@@ -88,9 +99,20 @@ condominio360/
 │   └── mobile/         app/(auth) · app/(resident) · app/(guard) · src/
 ├── packages/shared/    enums, tipos, validaciones, cliente HTTP, cálculo de carga
 ├── infra/              docker-compose, Caddyfile (HTTPS), respaldo
-├── scripts/            smoke-test.mjs
-├── docs/               arquitectura, API, despliegue, ADR
+├── scripts/            smoke-test.mjs · compare-screens.mjs
+├── docs/               arquitectura, API, despliegue, ADR, PLAN-PARIDAD, prototipos y capturas
 └── .github/workflows/  CI: compilación, migraciones, pruebas y E2E con cargador simulado
+```
+
+## Verificación antes de cada commit
+
+```bash
+npm run build:shared
+npm run build -w @condominio360/api && npm test -w @condominio360/api
+npm run build -w @condominio360/web-admin
+npm run typecheck -w @condominio360/mobile
+node scripts/smoke-test.mjs            # con API + gateway + simulador levantados, sobre una base recién sembrada
+node scripts/compare-screens.mjs       # con el panel web (5173) levantado
 ```
 
 ## Valores que se deben validar antes del uso real
@@ -99,6 +121,7 @@ Las tarifas (Bs 1,80/kWh; solar Bs 1,50/kWh), los precios de los packs, el presu
 por mora del seed son **valores de ejemplo**: se configuran por condominio y deben aprobarse según el
 reglamento interno y la tarifa vigente de la distribuidora. La compatibilidad OCPP de cada cargador
 (modelo, firmware, perfil de seguridad) debe probarse antes de la obra. Los pagos QR automáticos requieren
-convenio con un banco; mientras tanto se usa pago con comprobante y confirmación del contador.
+convenio con un banco; mientras tanto se usa pago con comprobante y confirmación del contador. El factor de
+emisión (0,45 kg CO₂/kWh) y los factores de captura por especie son de ejemplo y configurables.
 
 © ARQPLAN Internacional — uso privado.
