@@ -8,8 +8,21 @@
  * Recorre: login por rol, multi-tenencia, módulos, finanzas (expensa → pago → confirmación),
  * reservas, accesos QR, paquetería, mantenimiento, publicaciones y una carga completa SMART CHARGE.
  */
+import { readFileSync } from 'node:fs';
+
 const API = process.env.API_URL ?? 'http://localhost:3000/api/v1';
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo2026!';
+function localEnvValue(name) {
+  try {
+    const line = readFileSync(new URL('../apps/api/.env', import.meta.url), 'utf8')
+      .split(/\r?\n/)
+      .find((row) => row.startsWith(`${name}=`));
+    return line?.slice(name.length + 1).trim().replace(/^(['"])(.*)\1$/, '$2');
+  } catch {
+    return undefined;
+  }
+}
+const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY ?? localEnvValue('INTERNAL_API_KEY') ?? 'dev-internal-key';
 let failures = 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -28,6 +41,25 @@ async function call(token, method, path, body, condo) {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(condo ? { 'X-Condominium-Id': condo } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    data = text;
+  }
+  return { status: res.status, data };
+}
+
+async function internal(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Internal-Key': INTERNAL_API_KEY,
     },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -67,6 +99,7 @@ async function main() {
   const unitId = res.user.memberships[0].units[0].id;
   check('residente tiene la unidad C-07', res.user.memberships[0].units[0].code === 'C-07');
   check('residente no puede listar todas las unidades', (await R('GET', '/units')).status === 403);
+  check('residente no puede consultar el inventario de activos', (await R('GET', '/maintenance/assets')).status === 403);
   const refreshed = await call(null, 'POST', '/auth/refresh', { refreshToken: res.refreshToken });
   check('refresh token rota', refreshed.status === 200 && refreshed.data.refreshToken !== res.refreshToken);
   check('refresh token usado no se reutiliza', (await call(null, 'POST', '/auth/refresh', { refreshToken: res.refreshToken })).status === 401);
@@ -168,6 +201,59 @@ async function main() {
   const resv = await R('POST', '/smartcharge/reservations', { connectorId: conn.id, startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), durationMinutes: 60, targetSoc: 80, vehicleKind: 'AUTO' });
   check('reserva de cargador', resv.status === 201, resv.data);
   check('cancelación de reserva', (await R('POST', `/smartcharge/reservations/${resv.data.id}/cancel`)).data.status === 'CANCELLED');
+
+  console.log('\nPolíticas EV y mantenimiento');
+  const policy = await A('GET', '/smartcharge/policy');
+  check('política EV devuelve todos sus límites', policy.status === 200 && policy.data.maxSessionMinutes > 0 && policy.data.reservationGraceMinutes >= 0 && policy.data.maxActiveSessionsPerUnit >= 1, policy.data);
+  const initialAssets = await A('GET', '/maintenance/assets');
+  const serviceAsset = initialAssets.data.find((asset) => !asset.chargerId);
+  check('inventario incluye ubicación y próxima fecha de mantenimiento', !!serviceAsset && !!serviceAsset.location && !!serviceAsset.nextDueAt, initialAssets.data?.length);
+  const order = await A('POST', '/maintenance/tickets', {
+    assetId: serviceAsset?.id,
+    title: 'Servicio preventivo smoke',
+    description: 'Verificación automatizada de mantenimiento',
+    kind: 'PREVENTIVE',
+    priority: 'LOW',
+  });
+  check('administración crea OT preventiva asociada al activo', order.status === 201 && order.data.assetId === serviceAsset?.id && order.data.number >= 1001, order.data);
+  if (order.status === 201) {
+    const startedOrder = await A('PATCH', `/maintenance/tickets/${order.data.id}`, { status: 'IN_PROGRESS' });
+    check('OT avanza a en curso', startedOrder.status === 200 && startedOrder.data.status === 'IN_PROGRESS', startedOrder.data);
+    const closedOrder = await A('PATCH', `/maintenance/tickets/${order.data.id}`, { status: 'CLOSED' });
+    check('cerrar OT registra su fecha de cierre', closedOrder.status === 200 && !!closedOrder.data.closedAt, closedOrder.data);
+    const servicedAsset = (await A('GET', '/maintenance/assets')).data.find((asset) => asset.id === serviceAsset?.id);
+    check('activo queda operativo con mantenimiento actualizado', servicedAsset?.status === 'OPERATIONAL' && !!servicedAsset.lastServiceAt, servicedAsset);
+  }
+
+  const faultEvent = await internal('POST', '/internal/ocpp/status', {
+    chargePointId: cp.chargePointId,
+    connectorId: conn.connectorNumber,
+    status: 'Faulted',
+    errorCode: 'GroundFailure',
+    info: 'Falla automatizada de smoke test',
+  });
+  check('gateway OCPP reporta una falla', faultEvent.status === 200, faultEvent.data);
+  const chargerAsset = (await A('GET', '/maintenance/assets')).data.find((asset) => asset.chargerId === cp.id);
+  const faultOrder = (await A('GET', '/maintenance/tickets')).data.find((ticket) => ticket.source === 'CHARGER_FAULT' && ticket.chargerId === cp.id && ['OPEN', 'IN_PROGRESS'].includes(ticket.status));
+  check('falla OCPP abre OT correctiva ligada al activo del cargador', !!faultOrder && faultOrder.assetId === chargerAsset?.id && chargerAsset?.status === 'MAINTENANCE', { faultOrder, chargerAsset });
+  if (faultOrder) {
+    const repairedOrder = await A('PATCH', `/maintenance/tickets/${faultOrder.id}`, { status: 'CLOSED' });
+    const repairedAsset = (await A('GET', '/maintenance/assets')).data.find((asset) => asset.chargerId === cp.id);
+    check('cerrar la OT devuelve el activo del cargador a operación', repairedOrder.status === 200 && repairedAsset?.status === 'OPERATIONAL', { order: repairedOrder.data, asset: repairedAsset });
+  }
+
+  check('residente no puede cambiar las políticas EV', (await R('PUT', '/smartcharge/policy', { maxActiveSessionsPerUnit: 5 })).status === 403);
+  const pol2 = await A('PUT', '/smartcharge/policy', { maxSessionMinutes: 240, idleFeeCentsPerHour: 500, allocation: 'EQUAL' });
+  check('administración actualiza las políticas EV', pol2.status === 200 && pol2.data.maxSessionMinutes === 240 && pol2.data.allocation === 'EQUAL', pol2.data);
+  await A('PUT', '/smartcharge/policy', { maxSessionMinutes: policy.data.maxSessionMinutes, idleFeeCentsPerHour: policy.data.idleFeeCentsPerHour, allocation: policy.data.allocation });
+  const ev02 = (await A('GET', '/smartcharge/chargers')).data.find((c) => c.name === 'EV-02');
+  const ev02Asset = (await A('GET', '/maintenance/assets')).data.find((a) => a.chargerId === ev02?.id);
+  const manualFault = await A('POST', `/smartcharge/chargers/${ev02?.id}/fault`, { message: 'Falla reportada por el operador' });
+  const manualOrder = (await A('GET', '/maintenance/tickets')).data.find((t) => t.chargerId === ev02?.id && t.status === 'OPEN');
+  check('Reportar falla deja el cargador fuera de servicio con OT sobre su activo', manualFault.status === 200 && manualFault.data.status === 'FAULTED' && manualOrder?.assetId === ev02Asset?.id && manualOrder?.number > 1003, { charger: manualFault.data?.status, manualOrder });
+  const fixed = await A('POST', `/smartcharge/chargers/${ev02?.id}/repair`);
+  const fixedOrder = (await A('GET', '/maintenance/tickets')).data.find((t) => t.id === manualOrder?.id);
+  check('Marcar reparado cierra la OT del cargador', fixed.status === 200 && fixed.data.status !== 'FAULTED' && fixedOrder?.status === 'CLOSED', { charger: fixed.data?.status, order: fixedOrder?.status });
 
   const dash = (await A('GET', '/dashboard/summary')).data;
   check('tablero con indicadores SMART CHARGE', dash.smartCharge && dash.smartCharge.monthEnergyWh > 0, dash.smartCharge);

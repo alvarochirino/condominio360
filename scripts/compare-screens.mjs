@@ -140,6 +140,34 @@ const SCREENS = {
       },
     ]),
   ),
+  'movilidad-electrica': {
+    title: 'Movilidad eléctrica (administrador local)',
+    proto: async (page) => {
+      await page.goto(protoUrl('admin-v0.1.html', '#ev'));
+      await page.selectOption('#rsel', 'local');
+      await page.waitForSelector('#evC article');
+    },
+    impl: async (page) => {
+      await loginWeb(page, ADMIN_EMAIL);
+      await page.goto(WEB_URL + '/smart-charge');
+      await page.locator('h1', { hasText: 'Movilidad eléctrica' }).waitFor({ timeout: 15000 });
+      await page.locator('.chgs article').first().waitFor({ timeout: 15000 });
+    },
+  },
+  mantenimiento: {
+    title: 'Infraestructura y mantenimiento (administrador local)',
+    proto: async (page) => {
+      await page.goto(protoUrl('admin-v0.1.html', '#facility'));
+      await page.selectOption('#rsel', 'local');
+      await page.waitForSelector('#fOT');
+    },
+    impl: async (page) => {
+      await loginWeb(page, ADMIN_EMAIL);
+      await page.goto(WEB_URL + '/mantenimiento');
+      await page.locator('h1', { hasText: 'Infraestructura y mantenimiento' }).waitFor({ timeout: 15000 });
+      await page.locator('table.stack tbody tr').first().waitFor({ state: 'attached', timeout: 15000 });
+    },
+  },
   'estado-cuenta': {
     title: 'Estado de cuenta (openStatement) desde Copropietarios',
     proto: async (page) => {

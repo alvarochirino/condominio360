@@ -88,6 +88,21 @@ export const TicketStatus = {
 } as const;
 export type TicketStatus = (typeof TicketStatus)[keyof typeof TicketStatus];
 
+/** Tipo de orden de trabajo (prototipo: preventivo / correctivo). */
+export const TicketKind = { PREVENTIVE: 'PREVENTIVE', CORRECTIVE: 'CORRECTIVE' } as const;
+export type TicketKind = (typeof TicketKind)[keyof typeof TicketKind];
+
+/** Asignación de potencia EV. */
+export const PowerAllocation = { PRIORITY: 'PRIORITY', EQUAL: 'EQUAL' } as const;
+export type PowerAllocation = (typeof PowerAllocation)[keyof typeof PowerAllocation];
+
+export const AssetStatus = {
+  OPERATIONAL: 'OPERATIONAL',
+  MAINTENANCE: 'MAINTENANCE',
+  OUT_OF_SERVICE: 'OUT_OF_SERVICE',
+} as const;
+export type AssetStatus = (typeof AssetStatus)[keyof typeof AssetStatus];
+
 export const TicketPriority = { LOW: 'LOW', MEDIUM: 'MEDIUM', HIGH: 'HIGH', URGENT: 'URGENT' } as const;
 export type TicketPriority = (typeof TicketPriority)[keyof typeof TicketPriority];
 
@@ -212,6 +227,13 @@ export const LABELS = {
     CASH: 'Efectivo',
     EWALLET: 'Billetera electrónica',
   } satisfies Record<PaymentMethod, string>,
+  /** Tipo de OT como lo escribe el prototipo admin (`V.facility`). */
+  ticketKind: { PREVENTIVE: 'preventivo', CORRECTIVE: 'correctivo' } satisfies Record<TicketKind, string>,
+  /** Opciones de «Asignación de potencia» del prototipo admin. */
+  powerAllocation: {
+    PRIORITY: 'Por prioridad y orden de llegada',
+    EQUAL: 'Reparto equitativo',
+  } satisfies Record<PowerAllocation, string>,
   /** Tipos de ingreso del prototipo admin (`TY` en V.accesos). */
   accessPassKind: {
     VISIT: 'Visita',

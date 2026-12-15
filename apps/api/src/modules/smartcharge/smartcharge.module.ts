@@ -9,5 +9,6 @@ import { SmartChargeService } from './smartcharge.service';
   imports: [FinanceModule],
   controllers: [SmartChargeController, InternalOcppController],
   providers: [SmartChargeService, OcppClientService],
+  exports: [SmartChargeService],
 })
 export class SmartChargeModule {}

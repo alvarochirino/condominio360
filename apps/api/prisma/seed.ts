@@ -368,41 +368,168 @@ async function main() {
     if (!exists) await prisma.energyPack.create({ data: { ...p, condominiumId: cid } });
   }
 
+  // ---------- Movilidad eléctrica: los 6 cargadores del prototipo (o.ch) ----------
+  const c21 = await prisma.unit.findUniqueOrThrow({ where: { condominiumId_code: { condominiumId: cid, code: 'C-21' } } });
   const chargers = [
-    {
-      name: 'Electrolinera Norte',
-      chargePointId: 'TOBOROCHI-CP01',
-      location: 'Estacionamiento de visitas',
-      maxPowerKw: 14.8,
-      vendor: 'Huawei',
-      model: 'FusionCharge AC (ejemplo)',
-      connectors: [
-        { connectorNumber: 1, type: 'TYPE2' as const, maxPowerKw: 7.4, parkingSpot: 'EV-1' },
-        { connectorNumber: 2, type: 'TYPE2' as const, maxPowerKw: 7.4, parkingSpot: 'EV-2' },
-      ],
-    },
-    {
-      name: 'Carga rápida DC',
-      chargePointId: 'TOBOROCHI-CP02',
-      location: 'Acceso principal',
-      maxPowerKw: 30,
-      vendor: 'Huawei',
-      model: 'FusionCharge DC (ejemplo)',
-      connectors: [
-        { connectorNumber: 1, type: 'CCS2' as const, maxPowerKw: 30, parkingSpot: 'EV-3' },
-        { connectorNumber: 2, type: 'GBT_DC' as const, maxPowerKw: 30, parkingSpot: 'EV-3' },
-      ],
-    },
+    // EV-01 conserva el identificador OCPP del simulador (2 conectores).
+    { name: 'EV-01', chargePointId: 'TOBOROCHI-CP01', kw: 7, ownerUnitId: null as string | null, connectors: 2, spot: 'Estacionamiento de visitas' },
+    { name: 'EV-02', chargePointId: 'TOBOROCHI-EV02', kw: 7, ownerUnitId: null, connectors: 1, spot: 'Estacionamiento de visitas' },
+    { name: 'EV-03', chargePointId: 'TOBOROCHI-EV03', kw: 7, ownerUnitId: null, connectors: 1, spot: 'Estacionamiento de visitas' },
+    { name: 'EV-04', chargePointId: 'TOBOROCHI-EV04', kw: 22, ownerUnitId: null, connectors: 1, spot: 'Acceso principal' },
+    { name: 'EV-05', chargePointId: 'TOBOROCHI-EV05', kw: 7, ownerUnitId: c07.id, connectors: 1, spot: 'Garaje C-07' },
+    { name: 'EV-06', chargePointId: 'TOBOROCHI-EV06', kw: 7, ownerUnitId: c21.id, connectors: 1, spot: 'Garaje C-21' },
   ];
+  const chargerIds: string[] = [];
   for (const ch of chargers) {
+    const data = {
+      name: ch.name,
+      location: ch.spot,
+      maxPowerKw: ch.kw * ch.connectors,
+      vendor: 'Huawei',
+      model: `FusionCharge AC ${ch.kw} kW`,
+      ownerUnitId: ch.ownerUnitId,
+    };
     const exists = await prisma.charger.findUnique({ where: { chargePointId: ch.chargePointId } });
-    if (!exists) {
-      await prisma.charger.create({
-        data: { ...ch, condominiumId: cid, connectors: { create: ch.connectors } },
+    const connectorData = Array.from({ length: ch.connectors }, (_, i) => ({
+      connectorNumber: i + 1,
+      type: 'TYPE2' as const,
+      maxPowerKw: ch.kw,
+      parkingSpot: ch.connectors > 1 ? `${ch.name}-${i + 1}` : ch.name,
+    }));
+    const saved = exists
+      ? await prisma.charger.update({ where: { id: exists.id }, data })
+      : await prisma.charger.create({
+          data: {
+            ...data,
+            chargePointId: ch.chargePointId,
+            condominiumId: cid,
+            connectors: { create: connectorData },
+          },
+        });
+    if (exists) {
+      for (const connector of connectorData) {
+        await prisma.connector.upsert({
+          where: { chargerId_connectorNumber: { chargerId: saved.id, connectorNumber: connector.connectorNumber } },
+          create: { chargerId: saved.id, ...connector },
+          update: { type: connector.type, maxPowerKw: connector.maxPowerKw, parkingSpot: connector.parkingSpot },
+        });
+      }
+    }
+    chargerIds.push(saved.id);
+  }
+  await prisma.wallet.upsert({ where: { unitId: c07.id }, create: { unitId: c07.id, condominiumId: cid }, update: {} });
+  await prisma.chargingPolicy.upsert({ where: { condominiumId: cid }, create: { condominiumId: cid, evMaxKw: 40, allocation: 'PRIORITY' }, update: {} });
+
+  // ---------- Infraestructura y mantenimiento: activos y órdenes (prototipo `A` y `orders`) ----------
+  {
+    let s2 = 20261215;
+    const rnd2 = () => ((s2 = (s2 * 16807) % 2147483647) - 1) / 2147483646;
+    const DAY = 86_400_000;
+    const today = new Date(`${new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 10)}T12:00:00-04:00`).getTime();
+    const A: [string, string, number, string | null][] = [
+      ['Bomba de agua principal', 'Agua', 90, null],
+      ['Tanque elevado 40 m³', 'Agua', 180, null],
+      ['Sistema hidroneumático', 'Agua', 90, null],
+      ['Iluminación de vías y áreas comunes', 'Electricidad', 120, null],
+      ['Generador diésel de respaldo', 'Electricidad', 60, null],
+      ['Equipo de filtrado de piscina', 'Piscina', 30, null],
+      ['Sistema de riego por goteo', 'Áreas verdes', 60, null],
+      ['Cámaras CCTV de portería', 'Seguridad', 120, null],
+      ['Barrera vehicular de acceso', 'Seguridad', 90, null],
+      ['Planta FV 60 kWp', 'Energía', 180, null],
+      ['Inversor Huawei SUN2000', 'Energía', 180, null],
+      ['BESS Huawei LUNA2000 · 100 kWh', 'Energía', 180, null],
+      ['Smart Power Sensor', 'Energía', 365, null],
+      ...chargers.map((c, i) => [`Cargador FusionCharge ${c.name}`, 'Movilidad', 180, chargerIds[i]] as [string, string, number, string]),
+    ];
+    const assets = [];
+    for (const [i, [name, category, periodDays, chargerId]] of A.entries()) {
+      const lastDays = 10 + Math.floor(rnd2() * (periodDays + 25));
+      const warranty = rnd2() < 0.4;
+      const code = `A-${String(i + 1).padStart(2, '0')}`;
+      const existing = await prisma.asset.findUnique({ where: { condominiumId_code: { condominiumId: cid, code } } });
+      assets.push(
+        existing ?? await prisma.asset.create({
+          data: {
+            condominiumId: cid,
+            code,
+            name,
+            category,
+            location: chargerId
+              ? chargers.find((charger, chargerIndex) => chargerIds[chargerIndex] === chargerId)?.spot ?? 'Estacionamiento de visitas'
+              : category === 'Agua'
+                ? 'Sala de bombas y tanque elevado'
+                : category === 'Piscina'
+                  ? 'Piscina y sala de máquinas'
+                  : category === 'Seguridad'
+                    ? 'Portería y accesos'
+                    : category === 'Movilidad'
+                      ? 'Estacionamiento de visitas'
+                      : 'Áreas comunes del condominio',
+            periodDays,
+            lastServiceAt: new Date(today - lastDays * DAY),
+            warrantyUntil: new Date(today + (warranty ? 1 : -1) * (90 + Math.floor(rnd2() * 300)) * DAY),
+            chargerId,
+            status: 'OPERATIONAL',
+          },
+        }),
+      );
+    }
+    const providers = ['Mantenimiento Integral SRL', 'Hidrotec Oriente', 'ElectroSur Servicios', 'ARQPLAN SOLAR O&M'];
+    const orders = [
+      ['Revisión de presión del hidroneumático', 'PREVENTIVE', 'MEDIUM', 'OPEN', 2],
+      ['Cambio de luminarias LED en vía 2', 'CORRECTIVE', 'MEDIUM', 'IN_PROGRESS', 3],
+      ['Limpieza de filtros de piscina', 'PREVENTIVE', 'LOW', 'OPEN', 5],
+    ] as const;
+    const lastTicket = await prisma.maintenanceTicket.aggregate({ where: { condominiumId: cid }, _max: { number: true } });
+    let nextNumber = Math.max(1000, lastTicket._max.number ?? 0) + 1;
+    for (const [i, [title, kind, priority, status, ai]] of orders.entries()) {
+      const created = new Date(today - (i + 1) * DAY);
+      const assetId = assets[ai].id;
+      const existing = await prisma.maintenanceTicket.findFirst({ where: { condominiumId: cid, title, assetId } });
+      if (existing) continue;
+      await prisma.maintenanceTicket.create({
+        data: {
+          condominiumId: cid,
+          number: nextNumber++,
+          title,
+          description: title,
+          kind,
+          priority,
+          status,
+          provider: providers[Math.floor(rnd2() * providers.length)],
+          assetId,
+          reportedById: admin.id,
+          createdAt: created,
+        },
       });
     }
   }
-  await prisma.wallet.upsert({ where: { unitId: c07.id }, create: { unitId: c07.id, condominiumId: cid }, update: {} });
+
+  // Los cargadores registrados desde la API también deben aparecer en el inventario, incluso
+  // cuando el seed se ejecuta sobre una base que ya tenía activos.
+  for (const chargerId of chargerIds) {
+    const charger = await prisma.charger.findUniqueOrThrow({ where: { id: chargerId } });
+    await prisma.asset.upsert({
+      where: { chargerId },
+      create: {
+        condominiumId: cid,
+        code: `EV-${charger.id}`,
+        name: `Cargador FusionCharge ${charger.name}`,
+        category: 'Movilidad',
+        location: charger.location ?? 'Estacionamiento de visitas',
+        periodDays: 180,
+        chargerId,
+        status: 'OPERATIONAL',
+      },
+      update: {
+        name: `Cargador FusionCharge ${charger.name}`,
+        category: 'Movilidad',
+        location: charger.location ?? 'Estacionamiento de visitas',
+        periodDays: 180,
+      },
+    });
+  }
 
   // ---------- Segundo condominio (sin SMART CHARGE) para probar multi-tenencia ----------
   let torre = await prisma.condominium.findFirst({ where: { name: 'Edificio Demo Equipetrol' } });

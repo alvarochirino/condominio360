@@ -9,8 +9,10 @@ import type {
   AuthTokens,
   Charge,
   ChargeSession,
+  Asset,
   Charger,
   ChargerReservation,
+  ChargingPolicy,
   CommonArea,
   Condominium,
   DashboardSummary,
@@ -231,8 +233,12 @@ export function createApiClient(opts: ApiClientOptions) {
     maintenance: {
       list: (q?: { status?: string; mine?: boolean }) => get<MaintenanceTicket[]>('/maintenance/tickets', q),
       create: (b: TicketInput & { unitId?: string }) => post<MaintenanceTicket>('/maintenance/tickets', b),
-      update: (id: string, b: { status?: string; priority?: string; assignedToId?: string | null }) =>
+      update: (id: string, b: { status?: string; priority?: string; assignedToId?: string | null; provider?: string }) =>
         patch<MaintenanceTicket>(`/maintenance/tickets/${id}`, b),
+      /** Orden de trabajo de la administración sobre un activo (`fOT`). */
+      createOrder: (b: { assetId: string; title: string; kind: string; priority: string }) =>
+        post<MaintenanceTicket>('/maintenance/tickets', { ...b, description: b.title }),
+      assets: () => get<Asset[]>('/maintenance/assets'),
     },
     announcements: {
       list: (all = false) => get<Announcement[]>('/announcements', { all }),
@@ -266,6 +272,20 @@ export function createApiClient(opts: ApiClientOptions) {
       sessions: (q?: { mine?: boolean; active?: boolean }) => get<ChargeSession[]>('/smartcharge/sessions', q),
       session: (id: string) => get<ChargeSession>(`/smartcharge/sessions/${id}`),
       start: (b: StartSessionInput & { unitId?: string }) => post<ChargeSession>('/smartcharge/sessions/start', b),
+      /** Inicio asistido por la administración (`fEvStart`): unidad, vehículo, batería inicial, objetivo y prioridad. */
+      startAssisted: (b: {
+        connectorId: string;
+        unitId?: string;
+        vehicleLabel: string;
+        batteryKwh: number;
+        startSoc: number;
+        targetSoc: number;
+        priority: number;
+      }) => post<ChargeSession>('/smartcharge/sessions/start', { ...b, billing: 'EXPENSAS', vehicleKind: 'AUTO' }),
+      policy: () => get<ChargingPolicy>('/smartcharge/policy'),
+      updatePolicy: (b: Partial<ChargingPolicy>) => put<ChargingPolicy>('/smartcharge/policy', b),
+      reportFault: (chargerId: string, message?: string) => post<Charger>(`/smartcharge/chargers/${chargerId}/fault`, { message }),
+      repair: (chargerId: string) => post<Charger>(`/smartcharge/chargers/${chargerId}/repair`),
       stop: (id: string) => post<ChargeSession>(`/smartcharge/sessions/${id}/stop`),
     },
   };

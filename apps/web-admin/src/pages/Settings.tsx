@@ -113,6 +113,8 @@ export function SettingsPage() {
         </table>
       </div>
 
+      {condo.data?.modules.some((m) => m.key === 'SMART_CHARGE' && m.enabled) && <ChargingRules />}
+
       <form className="panel fstack" onSubmit={(e) => { e.preventDefault(); addUser.mutate(); }}>
         <h2>Agregar personal</h2>
         <div className="form">
@@ -129,5 +131,53 @@ export function SettingsPage() {
         <div><button className="btn pri" disabled={addUser.isPending}>Agregar</button></div>
       </form>
     </div>
+  );
+}
+
+/**
+ * Políticas de uso de SMART CHARGE que el formulario de Movilidad eléctrica no muestra
+ * (ahí quedan tarifa, límite y asignación, idénticos al prototipo).
+ */
+function ChargingRules() {
+  const qc = useQueryClient();
+  const policy = useQuery({ queryKey: ['charging-policy'], queryFn: api.smartcharge.policy, retry: false });
+  const [f, setF] = useState({ maxMin: '', grace: '15', idleFee: '0', idleGrace: '15', perUnit: '1' });
+  useEffect(() => {
+    const p = policy.data;
+    if (p)
+      setF({
+        maxMin: p.maxSessionMinutes == null ? '' : String(p.maxSessionMinutes),
+        grace: String(p.reservationGraceMinutes),
+        idleFee: (p.idleFeeCentsPerHour / 100).toFixed(2),
+        idleGrace: String(p.idleGraceMinutes),
+        perUnit: String(p.maxActiveSessionsPerUnit),
+      });
+  }, [policy.data]);
+  const save = useMutation({
+    mutationFn: () =>
+      api.smartcharge.updatePolicy({
+        maxSessionMinutes: f.maxMin ? Number(f.maxMin) : null,
+        reservationGraceMinutes: Number(f.grace),
+        idleFeeCentsPerHour: parseBs(f.idleFee),
+        idleGraceMinutes: Number(f.idleGrace),
+        maxActiveSessionsPerUnit: Number(f.perUnit),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['charging-policy'] }),
+  });
+  if (policy.isError) return null; // SMART CHARGE no activo o sin permiso.
+  return (
+    <form className="panel fstack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <h2>Políticas de carga EV</h2>
+      <div className="form">
+        <label>Duración máxima de una carga (min)<input type="number" min={15} max={2880} placeholder="Sin límite" value={f.maxMin} onChange={(e) => setF({ ...f, maxMin: e.target.value })} /></label>
+        <label>Tolerancia de reserva (min)<input type="number" min={0} max={240} value={f.grace} onChange={(e) => setF({ ...f, grace: e.target.value })} /></label>
+        <label>Tarifa por ocupación después de terminar (Bs/h)<input type="number" min={0} step="0.5" value={f.idleFee} onChange={(e) => setF({ ...f, idleFee: e.target.value })} /></label>
+        <label>Gracia antes de cobrar ocupación (min)<input type="number" min={0} max={240} value={f.idleGrace} onChange={(e) => setF({ ...f, idleGrace: e.target.value })} /></label>
+        <label>Máximo de sesiones simultáneas por unidad<input type="number" min={1} max={10} value={f.perUnit} onChange={(e) => setF({ ...f, perUnit: e.target.value })} /></label>
+      </div>
+      <p className="mute">Al superar la duración máxima la carga se detiene. Las reservas vencen pasada la tolerancia. La ocupación se cobra a la unidad cuando el conector se libera. Valores de ejemplo, configurables según el reglamento interno.</p>
+      <ErrorBox error={save.error} />
+      <div><button className="btn pri" disabled={save.isPending || !policy.data}>Guardar</button></div>
+    </form>
   );
 }

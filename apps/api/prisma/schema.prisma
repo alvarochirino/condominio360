@@ -119,6 +119,24 @@ enum TicketSource {
   CHARGER_FAULT
 }
 
+/// Tipo de orden de trabajo (prototipo: preventivo / correctivo).
+enum TicketKind {
+  PREVENTIVE
+  CORRECTIVE
+}
+
+/// Asignación de potencia entre vehículos (prototipo: «Por prioridad y orden de llegada» / «Reparto equitativo»).
+enum PowerAllocation {
+  PRIORITY
+  EQUAL
+}
+
+enum AssetStatus {
+  OPERATIONAL
+  MAINTENANCE
+  OUT_OF_SERVICE
+}
+
 enum AnnouncementType {
   ALQUILER
   OBRA
@@ -232,6 +250,8 @@ model Condominium {
   accessLogs          AccessLog[]
   parcels             Parcel[]
   tickets             MaintenanceTicket[]
+  assets              Asset[]
+  chargingPolicy      ChargingPolicy?
   announcements       Announcement[]
   notifications       Notification[]
   auditLogs           AuditLog[]
@@ -357,6 +377,7 @@ model Unit {
   wallet              Wallet?
   chargeSessions      ChargeSession[]
   chargerReservations ChargerReservation[]
+  privateChargers     Charger[]            @relation("PrivateChargers")
 
   @@unique([condominiumId, code])
 }
@@ -578,6 +599,13 @@ model MaintenanceTicket {
   priority      TicketPriority @default(MEDIUM)
   status        TicketStatus   @default(OPEN)
   source        TicketSource   @default(MANUAL)
+  /// Número de orden por condominio (se muestra OT-1001, OT-1002…).
+  number        Int?
+  kind          TicketKind     @default(CORRECTIVE)
+  /// Proveedor asignado (texto libre; «Por asignar» si está vacío).
+  provider      String?
+  assetId       String?
+  closedAt      DateTime?
   chargerId     String?
   reportedById  String?
   assignedToId  String?
@@ -587,10 +615,60 @@ model MaintenanceTicket {
   condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
   unit        Unit?       @relation(fields: [unitId], references: [id])
   charger     Charger?    @relation(fields: [chargerId], references: [id])
+  asset       Asset?      @relation(fields: [assetId], references: [id])
   reportedBy  User?       @relation("TicketReporter", fields: [reportedById], references: [id])
   assignedTo  User?       @relation("TicketAssignee", fields: [assignedToId], references: [id])
 
+  @@unique([condominiumId, number])
   @@index([condominiumId, status])
+}
+
+/// Inventario de activos (prototipo admin: «Inventario de activos»).
+model Asset {
+  id            String    @id @default(cuid())
+  condominiumId String
+  /// Código visible (A-01, A-02…), único por condominio.
+  code          String
+  name          String
+  /// Sistema: Agua, Electricidad, Piscina, Seguridad, Energía, Movilidad…
+  category      String
+  location      String      @default("Por asignar")
+  status        AssetStatus @default(OPERATIONAL)
+  /// Frecuencia de mantenimiento preventivo, en días.
+  periodDays    Int
+  lastServiceAt DateTime?
+  warrantyUntil DateTime?
+  /// Activo que representa a un cargador: su falla OCPP abre la OT sobre este activo.
+  chargerId     String?   @unique
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  condominium Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  charger     Charger?            @relation(fields: [chargerId], references: [id], onDelete: SetNull)
+  tickets     MaintenanceTicket[]
+
+  @@unique([condominiumId, code])
+}
+
+/// Tarifas y políticas de uso de la carga EV, una por condominio. La tarifa por kWh vive en Tariff.
+model ChargingPolicy {
+  id                       String          @id @default(cuid())
+  condominiumId            String          @unique
+  /// Límite total de potencia para vehículos (kW).
+  evMaxKw                  Float           @default(40)
+  allocation               PowerAllocation @default(PRIORITY)
+  /// Duración máxima de una sesión en minutos; null = sin límite. Al superarla se detiene la carga.
+  maxSessionMinutes        Int?            @default(480)
+  /// Tolerancia de una reserva de cargador: vence si no se usa N minutos después del inicio.
+  reservationGraceMinutes  Int             @default(15)
+  /// Tarifa por ocupación después de terminar la carga (centavos por hora), pasada la tolerancia.
+  idleFeeCentsPerHour      Int             @default(0)
+  idleGraceMinutes         Int             @default(15)
+  /// Sesiones simultáneas permitidas por unidad.
+  maxActiveSessionsPerUnit Int             @default(1)
+  updatedAt                DateTime        @updatedAt
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
 }
 
 model Announcement {
@@ -688,12 +766,16 @@ model Charger {
   status          ChargerStatus @default(OFFLINE)
   enabled         Boolean       @default(true)
   lastHeartbeatAt DateTime?
+  /// Cargador privado: el costo de cada carga se asigna a esta unidad. null = uso compartido.
+  ownerUnitId     String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
   condominium Condominium         @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  ownerUnit   Unit?               @relation("PrivateChargers", fields: [ownerUnitId], references: [id], onDelete: SetNull)
   connectors  Connector[]
   tickets     MaintenanceTicket[]
+  asset       Asset?
 }
 
 model Connector {
@@ -829,6 +911,15 @@ model ChargeSession {
   powerW        Int?
   soc           Int?
   costCents     Int           @default(0)
+  /// Datos informados al iniciar desde la administración (modelo, batería, % inicial, prioridad 0–2).
+  vehicleLabel  String?
+  batteryKwh    Float?
+  startSoc      Int?
+  priority      Int           @default(1)
+  /// Ocupación después de terminar: hasta que el conector vuelve a estar disponible.
+  idleEndedAt   DateTime?
+  idleMinutes   Int?
+  idleFeeCents  Int           @default(0)
   notified80    Boolean       @default(false)
   stopReason    String?
   startedAt     DateTime?

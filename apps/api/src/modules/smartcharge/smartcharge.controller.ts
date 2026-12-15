@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { ChargeBilling, ConnectorType, VehicleKind } from '@prisma/client';
+import { ChargeBilling, ConnectorType, PowerAllocation, VehicleKind } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -92,11 +92,33 @@ class ReserveDto {
 
 class StartDto {
   @IsString() connectorId: string;
-  @IsIn([80, 100]) targetSoc: number;
+  /** App: 80 o 100. Inicio asistido por la administración: 10–100. */
+  @IsInt() @Min(10) @Max(100) targetSoc: number;
   @IsEnum(ChargeBilling) billing: ChargeBilling;
   @IsOptional() @IsEnum(VehicleKind) vehicleKind?: VehicleKind;
   @IsOptional() @IsString() reservationId?: string;
   @IsOptional() @IsString() unitId?: string;
+  @IsOptional() @IsString() @MaxLength(60) vehicleLabel?: string;
+  @IsOptional() @IsNumber() @Min(1) @Max(200) batteryKwh?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(95) startSoc?: number;
+  /** 0 visitante, 1 residente, 2 alta (flota o urgencia). Sólo la administración. */
+  @IsOptional() @IsInt() @Min(0) @Max(2) priority?: number;
+}
+
+class PolicyDto {
+  /** Tarifa EV (centavos por kWh): crea una nueva tarifa vigente si cambia. */
+  @IsOptional() @IsInt() @Min(0) centsPerKwh?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(10_000) evMaxKw?: number;
+  @IsOptional() @IsEnum(PowerAllocation) allocation?: PowerAllocation;
+  @IsOptional() @IsInt() @Min(15) @Max(2880) maxSessionMinutes?: number | null;
+  @IsOptional() @IsInt() @Min(0) @Max(240) reservationGraceMinutes?: number;
+  @IsOptional() @IsInt() @Min(0) idleFeeCentsPerHour?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(240) idleGraceMinutes?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(10) maxActiveSessionsPerUnit?: number;
+}
+
+class FaultDto {
+  @IsOptional() @IsString() @MaxLength(120) message?: string;
 }
 
 function toPack(p: { id: string; name: string; description: string | null; energyWh: number; priceCents: number; validStartHour: number | null; validEndHour: number | null; vehicleKind: VehicleKind | null; active: boolean }): EnergyPack {
@@ -213,7 +235,35 @@ export class SmartChargeController {
 
   @Post('sessions/start')
   start(@Ctx() ctx: RequestContext, @Body() dto: StartDto) {
+    if (!ctx.isStaff && ![80, 100].includes(dto.targetSoc)) throw new BadRequestException('Elegí 80 % o 100 %');
     return this.sc.start(ctx, { ...dto, vehicleKind: dto.vehicleKind ?? 'AUTO' });
+  }
+
+  /** Tarifas y políticas de uso (duración máxima, tolerancia de reserva, ocupación, sesiones por unidad). */
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'TECNICO', 'CONTADOR')
+  @Get('policy')
+  policy(@Ctx() ctx: RequestContext) {
+    return this.sc.policy(ctx.condominiumId);
+  }
+
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR')
+  @Put('policy')
+  setPolicy(@Ctx() ctx: RequestContext, @Body() dto: PolicyDto) {
+    return this.sc.setPolicy(ctx, dto);
+  }
+
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'TECNICO')
+  @Post('chargers/:id/fault')
+  @HttpCode(200)
+  fault(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() dto: FaultDto) {
+    return this.sc.reportFault(ctx, id, dto.message);
+  }
+
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR', 'TECNICO')
+  @Post('chargers/:id/repair')
+  @HttpCode(200)
+  repair(@Ctx() ctx: RequestContext, @Param('id') id: string) {
+    return this.sc.repair(ctx, id);
   }
 
   @Post('sessions/:id/stop')

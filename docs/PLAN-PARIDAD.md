@@ -14,9 +14,9 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | W3 | Expensas y pagos | Selector de período, Emitir expensas, **Cuota extraordinaria**, Cargos por concepto, Últimos movimientos, cobranza (`cobranza`, `inMora`) | ✅ (fase 2; conciliación sin extracto real) | API: `POST /finance/charges/extraordinary` prorrateada por coeficiente; agregados por concepto y período; mora por unidad; interfaz idéntica |
 | W4 | Áreas comunes | Nueva reserva (desde administración), **Reglamento por área**, Próximas reservas | ✅ (fase 2) | Campo `rules` (texto) y fotos en `CommonArea`; reserva a nombre de una unidad; interfaz idéntica |
 | W5 | Accesos y paquetería | Autorizar ingreso con QR temporal (`qrSvg`), Recepción de paquetes, Registro de visitas | ✅ (fase 2; QR simulado como en el prototipo) | Unificar en una vista idéntica; QR generado por administración |
-| W6 | Movilidad eléctrica | Cargadores (iniciar carga desde administración, `startSession`), **Tarifas y políticas de uso**, Sesiones recientes, falla → OT (`fault`, `repair`) | 🟡 | Modelo `ChargingPolicy` (duración máxima, tolerancia, tarifa por ocupación, cupo por unidad); inicio asistido por administración; interfaz idéntica |
+| W6 | Movilidad eléctrica | Cargadores (iniciar carga desde administración, `startSession`), **Tarifas y políticas de uso**, Sesiones recientes, falla → OT (`fault`, `repair`) | ✅ | Modelo `ChargingPolicy` (duración máxima, tolerancia, tarifa por ocupación, cupo por unidad); inicio asistido por administración; interfaz idéntica |
 | W7 | Energía · EMS | Curva de potencia del día, Balance instantáneo, Acumulado del día, **Reglas de prioridad y despacho**, Integración de equipos, modos y corte de red | ❌ | Módulo `SMART_ENERGY` completo (ver C.1) con proveedor simulado y adaptador Huawei pendiente |
-| W8 | Mantenimiento | Órdenes de trabajo, **Inventario de activos** | 🟡 | Modelo `Asset` (equipo, ubicación, estado, próxima mantención); OT ligada a activo |
+| W8 | Mantenimiento | Órdenes de trabajo, **Inventario de activos** | ✅ | Modelo `Asset` (equipo, ubicación, estado, próxima mantención); OT ligada a activo |
 | W9 | Indicadores | Indicadores del condominio, **Comparación entre condominios** (vista corporativa) | ❌ | `GET /analytics/condominium` y `GET /analytics/organization` (cobranza, mora, reservas, energía, EV, tickets) |
 | W10 | Plataforma | Organizaciones y módulos contratados (`mkTenant`), Hoja de ruta, Auditoría (`audit`) | 🟡 | Vista corporativa de organizaciones/condominios/módulos; alta de condominio; auditoría con filtros |
 
@@ -60,7 +60,7 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
 | 0 ✅ | Tokens, fuentes, componentes base web y móvil, script `scripts/compare-screens.mjs` | Capturas del marco iguales en claro/oscuro |
 | 1 ✅ | W0 + W1 (Control Room con datos EV; energía simulada) | Captura igual; datos reales |
 | 2 ✅ | W2 + W3 + W4 + W5 | Flujos de cobro, reservas y accesos completos contra la API |
-| 3 | W6 + W8 | Políticas EV y activos funcionando; OT por falla ligada a activo |
+| 3 ✅ | W6 + W8 | Políticas EV y activos funcionando; OT por falla ligada a activo |
 | 4 | W7 (SMART ENERGY simulado) + W9 + W10 | EMS con curva, balance y reglas; comparación corporativa |
 | 5 | M0 + M1 + M2 + M3 | App: inicio, pagos y carga idénticos |
 | 6 | M4 + M5 + M6 + M7 + M8 + M9 | Reservas, agenda, avisos, portería, servicios, cámaras |
@@ -140,3 +140,47 @@ Estado: ✅ hecho · 🟡 parcial (lógica existe, interfaz distinta o incomplet
   - Alta de unidades y residentes, aprobación de reservas pendientes y rechazo individual de pagos.
   - Los endpoints siguen disponibles.
 - Capturas: `docs/capturas/copropietarios.png`, `finanzas.png`, `reservas.png`, `accesos.png`, `estado-cuenta.png`.
+
+### Fase 3 ✅ — Movilidad eléctrica e infraestructura (rama `feat/fase-3-ev-mantenimiento`)
+- **Migración `20261215000000_fase3_ev_mantenimiento`**:
+  - `ChargingPolicy` (una por condominio): límite EV, asignación de potencia, duración máxima, tolerancia de
+    reserva, tarifa por ocupación y su gracia, sesiones simultáneas por unidad.
+  - `Asset`: código, sistema, ubicación, estado, frecuencia, último mantenimiento, garantía y cargador asociado.
+  - Órdenes de trabajo: `number` (OT-1001…), `kind` (preventivo/correctivo), `provider`, `assetId`, `closedAt`.
+    Las órdenes existentes se numeran en la migración.
+  - Cargadores privados (`Charger.ownerUnitId`). Sesiones con vehículo, batería, prioridad y ocupación.
+- **Políticas** (`modules/smartcharge/charging-policy.ts`, con prueba en `charging-policy.spec.ts`), aplicadas en
+  `SmartChargeService`:
+  - Al iniciar: cupo de sesiones por unidad (409), cargador privado → la unidad propietaria paga, objetivo mayor
+    que la batería inicial.
+  - En el mantenimiento periódico: se detienen las cargas que superan la duración máxima. Las reservas vencen
+    pasada la tolerancia.
+  - Al liberarse el conector: la ocupación que pasa la gracia se cobra a la unidad (cargo EV `IDLE-<sesión>`).
+  - `allocatePower` (prioridad / equitativo, pausa por debajo de 1,4 kW) está probado pero **todavía no se envía a
+    los cargadores**: el gateway no implementa `SetChargingProfile`. Queda para la fase 4 junto con el EMS. Hasta
+    entonces «Disponible para EV ahora» muestra el límite configurado.
+- **Falla → OT**:
+  - Un `StatusNotification` Faulted o «Reportar falla» detiene las sesiones y deja el cargador fuera de servicio.
+  - Se abre una OT correctiva (marcada `auto`) sobre el activo del cargador y el activo pasa a «en mantenimiento».
+  - «Marcar reparado», o cerrar la OT en Mantenimiento, cierra las órdenes, deja el equipo disponible y envía
+    `ChangeAvailability` Operative.
+  - Cerrar una OT preventiva actualiza el último mantenimiento del activo.
+- **W6 Movilidad eléctrica** (`pages/SmartCharge.tsx`): port de `V.ev`.
+  - Una tarjeta por cargador. Inicio asistido con el modal `evStart`, con `VEH`, batería, objetivo y prioridad;
+    envía RemoteStartTransaction.
+  - «Tarifas y políticas de uso» (tarifa, límite, asignación) y «Sesiones recientes» del día.
+  - Los campos de política que el prototipo no muestra están en **Configuración → Políticas de carga EV**.
+- **W8 Infraestructura y mantenimiento** (`pages/Maintenance.tsx`): port de `V.facility`.
+  - Órdenes con Iniciar / Cerrar, inventario con Próximo vencido / próximo / al día y Garantía, y «Programar».
+  - También se listan los tickets que los residentes reportan desde la app; en Activo muestran su unidad.
+- **Endpoints**: `GET`/`PUT /smartcharge/policy`, `POST /smartcharge/chargers/:id/fault` y `/repair`,
+  `GET /maintenance/assets`. `POST /maintenance/tickets` acepta `assetId` y `kind`; `PATCH` acepta `provider`.
+- **Seed**:
+  - Los 6 cargadores del prototipo: EV-01 (`TOBOROCHI-CP01`, el del simulador), EV-02…EV-06, EV-04 de 22 kW,
+    EV-05 privado de C-07 y EV-06 privado de C-21.
+  - 19 activos y las 3 órdenes del prototipo (OT-1001…1003), más la política de ejemplo.
+- **Diferencias con el prototipo**:
+  - Las OT automáticas quedan con proveedor «Por asignar». El prototipo asigna «ARQPLAN SOLAR O&M».
+  - El texto del modelo en la tarjeta se arma con el tipo y la potencia de los conectores.
+- Capturas: `docs/capturas/movilidad-electrica.png` y `mantenimiento.png`. Para que coincidan con el prototipo
+  se tomaron con los 6 simuladores, EV-01 y EV-03 en falla y 3 cargas en curso.

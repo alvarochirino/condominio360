@@ -1,6 +1,7 @@
 import type {
   AccessPassKind,
   AccessPassStatus,
+  AssetStatus,
   AnnouncementType,
   ChargeBilling,
   ChargeStatus,
@@ -11,6 +12,8 @@ import type {
   ConnectorType,
   ModuleKey,
   ParcelStatus,
+  PowerAllocation,
+  TicketKind,
   PaymentMethod,
   PaymentStatus,
   ReservationStatus,
@@ -277,8 +280,45 @@ export interface MaintenanceTicket {
   reportedByName: string | null;
   assignedToName: string | null;
   source: 'MANUAL' | 'CHARGER_FAULT';
+  /** Número de orden por condominio; se muestra como OT-<número>. */
+  number: number | null;
+  kind: TicketKind;
+  provider: string | null;
+  assetId: string | null;
+  assetName: string | null;
+  chargerId: string | null;
+  closedAt: ISODate | null;
   createdAt: ISODate;
   updatedAt: ISODate;
+}
+
+/** Activo del inventario (prototipo admin: «Inventario de activos»). */
+export interface Asset {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  location: string;
+  status: AssetStatus;
+  periodDays: number;
+  lastServiceAt: ISODate | null;
+  /** Último mantenimiento + frecuencia. */
+  nextDueAt: ISODate | null;
+  warrantyUntil: ISODate | null;
+  chargerId: string | null;
+}
+
+/** Tarifas y políticas de uso de la carga EV. */
+export interface ChargingPolicy {
+  /** Tarifa EV vigente (Tariff activa). */
+  centsPerKwh: number;
+  evMaxKw: number;
+  allocation: PowerAllocation;
+  maxSessionMinutes: number | null;
+  reservationGraceMinutes: number;
+  idleFeeCentsPerHour: number;
+  idleGraceMinutes: number;
+  maxActiveSessionsPerUnit: number;
 }
 
 export interface Announcement {
@@ -402,6 +442,9 @@ export interface Charger {
   maxPowerKw: number;
   status: ChargerStatus;
   lastHeartbeatAt: ISODate | null;
+  /** Cargador privado de una unidad (null = uso compartido). */
+  ownerUnitId: string | null;
+  ownerUnitCode: string | null;
   connectors: Connector[];
 }
 
@@ -478,6 +521,13 @@ export interface ChargeSession {
   costCents: number;
   centsPerKwh: number;
   stopReason: string | null;
+  vehicleLabel: string | null;
+  batteryKwh: number | null;
+  startSoc: number | null;
+  priority: number;
+  /** Ocupación después de terminar (minutos) y su cargo, si correspondió. */
+  idleMinutes: number | null;
+  idleFeeCents: number;
   createdAt: ISODate;
 }
 

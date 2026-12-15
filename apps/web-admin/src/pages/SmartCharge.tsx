@@ -1,205 +1,292 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatBs, LABELS, whToKwh, type ConnectorStatus } from '@condominio360/shared';
+import type { ChargeSession, Charger, ChargingPolicy, PowerAllocation } from '@condominio360/shared';
 import { api } from '../api';
-import { Badge, Empty, ErrorBox, fmtDateTime, Modal, parseBs } from '../components/ui';
+import { Chip, Kpi, Modal, useToast } from '../components/ui';
+import { bs, fmt, hhmm, localDate } from '../lib/format';
+import { ownerName } from '../lib/units';
 
-const TONE: Partial<Record<ConnectorStatus, 'ok' | 'warn' | 'err' | 'info'>> = {
-  AVAILABLE: 'ok',
-  CHARGING: 'info',
-  PREPARING: 'info',
-  RESERVED: 'warn',
-  FAULTED: 'err',
+/** `VEH` del prototipo: capacidades aproximadas, solo para la simulación. */
+const VEH = [
+  { m: 'BYD Dolphin', cap: 45 },
+  { m: 'BYD Yuan Plus', cap: 60 },
+  { m: 'Renault Kwid E-Tech', cap: 27 },
+  { m: 'BYD Seal', cap: 82 },
+  { m: 'JAC E-JS4', cap: 55 },
+  { m: 'BYD Dolphin Mini', cap: 38 },
+];
+
+type CardState = 'libre' | 'cargando' | 'falla';
+const L: Record<CardState, string> = { libre: 'Disponible', cargando: 'Cargando', falla: 'Fuera de servicio' };
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Ocurrió un error');
+const isLive = (s: ChargeSession) => s.status === 'PENDING' || s.status === 'ACTIVE';
+const DC = ['CCS2', 'GBT_DC', 'CHADEMO'];
+/** `FusionCharge AC 7 kW`: tipo y potencia por conector (el modelo que informa el BootNotification varía por equipo). */
+const modelOf = (c: Charger) => {
+  const kw = Math.max(0, ...c.connectors.map((k) => k.maxPowerKw));
+  return `FusionCharge ${c.connectors.some((k) => DC.includes(k.type)) ? 'DC' : 'AC'} ${fmt(kw, kw % 1 ? 1 : 0)} kW`;
 };
 
-const CHARGER_LABEL: Record<string, string> = {
-  OFFLINE: 'Sin conexión',
-  AVAILABLE: 'Disponible',
-  OCCUPIED: 'En uso',
-  FAULTED: 'Con falla',
-  UNAVAILABLE: 'No disponible',
-};
-const SESSION_LABEL: Record<string, string> = {
-  PENDING: 'Esperando vehículo',
-  ACTIVE: 'Cargando',
-  COMPLETED: 'Completada',
-  FAILED: 'Fallida',
-  CANCELLED: 'Cancelada',
-};
+/** Estado de la tarjeta: con sesión → cargando; sin conexión, con falla o deshabilitado → fuera de servicio. */
+function cardState(c: Charger, s: ChargeSession | undefined): CardState {
+  if (s) return 'cargando';
+  if (c.status === 'FAULTED' || c.status === 'OFFLINE' || c.status === 'UNAVAILABLE') return 'falla';
+  return c.connectors.some((k) => k.status === 'AVAILABLE') ? 'libre' : 'falla';
+}
 
+/** `V.ev` del prototipo admin. */
 export function SmartChargePage() {
   const qc = useQueryClient();
-  const [newCharger, setNewCharger] = useState(false);
-  const chargers = useQuery({ queryKey: ['chargers'], queryFn: api.smartcharge.chargers, refetchInterval: 30_000 });
-  const sessions = useQuery({ queryKey: ['sessions'], queryFn: () => api.smartcharge.sessions() });
-  const tariff = useQuery({ queryKey: ['tariff'], queryFn: api.smartcharge.tariff, retry: false });
-  const packs = useQuery({ queryKey: ['packs'], queryFn: api.smartcharge.packs });
-  const command = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: 'RESET' | 'ENABLE' | 'DISABLE' }) => api.smartcharge.command(id, action),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['chargers'] }),
+  const toast = useToast();
+  const [startOn, setStartOn] = useState<Charger | null>(null);
+  const chargers = useQuery({ queryKey: ['chargers'], queryFn: api.smartcharge.chargers, refetchInterval: 10_000 });
+  const sessions = useQuery({ queryKey: ['sessions', 'all'], queryFn: () => api.smartcharge.sessions(), refetchInterval: 10_000 });
+  const policy = useQuery({ queryKey: ['charging-policy'], queryFn: api.smartcharge.policy });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['chargers'] });
+    void qc.invalidateQueries({ queryKey: ['sessions'] });
+    void qc.invalidateQueries({ queryKey: ['tickets'] });
+    void qc.invalidateQueries({ queryKey: ['assets'] });
+  };
+  const stop = useMutation({ mutationFn: (id: string) => api.smartcharge.stop(id), onSuccess: refresh, onError: (e) => toast(errMsg(e)) });
+  const fail = useMutation({ mutationFn: (id: string) => api.smartcharge.reportFault(id, 'Falla reportada por el operador'), onSuccess: refresh, onError: (e) => toast(errMsg(e)) });
+  const fix = useMutation({ mutationFn: (id: string) => api.smartcharge.repair(id), onSuccess: refresh, onError: (e) => toast(errMsg(e)) });
+
+  const list = chargers.data ?? [];
+  const all = sessions.data ?? [];
+  const live = all.filter(isLive);
+  const today = localDate();
+  const done = all
+    .filter((s) => s.status === 'COMPLETED' && s.endedAt && localDate(new Date(s.endedAt)) === today)
+    .sort((a, b) => +new Date(b.endedAt!) - +new Date(a.endedAt!));
+  const sessionOf = (c: Charger) => live.find((s) => c.connectors.some((k) => k.id === s.connectorId));
+  const cards = list.map((c) => {
+    const s = sessionOf(c);
+    return { c, s, st: cardState(c, s) };
   });
+  const p = policy.data;
+  const evKw = live.reduce((t, s) => t + (s.powerW ?? 0) / 1000, 0);
+  const anyFail = cards.some((x) => x.st === 'falla');
 
   return (
-    <div className="vgrid" style={{ gap: '1.2rem' }}>
-      <div className="panel">
-        <h2>Cargadores <button className="btn sm pri" onClick={() => setNewCharger(true)}>Registrar cargador</button></h2>
-        <ErrorBox error={chargers.error ?? command.error} />
-        {chargers.data?.length === 0 && <Empty>No hay cargadores registrados.</Empty>}
-        <div className="grid2e">
-          {chargers.data?.map((c) => (
-            <div key={c.id} className="panel">
-              <div className="acts" style={{ justifyContent: 'space-between' }}>
-                <div>
-                  <b>{c.name}</b>
-                  <div className="mute">{c.chargePointId} · {c.location ?? 'sin ubicación'} · {c.maxPowerKw} kW</div>
-                  <div className="mute">{[c.vendor, c.model].filter(Boolean).join(' ')} · último latido {fmtDateTime(c.lastHeartbeatAt)}</div>
-                </div>
-                <Badge tone={c.status === 'OFFLINE' || c.status === 'FAULTED' ? 'err' : c.status === 'AVAILABLE' ? 'ok' : 'info'}>{CHARGER_LABEL[c.status]}</Badge>
+    <>
+      <header className="vh">
+        <div>
+          <h1>Movilidad eléctrica</h1>
+          <p className="sub">{list.length} cargadores Huawei FusionCharge · gestión dinámica de potencia coordinada con el EMS</p>
+        </div>
+      </header>
+      <div className="kpis">
+        <Kpi label="Vehículos cargando" value={live.length} note={`${cards.filter((x) => x.st === 'libre').length} cargadores libres`} tone="cyan" />
+        <Kpi label="Potencia EV" value={fmt(evKw, 1)} unit="kW" note={`Límite ${fmt(p?.evMaxKw ?? 0)} kW`} />
+        <Kpi label="Energía entregada hoy" value={fmt(done.reduce((t, s) => t + s.energyWh, 0) / 1000, 1)} unit="kWh" note={`${done.length} sesiones cerradas`} />
+        <Kpi label="Ingresos EV hoy" value={bs(done.reduce((t, s) => t + s.costCents, 0))} note={`Tarifa ${bs(p?.centsPerKwh ?? 0)}/kWh`} tone="green" />
+        <Kpi label="En falla" value={cards.filter((x) => x.st === 'falla').length} note="OT automática al detectarse" tone={anyFail ? 'red' : undefined} />
+      </div>
+      <section className="panel">
+        <div className="ph">
+          <h2>Cargadores</h2>
+          <span className="tag">{/* Prototipo: min(límite EV, red + FV − consumo). Sin EMS (fase 4), el límite configurado. */}
+            Disponible para EV ahora: {fmt(p?.evMaxKw ?? 0, 1)} kW</span>
+        </div>
+        <div className="chgs">
+          {cards.map(({ c, s, st }) => (
+            <article key={c.id} className={`chg st-${st}`}>
+              <div className="chg-h">
+                <b>{c.name}</b>
+                <Chip kind={st}>{L[st]}</Chip>
               </div>
-              <div className="chgs" style={{ marginTop: 12 }}>
-                {c.connectors.map((k) => (
-                  <div className="chg" key={k.id}>
-                    <b>#{k.connectorNumber} · {k.type}</b>
-                    <span className="mute">{k.maxPowerKw} kW {k.parkingSpot ? `· ${k.parkingSpot}` : ''}</span>
-                    <div><Badge tone={TONE[k.status]}>{LABELS.connectorStatus[k.status]}</Badge></div>
-                  </div>
-                ))}
+              <div className="mute">
+                {modelOf(c)} · {c.ownerUnitCode ? `Privado de ${c.ownerUnitCode}` : 'Uso compartido'}
               </div>
-              <div className="acts" style={{ marginTop: '0.8rem' }}>
-                <button className="btn sm" onClick={() => command.mutate({ id: c.id, action: 'RESET' })}>Reiniciar</button>
-                <button className="btn sm" onClick={() => command.mutate({ id: c.id, action: 'DISABLE' })}>Deshabilitar</button>
-                <button className="btn sm" onClick={() => command.mutate({ id: c.id, action: 'ENABLE' })}>Habilitar</button>
+              {s ? (
+                <SessionBlock s={s} />
+              ) : (
+                <div className="empty">{c.status === 'FAULTED' ? 'Orden correctiva abierta en Mantenimiento.' : 'Sin vehículo conectado'}</div>
+              )}
+              <div className="acts">
+                {st === 'libre' && (
+                  <button className="btn sm pri" onClick={() => setStartOn(c)}>Iniciar carga</button>
+                )}
+                {st === 'cargando' && s && (
+                  <button className="btn sm" disabled={stop.isPending} onClick={() => stop.mutate(s.id)}>Detener</button>
+                )}
+                {c.status !== 'FAULTED' ? (
+                  <button className="btn sm warn" disabled={fail.isPending} onClick={() => fail.mutate(c.id)}>Reportar falla</button>
+                ) : (
+                  <button className="btn sm" disabled={fix.isPending} onClick={() => fix.mutate(c.id)}>Marcar reparado</button>
+                )}
               </div>
-            </div>
+            </article>
           ))}
         </div>
-        <p className="mute">
-          URL OCPP para configurar en cada cargador: <code>wss://ocpp.&lt;tu-dominio&gt;/ocpp/&lt;chargePointId&gt;</code> (OCPP 1.6J).
-        </p>
-      </div>
-
-      <div className="panel">
-        <h2>Sesiones de carga</h2>
-        <ErrorBox error={sessions.error} />
-        {sessions.data?.length === 0 && <Empty>Todavía no hay sesiones.</Empty>}
-        <table>
-          <thead><tr><th>Inicio</th><th>Cargador</th><th>Unidad</th><th>Estado</th><th>Cobro</th><th className="num">kWh</th><th className="num">Importe</th></tr></thead>
-          <tbody>
-            {sessions.data?.map((s) => (
-              <tr key={s.id}>
-                <td>{fmtDateTime(s.startedAt ?? s.createdAt)}</td>
-                <td>{s.chargerName} #{s.connectorNumber}</td>
-                <td>{s.unitCode ?? '—'}<div className="mute">{s.userName}</div></td>
-                <td><Badge tone={s.status === 'COMPLETED' ? 'ok' : s.status === 'ACTIVE' ? 'info' : s.status === 'FAILED' ? 'err' : undefined}>{SESSION_LABEL[s.status]}</Badge>{s.soc !== null && s.status === 'ACTIVE' && <span className="mute"> {s.soc} %</span>}</td>
-                <td>{s.billing === 'WALLET' ? 'Bolsa kWh' : s.billing === 'EXPENSAS' ? 'Expensas' : 'QR'}</td>
-                <td className="num">{whToKwh(s.energyWh, 2)}</td>
-                <td className="num">{formatBs(s.costCents)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
+      </section>
       <div className="grid2e">
-        <TariffCard key={tariff.data?.id ?? 'sin-tarifa'} current={tariff.data ?? null} />
-        <div className="panel">
-          <h2>Packs prepagados</h2>
-          <table>
-            <tbody>
-              {packs.data?.map((p) => (
-                <tr key={p.id}>
-                  <td><b>{p.name}</b><div className="mute">{p.description}</div></td>
-                  <td className="num">{whToKwh(p.energyWh, 0)} kWh</td>
-                  <td className="num">{formatBs(p.priceCents)}</td>
-                  <td>{p.validStartHour !== null ? `${p.validStartHour}–${p.validEndHour} h` : 'Todo el día'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mute">Precios de ejemplo: aprobalos según la tarifa vigente de la distribuidora y el reglamento interno.</p>
-        </div>
+        <section className="panel">
+          <div className="ph"><h2>Tarifas y políticas de uso</h2></div>
+          {p && <PolicyForm key={`${p.centsPerKwh}-${p.evMaxKw}-${p.allocation}`} p={p} />}
+          <p className="note">Cargadores privados: el costo se asigna a la unidad propietaria. Compartidos: a la unidad del conductor. Por debajo de 1,4 kW (6 A) la carga AC se pausa.</p>
+        </section>
+        <section className="panel">
+          <div className="ph"><h2>Sesiones recientes</h2></div>
+          <div className="scroll">
+            <table className="stack">
+              <thead>
+                <tr><th>Fin</th><th>Cargador</th><th>Unidad</th><th>Vehículo</th><th className="num">kWh</th><th className="num">Monto</th></tr>
+              </thead>
+              <tbody>
+                {done.slice(0, 10).map((d) => (
+                  <tr key={d.id}>
+                    <td>{hhmm(d.endedAt!)}</td>
+                    <td>{d.chargerName}</td>
+                    <td>{d.unitCode ?? '–'}</td>
+                    <td>{d.vehicleLabel ?? (d.vehicleKind === 'MOTO' ? 'Moto' : 'Auto')}</td>
+                    <td className="num">{fmt(d.energyWh / 1000, 1)}</td>
+                    <td className="num">{bs(d.costCents)}</td>
+                  </tr>
+                ))}
+                {!done.length && (
+                  <tr><td colSpan={6} className="empty">Aún no hay sesiones cerradas hoy.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
-      {newCharger && <NewCharger onClose={() => setNewCharger(false)} onDone={() => { setNewCharger(false); void qc.invalidateQueries({ queryKey: ['chargers'] }); }} />}
-    </div>
+      <p className="note">Capacidades de batería y potencias de cargador a bordo aproximadas, solo para la simulación.</p>
+      {startOn && <StartModal c={startOn} onClose={() => setStartOn(null)} onStarted={refresh} />}
+    </>
   );
 }
 
-function TariffCard({ current }: { current: { name: string; centsPerKwh: number; solarCentsPerKwh: number | null; solarStartHour: number | null; solarEndHour: number | null } | null }) {
+function SessionBlock({ s }: { s: ChargeSession }) {
+  const soc = s.soc ?? s.startSoc ?? 0;
+  const kw = (s.powerW ?? 0) / 1000;
+  return (
+    <>
+      <div className="row">
+        <span>{s.vehicleLabel ?? (s.vehicleKind === 'MOTO' ? 'Moto' : 'Auto')} · {s.unitCode ?? '–'}</span>
+        <span className="num">{fmt(kw, 1)} kW</span>
+      </div>
+      <div className="meter" title="Batería del vehículo">
+        <i style={{ width: `${Math.min(100, soc)}%` }} />
+        <em style={{ left: `${Math.min(100, s.targetSoc)}%` }} />
+      </div>
+      <div className="row mute">
+        <span>Batería {fmt(soc)}% → {fmt(s.targetSoc)}%</span>
+        <span className="num">{fmt(s.energyWh / 1000, 1)} kWh · {bs(s.costCents)}</span>
+      </div>
+      {s.status === 'ACTIVE' && kw === 0 ? (
+        <div className="wn">En pausa: límite de potencia del condominio</div>
+      ) : s.priority === 2 ? (
+        <div className="wn">Prioridad alta (flota)</div>
+      ) : null}
+    </>
+  );
+}
+
+/** `fEvPol`: tarifa EV, límite total EV y asignación de potencia. */
+function PolicyForm({ p }: { p: ChargingPolicy }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({
-    price: current ? (current.centsPerKwh / 100).toFixed(2) : '1.80',
-    solar: current?.solarCentsPerKwh ? (current.solarCentsPerKwh / 100).toFixed(2) : '',
-    from: String(current?.solarStartHour ?? 10),
-    to: String(current?.solarEndHour ?? 15),
-  });
+  const toast = useToast();
+  const [f, setF] = useState({ tev: String(p.centsPerKwh / 100), evMax: String(p.evMaxKw), alloc: p.allocation });
   const save = useMutation({
     mutationFn: () =>
-      api.smartcharge.updateTariff({
-        name: 'Tarifa general',
-        centsPerKwh: parseBs(f.price),
-        solarCentsPerKwh: f.solar ? parseBs(f.solar) : null,
-        solarStartHour: f.solar ? Number(f.from) : null,
-        solarEndHour: f.solar ? Number(f.to) : null,
+      api.smartcharge.updatePolicy({
+        centsPerKwh: Math.round(Math.max(0, Number(f.tev)) * 100),
+        evMaxKw: Math.max(0, Number(f.evMax)),
+        allocation: f.alloc,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['tariff'] }),
+    onSuccess: () => {
+      toast('Políticas de carga aplicadas.');
+      void qc.invalidateQueries({ queryKey: ['charging-policy'] });
+      void qc.invalidateQueries({ queryKey: ['tariff'] });
+    },
+    onError: (e) => toast(errMsg(e)),
   });
   return (
-    <form className="panel fstack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      <h2>Tarifa de carga</h2>
-      {current && <p className="mute">Vigente: {formatBs(current.centsPerKwh)}/kWh{current.solarCentsPerKwh ? ` · solar ${formatBs(current.solarCentsPerKwh)}/kWh de ${current.solarStartHour} a ${current.solarEndHour} h` : ''}</p>}
-      <div className="form">
-        <label>Bs por kWh<input value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></label>
-        <label>Bs/kWh horario solar<input value={f.solar} onChange={(e) => setF({ ...f, solar: e.target.value })} placeholder="opcional" /></label>
-        <label>Desde (h)<input type="number" min={0} max={23} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
-        <label>Hasta (h)<input type="number" min={1} max={24} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
-      </div>
-      <ErrorBox error={save.error} />
-      <div><button className="btn pri" disabled={save.isPending}>Guardar nueva tarifa</button></div>
+    <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <label htmlFor="pT">Tarifa EV (Bs/kWh)
+        <input id="pT" type="number" step="0.05" min={0} value={f.tev} onChange={(e) => setF({ ...f, tev: e.target.value })} />
+      </label>
+      <label htmlFor="pL">Límite total EV (kW)
+        <input id="pL" type="number" step="1" min={0} value={f.evMax} onChange={(e) => setF({ ...f, evMax: e.target.value })} />
+      </label>
+      <label htmlFor="pA">Asignación de potencia
+        <select id="pA" value={f.alloc} onChange={(e) => setF({ ...f, alloc: e.target.value as PowerAllocation })}>
+          <option value="PRIORITY">Por prioridad y orden de llegada</option>
+          <option value="EQUAL">Reparto equitativo</option>
+        </select>
+      </label>
+      <button className="btn pri" type="submit" disabled={save.isPending}>Aplicar</button>
     </form>
   );
 }
 
-function NewCharger({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ name: '', chargePointId: '', location: '', maxPowerKw: '7.4', connectors: '2', type: 'TYPE2', authPassword: '' });
+/** `evStart` → `fEvStart`: inicio asistido (RemoteStartTransaction). */
+function StartModal({ c, onClose, onStarted }: { c: Charger; onClose: () => void; onStarted: () => void }) {
+  const toast = useToast();
+  const units = useQuery({ queryKey: ['units'], queryFn: () => api.units.list() });
+  const privado = !!c.ownerUnitId;
+  const [f, setF] = useState({ unit: c.ownerUnitId ?? '', veh: '0', soc: '25', target: '85', prio: '1' });
+  useEffect(() => {
+    if (!f.unit && units.data?.length) setF((x) => ({ ...x, unit: units.data[0].id }));
+  }, [units.data, f.unit]);
   const m = useMutation({
-    mutationFn: () =>
-      api.smartcharge.createCharger({
-        name: f.name,
-        chargePointId: f.chargePointId,
-        location: f.location || undefined,
-        maxPowerKw: Number(f.maxPowerKw),
-        authPassword: f.authPassword || undefined,
-        connectors: Array.from({ length: Number(f.connectors) }, (_, i) => ({
-          connectorNumber: i + 1,
-          type: f.type,
-          maxPowerKw: Number(f.maxPowerKw) / (f.type === 'TYPE2' ? Number(f.connectors) : 1),
-        })),
-      }),
-    onSuccess: onDone,
+    mutationFn: () => {
+      const v = VEH[Number(f.veh)];
+      const k = c.connectors.find((x) => x.status === 'AVAILABLE');
+      if (!k) throw new Error('El cargador ya no está disponible.');
+      return api.smartcharge.startAssisted({
+        connectorId: k.id,
+        unitId: privado ? c.ownerUnitId! : f.unit,
+        vehicleLabel: v.m,
+        batteryKwh: v.cap,
+        startSoc: Math.min(95, Math.max(1, Number(f.soc))),
+        targetSoc: Math.min(100, Math.max(10, Number(f.target))),
+        priority: Number(f.prio),
+      });
+    },
+    onSuccess: () => { onStarted(); onClose(); },
+    onError: (e) => toast(errMsg(e)),
   });
+  const submit = () => {
+    const soc = Math.min(95, Math.max(1, Number(f.soc)));
+    const tg = Math.min(100, Math.max(10, Number(f.target)));
+    if (tg <= soc) return toast('El objetivo debe superar la batería inicial.');
+    m.mutate();
+  };
   return (
-    <Modal title="Registrar cargador" onClose={onClose}>
-      <form className="fstack" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-        <div className="form">
-          <label>Nombre<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-          <label>Identificador OCPP<input required pattern="[A-Za-z0-9_-]{3,48}" value={f.chargePointId} onChange={(e) => setF({ ...f, chargePointId: e.target.value })} /></label>
-          <label>Ubicación<input value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} /></label>
-          <label>Potencia total (kW)<input type="number" step="0.1" value={f.maxPowerKw} onChange={(e) => setF({ ...f, maxPowerKw: e.target.value })} /></label>
-          <label>Conectores<input type="number" min={1} max={4} value={f.connectors} onChange={(e) => setF({ ...f, connectors: e.target.value })} /></label>
-          <label>Tipo
-            <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
-              <option value="TYPE2">Tipo 2 (AC)</option>
-              <option value="CCS2">CCS2 (DC)</option>
-              <option value="GBT_AC">GB/T AC</option>
-              <option value="GBT_DC">GB/T DC</option>
-              <option value="SCHUKO">Schuko (motos)</option>
-            </select>
-          </label>
-        </div>
-        <label>Contraseña OCPP (Basic Auth, recomendado)<input value={f.authPassword} onChange={(e) => setF({ ...f, authPassword: e.target.value })} /></label>
-        <ErrorBox error={m.error} />
-        <button className="btn pri" disabled={m.isPending}>Registrar</button>
+    <Modal title={`Iniciar carga en ${c.name}`} onClose={onClose}>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <label htmlFor="sU">Unidad{privado ? ' (cargador privado)' : ''}
+          <select id="sU" disabled={privado} value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })}>
+            {(units.data ?? []).map((u) => (
+              <option key={u.id} value={u.id}>{u.code} · {ownerName(u)}</option>
+            ))}
+          </select>
+        </label>
+        <label htmlFor="sV">Vehículo
+          <select id="sV" value={f.veh} onChange={(e) => setF({ ...f, veh: e.target.value })}>
+            {VEH.map((v, i) => <option key={v.m} value={i}>{v.m} · {v.cap} kWh</option>)}
+          </select>
+        </label>
+        <label htmlFor="sS">Batería inicial (%)
+          <input id="sS" type="number" min={1} max={95} value={f.soc} onChange={(e) => setF({ ...f, soc: e.target.value })} />
+        </label>
+        <label htmlFor="sT">Objetivo (%)
+          <input id="sT" type="number" min={10} max={100} value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })} />
+        </label>
+        <label htmlFor="sP">Prioridad
+          <select id="sP" value={f.prio} onChange={(e) => setF({ ...f, prio: e.target.value })}>
+            <option value="1">Residente</option>
+            <option value="2">Alta (flota o urgencia)</option>
+            <option value="0">Visitante</option>
+          </select>
+        </label>
+        <button className="btn pri" type="submit" disabled={m.isPending}>Autorizar e iniciar</button>
       </form>
+      <p className="note">La autorización envía RemoteStartTransaction (OCPP) al cargador.</p>
     </Modal>
   );
 }

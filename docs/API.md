@@ -31,7 +31,8 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | POST | `/access/validate` · GET `/access/logs` | guardia / administración | Validación en portería (ingreso y salida) y bitácora |
 | GET | `/access/visits` | guardia / administración | Registro de visitas: estado autorizada / dentro / salió según la bitácora |
 | GET/POST | `/parcels` · POST `/parcels/:id/deliver` | guardia / residente | Paquetería (`deliveredTo` opcional al entregar) |
-| GET/POST/PATCH | `/maintenance/tickets` | todos | Tickets y órdenes de trabajo |
+| GET/POST/PATCH | `/maintenance/tickets` | todos (filtrados por unidad para residentes) | Tickets y órdenes de trabajo. Administración crea órdenes vinculadas a activos; cerrarlas actualiza el mantenimiento del activo |
+| GET | `/maintenance/assets` | ORG_ADMIN, ADMINISTRADOR, TECNICO, CONTADOR | Inventario por condominio, ubicación, estado y próxima fecha de mantenimiento |
 | GET/POST/PATCH/DELETE | `/announcements` · POST `/:id/interest` | administración / residente | Carrusel |
 | GET | `/notifications` · POST `/:id/read` · POST `/devices` | autenticado | Bandeja y token push |
 | POST · GET | `/files` · `/files/:id` | autenticado / público por id | Imágenes y comprobantes |
@@ -45,6 +46,8 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 |---|---|---|
 | GET/POST | `/smartcharge/chargers` | Cargadores y conectores con estado en vivo / alta |
 | POST | `/smartcharge/chargers/:id/command` | `RESET`, `ENABLE`, `DISABLE` |
+| GET/PUT | `/smartcharge/policy` | personal / ORG_ADMIN, ADMINISTRADOR | Tarifa EV, duración máxima, tolerancia de reserva, ocupación, sesiones máximas por unidad y parámetros EMS |
+| POST | `/smartcharge/chargers/:id/fault` · `/repair` | ORG_ADMIN, ADMINISTRADOR, TECNICO | Falla manual / reparación; la falla abre una OT sobre el activo del cargador |
 | GET/PUT | `/smartcharge/tariff` | Tarifa vigente (general y horario solar) |
 | GET/POST/PUT | `/smartcharge/packs` · POST `/packs/:id/buy` | Packs prepagados y compra |
 | GET | `/smartcharge/wallet` | Bolsa de kWh y movimientos |
@@ -52,6 +55,8 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | GET/POST | `/smartcharge/reservations` · POST `/:id/cancel` | Reservas de cargador |
 | GET | `/smartcharge/sessions` · `/sessions/:id` | Sesiones de carga |
 | POST | `/smartcharge/sessions/start` · `/sessions/:id/stop` | Inicio y detención remota |
+
+El inicio asistido por administración acepta `unitId`, `vehicleLabel`, `batteryKwh`, `startSoc`, `targetSoc` y `priority`. La duración máxima y las sesiones por unidad se validan en la API; las reservas vencen al terminar la tolerancia y la ocupación se factura al liberar el conector. `evMaxKw` y `allocation` quedan guardados para la integración EMS de la fase 4.
 
 ## Tiempo real
 

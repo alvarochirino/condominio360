@@ -24,6 +24,7 @@ import {
   type ChargeSession,
   type Charger,
   type ChargerReservation,
+  type ChargingPolicy,
   type Wallet,
 } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
@@ -33,6 +34,8 @@ import { FinanceService } from '../finance/finance.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { OcppClientService } from './ocpp-client.service';
+import { markChargerRepaired, nextTicketNumber } from '../maintenance/tickets';
+import { canStartAnother, DEFAULT_POLICY, exceedsMaxDuration, idleFee, reservationExpiry, type PolicyRules } from './charging-policy';
 
 const TZ = 'America/La_Paz';
 /** Capacidad útil típica de batería por tipo de vehículo (kWh) y potencia AC a bordo (kW). */
@@ -50,7 +53,10 @@ function inWindow(hour: number, start: number | null, end: number | null) {
   return start <= end ? hour >= start && hour < end : hour >= start || hour < end;
 }
 
-const chargerInclude = { connectors: { orderBy: { connectorNumber: 'asc' } } } satisfies Prisma.ChargerInclude;
+const chargerInclude = {
+  connectors: { orderBy: { connectorNumber: 'asc' } },
+  ownerUnit: { select: { code: true } },
+} satisfies Prisma.ChargerInclude;
 export const sessionInclude = {
   connector: { include: { charger: { select: { name: true, chargePointId: true } } } },
   unit: { select: { code: true } },
@@ -69,6 +75,8 @@ export function toCharger(c: Prisma.ChargerGetPayload<{ include: typeof chargerI
     maxPowerKw: c.maxPowerKw,
     status: c.status,
     lastHeartbeatAt: c.lastHeartbeatAt?.toISOString() ?? null,
+    ownerUnitId: c.ownerUnitId,
+    ownerUnitCode: c.ownerUnit?.code ?? null,
     connectors: c.connectors.map((k) => ({
       id: k.id,
       connectorNumber: k.connectorNumber,
@@ -104,6 +112,12 @@ export function toSession(s: SessionRow): ChargeSession {
     costCents: s.costCents,
     centsPerKwh: s.centsPerKwh,
     stopReason: s.stopReason,
+    vehicleLabel: s.vehicleLabel,
+    batteryKwh: s.batteryKwh,
+    startSoc: s.startSoc,
+    priority: s.priority,
+    idleMinutes: s.idleMinutes,
+    idleFeeCents: s.idleFeeCents,
     createdAt: s.createdAt.toISOString(),
   };
 }
@@ -149,20 +163,35 @@ export class SmartChargeService {
   async createCharger(ctx: RequestContext, dto: CreateChargerInput) {
     if (!dto.connectors?.length) throw new BadRequestException('Indicá al menos un conector');
     try {
-      const c = await this.prisma.charger.create({
-        data: {
-          condominiumId: ctx.condominiumId,
-          name: dto.name,
-          chargePointId: dto.chargePointId,
-          location: dto.location,
-          maxPowerKw: dto.maxPowerKw,
-          vendor: dto.vendor,
-          model: dto.model,
-          serialNumber: dto.serialNumber,
-          authKeyHash: dto.authPassword ? await bcrypt.hash(dto.authPassword, 10) : null,
-          connectors: { create: dto.connectors },
-        },
-        include: chargerInclude,
+      const passwordHash = dto.authPassword ? await bcrypt.hash(dto.authPassword, 10) : null;
+      const c = await this.prisma.$transaction(async (tx) => {
+        const charger = await tx.charger.create({
+          data: {
+            condominiumId: ctx.condominiumId,
+            name: dto.name,
+            chargePointId: dto.chargePointId,
+            location: dto.location,
+            maxPowerKw: dto.maxPowerKw,
+            vendor: dto.vendor,
+            model: dto.model,
+            serialNumber: dto.serialNumber,
+            authKeyHash: passwordHash,
+            connectors: { create: dto.connectors },
+          },
+          include: chargerInclude,
+        });
+        await tx.asset.create({
+          data: {
+            condominiumId: ctx.condominiumId,
+            code: `EV-${charger.id}`,
+            name: `Cargador ${charger.name}`,
+            category: 'Movilidad',
+            location: dto.location || 'Por asignar',
+            periodDays: 180,
+            chargerId: charger.id,
+          },
+        });
+        return charger;
       });
       await this.audit.log(ctx, 'CHARGER_CREATED', 'Charger', c.id, { chargePointId: c.chargePointId });
       return toCharger(c);
@@ -187,6 +216,93 @@ export class SmartChargeService {
     }
     await this.audit.log(ctx, `CHARGER_${action}`, 'Charger', c.id, { result: result.status });
     return { ok: true, status: result.status };
+  }
+
+  /** Falla informada por el operador (prototipo `evFail`): detiene la carga en curso y abre la OT correctiva. */
+  async reportFault(ctx: RequestContext, chargerId: string, message?: string) {
+    const c = await this.prisma.charger.findFirst({ where: { id: chargerId, condominiumId: ctx.condominiumId } });
+    if (!c) throw new NotFoundException('Cargador no encontrado');
+    const active = await this.prisma.chargeSession.findMany({
+      where: { connector: { chargerId: c.id }, status: 'ACTIVE' },
+      select: { id: true, transactionId: true },
+    });
+    for (const s of active) {
+      await this.ocpp.remoteStop(c.chargePointId, s.transactionId).catch(() => undefined);
+      await this.prisma.chargeSession.update({ where: { id: s.id }, data: { stopReason: 'Falla del cargador' } });
+    }
+    await this.prisma.connector.updateMany({ where: { chargerId: c.id }, data: { status: 'FAULTED' } });
+    await this.prisma.charger.update({ where: { id: c.id }, data: { status: 'FAULTED' } });
+    const ticket = await this.openFaultTicket(c.id, 0, undefined, message?.trim() || 'Falla reportada por el operador', true);
+    await this.audit.log(ctx, 'CHARGER_FAULT_REPORTED', 'Charger', c.id, { ticket: ticket?.number ?? null });
+    return this.emitCharger(c.id);
+  }
+
+  /** Marcar reparado (prototipo `evFix`): cierra las OT del cargador y lo deja disponible. */
+  async repair(ctx: RequestContext, chargerId: string) {
+    const c = await this.prisma.charger.findFirst({ where: { id: chargerId, condominiumId: ctx.condominiumId } });
+    if (!c) throw new NotFoundException('Cargador no encontrado');
+    const closed = await this.prisma.$transaction((tx) => markChargerRepaired(tx, c.id));
+    await this.ocpp.changeAvailability(c.chargePointId, 0, 'Operative').catch(() => undefined);
+    await this.audit.log(ctx, 'CHARGER_REPAIRED', 'Charger', c.id, { closedTickets: closed });
+    return this.emitCharger(c.id);
+  }
+
+  private async emitCharger(chargerId: string) {
+    const full = await this.prisma.charger.findUniqueOrThrow({ where: { id: chargerId }, include: chargerInclude });
+    const dto = toCharger(full);
+    this.realtime.toCondominium(full.condominiumId, RealtimeEvent.CHARGER_STATUS, dto);
+    return dto;
+  }
+
+  // ------------------------------------------------------------------
+  // Políticas de uso
+  // ------------------------------------------------------------------
+
+  /** Reglas vigentes del condominio (valores de ejemplo si todavía no se configuraron). */
+  async rules(condominiumId: string): Promise<PolicyRules> {
+    const p = await this.prisma.chargingPolicy.findUnique({ where: { condominiumId } });
+    return p ?? DEFAULT_POLICY;
+  }
+
+  async policy(condominiumId: string): Promise<ChargingPolicy> {
+    const [rules, tariff] = await Promise.all([
+      this.rules(condominiumId),
+      this.prisma.tariff.findFirst({ where: { condominiumId, active: true }, orderBy: { createdAt: 'desc' } }),
+    ]);
+    return {
+      centsPerKwh: tariff?.centsPerKwh ?? 0,
+      evMaxKw: rules.evMaxKw,
+      allocation: rules.allocation,
+      maxSessionMinutes: rules.maxSessionMinutes,
+      reservationGraceMinutes: rules.reservationGraceMinutes,
+      idleFeeCentsPerHour: rules.idleFeeCentsPerHour,
+      idleGraceMinutes: rules.idleGraceMinutes,
+      maxActiveSessionsPerUnit: rules.maxActiveSessionsPerUnit,
+    };
+  }
+
+  /** `fEvPol` del prototipo: tarifa EV, límite total y asignación, más las políticas de uso. */
+  async setPolicy(ctx: RequestContext, dto: Partial<ChargingPolicy>) {
+    const { centsPerKwh, ...rules } = dto;
+    await this.prisma.chargingPolicy.upsert({
+      where: { condominiumId: ctx.condominiumId },
+      create: { ...DEFAULT_POLICY, ...rules, condominiumId: ctx.condominiumId },
+      update: rules,
+    });
+    if (centsPerKwh !== undefined) {
+      const current = await this.prisma.tariff.findFirst({ where: { condominiumId: ctx.condominiumId, active: true }, orderBy: { createdAt: 'desc' } });
+      if (!current || current.centsPerKwh !== centsPerKwh) {
+        await this.setTariff(ctx, {
+          name: current?.name,
+          centsPerKwh,
+          solarCentsPerKwh: current?.solarCentsPerKwh,
+          solarStartHour: current?.solarStartHour,
+          solarEndHour: current?.solarEndHour,
+        });
+      }
+    }
+    await this.audit.log(ctx, 'EV_POLICY_UPDATED', 'ChargingPolicy', ctx.condominiumId, { ...dto });
+    return this.policy(ctx.condominiumId);
   }
 
   // ------------------------------------------------------------------
@@ -443,10 +559,36 @@ export class SmartChargeService {
   /** Inicio remoto desde la app: valida, crea la sesión PENDING y envía RemoteStartTransaction. */
   async start(
     ctx: RequestContext,
-    dto: { connectorId: string; targetSoc: number; billing: ChargeBilling; vehicleKind: VehicleKind; reservationId?: string; unitId?: string },
+    dto: {
+      connectorId: string;
+      targetSoc: number;
+      billing: ChargeBilling;
+      vehicleKind: VehicleKind;
+      reservationId?: string;
+      unitId?: string;
+      vehicleLabel?: string;
+      batteryKwh?: number;
+      startSoc?: number;
+      priority?: number;
+    },
   ) {
-    const unitId = ctx.resolveUnit(dto.unitId);
     const k = await this.connectorInCondo(ctx.condominiumId, dto.connectorId);
+    // Cargador privado: el costo se asigna siempre a la unidad propietaria; otra unidad no puede usarlo.
+    const ownerUnitId = k.charger.ownerUnitId;
+    let unitId: string;
+    if (ownerUnitId) {
+      if (!ctx.isStaff && !ctx.unitIds.includes(ownerUnitId)) throw new ConflictException('Es un cargador privado de otra unidad');
+      unitId = ownerUnitId;
+    } else {
+      unitId = ctx.resolveUnit(dto.unitId);
+      if (!(await this.prisma.unit.count({ where: { id: unitId, condominiumId: ctx.condominiumId } }))) {
+        throw new NotFoundException('Unidad no encontrada');
+      }
+    }
+    if (dto.startSoc !== undefined && dto.targetSoc <= dto.startSoc) {
+      throw new BadRequestException('El objetivo debe superar la batería inicial.');
+    }
+    const rules = await this.rules(ctx.condominiumId);
     if (!k.charger.enabled) throw new BadRequestException('El cargador está deshabilitado');
     if (k.charger.status === 'OFFLINE') throw new BadRequestException('El cargador está sin conexión');
     if (!['AVAILABLE', 'PREPARING', 'RESERVED'].includes(k.status)) {
@@ -469,7 +611,13 @@ export class SmartChargeService {
         const busy = await tx.chargeSession.count({ where: { connectorId: k.id, status: { in: ['PENDING', 'ACTIVE'] } } });
         if (busy) throw new ConflictException('El conector ya tiene una carga en curso');
         const unitBusy = await tx.chargeSession.count({ where: { unitId, status: { in: ['PENDING', 'ACTIVE'] } } });
-        if (unitBusy) throw new ConflictException('Tu unidad ya tiene una carga en curso');
+        if (!canStartAnother(unitBusy, rules)) {
+          throw new ConflictException(
+            rules.maxActiveSessionsPerUnit <= 1
+              ? 'Tu unidad ya tiene una carga en curso'
+              : `La unidad alcanzó el máximo de ${rules.maxActiveSessionsPerUnit} cargas simultáneas`,
+          );
+        }
 
         // Reservas de otras unidades que ocupan el conector ahora o en los próximos 30 min.
         const blocking = await tx.chargerReservation.findFirst({
@@ -512,6 +660,11 @@ export class SmartChargeService {
             vehicleKind: dto.vehicleKind,
             targetSoc: dto.targetSoc,
             centsPerKwh,
+            vehicleLabel: dto.vehicleLabel,
+            batteryKwh: dto.batteryKwh,
+            startSoc: dto.startSoc,
+            soc: dto.startSoc,
+            priority: ctx.isStaff ? (dto.priority ?? 1) : 1,
           },
           include: sessionInclude,
         });
@@ -642,35 +795,104 @@ export class SmartChargeService {
     }
 
     if (status === 'FAULTED') await this.openFaultTicket(c.id, dto.connectorId, dto.errorCode, dto.info);
+    if (status === 'AVAILABLE' && dto.connectorId > 0) await this.closeIdle(c.id, dto.connectorId);
 
     const full = await this.prisma.charger.findUniqueOrThrow({ where: { id: c.id }, include: chargerInclude });
     this.realtime.toCondominium(c.condominiumId, RealtimeEvent.CHARGER_STATUS, toCharger(full));
     return { ok: true };
   }
 
-  /** Falla de cargador → orden de trabajo automática (una abierta por cargador). */
-  private async openFaultTicket(chargerId: string, connectorNumber: number, errorCode?: string, info?: string) {
+  /**
+   * Falla de cargador → orden de trabajo correctiva sobre el activo del cargador (una abierta por cargador).
+   * `manual` = informada por el operador; si no, la generó el StatusNotification OCPP.
+   */
+  private async openFaultTicket(chargerId: string, connectorNumber: number, errorCode?: string, info?: string, manual = false) {
     const c = await this.prisma.charger.findUniqueOrThrow({ where: { id: chargerId } });
-    const open = await this.prisma.maintenanceTicket.count({
+    const asset = await this.prisma.asset.upsert({
+      where: { chargerId },
+      create: {
+        condominiumId: c.condominiumId,
+        code: `EV-${c.id}`,
+        name: `Cargador ${c.name}`,
+        category: 'Movilidad',
+        location: c.location ?? 'Por asignar',
+        periodDays: 180,
+        status: 'MAINTENANCE',
+        chargerId,
+      },
+      update: { status: 'MAINTENANCE' },
+    });
+    const open = await this.prisma.maintenanceTicket.findFirst({
       where: { chargerId, source: 'CHARGER_FAULT', status: { in: ['OPEN', 'IN_PROGRESS'] } },
     });
-    if (open) return;
-    const t = await this.prisma.maintenanceTicket.create({
-      data: {
-        condominiumId: c.condominiumId,
-        chargerId,
-        source: 'CHARGER_FAULT',
-        priority: 'HIGH',
-        title: `Falla en cargador ${c.name}`,
-        description: `Conector ${connectorNumber}: ${errorCode ?? 'sin código'}${info ? ' – ' + info : ''}. Generado automáticamente por OCPP.`,
-        location: c.location,
-      },
+    if (open) {
+      if (open.assetId !== asset.id) {
+        return this.prisma.maintenanceTicket.update({ where: { id: open.id }, data: { assetId: asset.id } });
+      }
+      return open;
+    }
+    const t = await this.prisma.$transaction(async (tx) => {
+      return tx.maintenanceTicket.create({
+        data: {
+          condominiumId: c.condominiumId,
+          number: await nextTicketNumber(tx, c.condominiumId),
+          chargerId,
+          assetId: asset.id,
+          source: 'CHARGER_FAULT',
+          kind: 'CORRECTIVE',
+          priority: 'HIGH',
+          title: manual ? (info ?? 'Falla reportada por el operador') : `Falla en cargador ${c.name}`,
+          description: manual
+            ? `${info ?? 'Falla reportada por el operador'}. Informada desde Movilidad eléctrica.`
+            : `Conector ${connectorNumber}: ${errorCode ?? 'sin código'}${info ? ' – ' + info : ''}. Generado automáticamente por OCPP.`,
+          location: c.location,
+        },
+      });
     });
     await this.notifications.toRoles(c.condominiumId, ['TECNICO', 'ADMINISTRADOR'], {
       title: 'Falla en cargador',
       body: `${c.name}: ${errorCode ?? 'falla reportada'}`,
       data: { screen: 'maintenance', ticketId: t.id },
     });
+    return t;
+  }
+
+  /**
+   * El conector volvió a estar disponible: termina la ocupación posterior a la última carga y, si la política
+   * tiene tarifa por ocupación, la cobra a la unidad pasada la tolerancia.
+   */
+  private async closeIdle(chargerId: string, connectorNumber: number) {
+    const s = await this.prisma.chargeSession.findFirst({
+      where: { connector: { chargerId, connectorNumber }, status: 'COMPLETED', endedAt: { not: null }, idleEndedAt: null },
+      orderBy: { endedAt: 'desc' },
+      include: { connector: { include: { charger: { select: { name: true } } } } },
+    });
+    if (!s?.endedAt) return;
+    const now = new Date();
+    const rules = await this.rules(s.condominiumId);
+    const fee = idleFee(s.endedAt, now, rules);
+    const charged = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.chargeSession.updateMany({
+        where: { id: s.id, idleEndedAt: null },
+        data: { idleEndedAt: now, idleMinutes: fee.minutes, idleFeeCents: fee.cents },
+      });
+      if (!claimed.count || fee.cents <= 0 || !s.unitId) return false;
+      await this.finance.createCharge(
+        s.condominiumId,
+        {
+          unitId: s.unitId,
+          type: 'EV_CHARGING',
+          period: `IDLE-${s.id}`,
+          description: `Ocupación del cargador ${s.connector.charger.name} después de terminar: ${fee.billableMinutes} min`,
+          amountCents: fee.cents,
+          dueDate: new Date(now.getTime() + 15 * 86_400_000),
+        },
+        { condominiumId: s.condominiumId },
+        tx,
+      );
+      return true;
+    });
+    if (charged && s.unitId) await this.finance.applyCredit(s.unitId);
   }
 
   async onAuthorize(dto: { chargePointId: string; idTag: string }) {
@@ -864,7 +1086,7 @@ export class SmartChargeService {
           energyWh,
           costCents: energyCostCents(energyWh, s.centsPerKwh),
           endedAt,
-          stopReason: dto.reason ?? null,
+          stopReason: s.stopReason ?? dto.reason ?? null,
           powerW: 0,
         },
       });
@@ -898,6 +1120,31 @@ export class SmartChargeService {
       data: { status: 'FAILED', stopReason: 'El vehículo no inició la carga a tiempo', endedAt: now },
     });
 
+    // Duración máxima por sesión (política del condominio): se detiene la carga.
+    const active = await this.prisma.chargeSession.findMany({
+      where: { status: 'ACTIVE', startedAt: { not: null } },
+      include: { connector: { include: { charger: { select: { chargePointId: true } } } } },
+    });
+    const rulesByCondo = new Map<string, PolicyRules>();
+    const rulesOf = async (id: string) => {
+      if (!rulesByCondo.has(id)) rulesByCondo.set(id, await this.rules(id));
+      return rulesByCondo.get(id)!;
+    };
+    for (const s of active) {
+      const rules = await rulesOf(s.condominiumId);
+      if (!exceedsMaxDuration(s.startedAt, now, rules) || s.stopReason) continue;
+      await this.prisma.chargeSession.update({ where: { id: s.id }, data: { stopReason: `Duración máxima de ${rules.maxSessionMinutes} min` } });
+      await this.ocpp.remoteStop(s.connector.charger.chargePointId, s.transactionId).catch(() => undefined);
+      if (s.userId) {
+        await this.notifications.toUsers([s.userId], {
+          condominiumId: s.condominiumId,
+          title: 'Carga detenida',
+          body: `Se alcanzó la duración máxima de ${rules.maxSessionMinutes} min por sesión.`,
+          data: { screen: 'charge', sessionId: s.id },
+        });
+      }
+    }
+
     // Enviar ReserveNow 5 minutos antes del inicio.
     const toSend = await this.prisma.chargerReservation.findMany({
       where: { status: 'BOOKED', ocppSent: false, startsAt: { lte: new Date(now.getTime() + 5 * 60_000) } },
@@ -910,7 +1157,7 @@ export class SmartChargeService {
           r.connector.connectorNumber,
           r.ocppReservationId,
           `RES${r.ocppReservationId}`.slice(0, 20),
-          new Date(r.startsAt.getTime() + 15 * 60_000),
+          reservationExpiry(r.startsAt, await rulesOf(r.condominiumId)),
         );
       } catch {
         /* el cargador puede no soportar ReserveNow: la reserva sigue protegida por la API */
@@ -918,12 +1165,13 @@ export class SmartChargeService {
       await this.prisma.chargerReservation.update({ where: { id: r.id }, data: { ocppSent: true } });
     }
 
-    // Reservas no utilizadas: vencen 15 minutos después del inicio.
-    const expired = await this.prisma.chargerReservation.findMany({
-      where: { status: 'BOOKED', startsAt: { lt: new Date(now.getTime() - 15 * 60_000) } },
+    // Reservas no utilizadas: vencen pasada la tolerancia de la política del condominio.
+    const late = await this.prisma.chargerReservation.findMany({
+      where: { status: 'BOOKED', startsAt: { lt: now } },
       include: { connector: { include: { charger: true } } },
     });
-    for (const r of expired) {
+    for (const r of late) {
+      if (reservationExpiry(r.startsAt, await rulesOf(r.condominiumId)) > now) continue;
       await this.prisma.chargerReservation.update({ where: { id: r.id }, data: { status: 'EXPIRED' } });
       if (r.ocppSent) await this.ocpp.cancelReservation(r.connector.charger.chargePointId, r.ocppReservationId).catch(() => undefined);
       await this.notifications.toUnit(r.unitId, {
