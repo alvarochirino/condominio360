@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +12,7 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { AuthProvider, useAuth } from '../src/auth';
+import { usePushNotifications } from '../src/notify';
 import { useRealtime } from '../src/realtime';
 import { useTheme } from '../src/theme';
 import { Loading, ToastProvider, useToast } from '../src/ui';
@@ -25,7 +26,18 @@ function Gate() {
   const router = useRouter();
   const t = useTheme();
   const toast = useToast();
-  useRealtime(!!me, toast);
+  // El mismo aviso puede llegar por tiempo real y por push con la app abierta: se muestra una sola vez.
+  const recent = useRef(new Map<string, number>());
+  const note = useCallback<typeof toast>(
+    (msg, icon) => {
+      const now = Date.now();
+      if (now - (recent.current.get(msg) ?? 0) < 8000) return;
+      recent.current.set(msg, now);
+      toast(msg, icon);
+    },
+    [toast],
+  );
+  useRealtime(!!me, note);
 
   useEffect(() => {
     if (!ready) return;
@@ -38,6 +50,9 @@ function Gate() {
       router.replace('/(resident)');
     }
   }, [ready, me, profile, segments, router]);
+
+  // Después de la redirección: abrir la pantalla del aviso tocado.
+  usePushNotifications(note);
 
   if (!ready) return <Loading />;
   return (

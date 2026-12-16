@@ -355,6 +355,8 @@ export function createApiClient(opts: ApiClientOptions) {
       readAll: () => post('/notifications/read-all'),
       markRead: (id: string) => post(`/notifications/${id}/read`),
       registerDevice: (token: string, platform: 'ios' | 'android' | 'web') => post('/notifications/devices', { token, platform }),
+      unregisterDevice: (token: string) => del<void>(`/notifications/devices/${encodeURIComponent(token)}`),
+      test: () => post<{ devices: number }>('/notifications/test'),
     },
     files: {
       upload: (form: FormData) => request<{ id: string; url: string }>('POST', '/files', form),

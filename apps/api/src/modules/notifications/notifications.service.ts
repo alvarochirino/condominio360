@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, Role } from '@prisma/client';
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
-import { RealtimeEvent, type NotificationCategory } from '@condominio360/shared';
+import { RealtimeEvent, pushChannel, type NotificationCategory } from '@condominio360/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 
@@ -75,22 +75,43 @@ export class NotificationsService {
 
   private async push(userIds: string[], n: NotifyInput) {
     const devices = await this.prisma.deviceToken.findMany({ where: { userId: { in: userIds } } });
-    const messages: ExpoPushMessage[] = devices
-      .filter((d) => Expo.isExpoPushToken(d.token))
-      .map((d) => ({ to: d.token, title: n.title, body: n.body, data: n.data, sound: 'default' }));
+    const messages = devices.filter((d) => Expo.isExpoPushToken(d.token)).map((d) => pushMessage(d.token, n));
     if (messages.length === 0) return;
     try {
       for (const chunk of this.expo.chunkPushNotifications(messages)) {
         const tickets = await this.expo.sendPushNotificationsAsync(chunk);
+        const failed: Record<string, number> = {};
         tickets.forEach((t, i) => {
-          if (t.status === 'error' && t.details?.error === 'DeviceNotRegistered') {
-            const token = chunk[i].to as string;
-            void this.prisma.deviceToken.deleteMany({ where: { token } });
+          if (t.status !== 'error') return;
+          const code = t.details?.error ?? 'Desconocido';
+          failed[code] = (failed[code] ?? 0) + 1;
+          if (code === 'DeviceNotRegistered') {
+            void this.prisma.deviceToken.deleteMany({ where: { token: chunk[i].to as string } });
           }
         });
+        // Sin tokens ni datos personales: sólo el código de error y cuántos avisos lo tuvieron.
+        const summary = Object.entries(failed).map(([k, v]) => `${k} ×${v}`).join(', ');
+        if (summary) this.logger.warn(`Push rechazado por Expo: ${summary}`);
       }
     } catch (e) {
       this.logger.warn(`Fallo de envío push: ${(e as Error).message}`);
     }
   }
+}
+
+/**
+ * Mensaje para Expo Push: canal de Android según la pantalla del aviso, prioridad alta y el condominio en
+ * `data` (la app cambia de condominio antes de abrir la pantalla si el aviso es de otro).
+ */
+export function pushMessage(to: string, n: NotifyInput): ExpoPushMessage {
+  const screen = typeof n.data?.screen === 'string' ? n.data.screen : undefined;
+  return {
+    to,
+    title: n.title,
+    body: n.body,
+    data: { ...(n.data ?? {}), condominiumId: n.condominiumId ?? null },
+    sound: 'default',
+    channelId: pushChannel(screen),
+    priority: 'high',
+  };
 }

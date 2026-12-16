@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useQueryClient } from '@tanstack/react-query';
 import type { Me, MembershipSummary, ModuleKey } from '@condominio360/shared';
 import { api, session } from './api';
-import { registerForPush } from './push';
+import { registerForPush, unregisterPush } from './push';
 
 export type Profile = 'resident' | 'guard';
 
@@ -72,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         apply(r.user);
       },
       logout: async () => {
+        await unregisterPush(); // antes del logout: todavía hay sesión para dar de baja el token
         await api.auth.logout().catch(() => undefined);
         setMe(null);
         qc.clear();

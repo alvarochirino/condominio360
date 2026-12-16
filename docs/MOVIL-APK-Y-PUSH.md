@@ -16,11 +16,12 @@ App (expo-notifications) → token del teléfono → POST /notifications/devices
 
 | Pieza | Estado | Qué falta |
 |---|---|---|
-| La API envía push y respeta las preferencias de avisos (`NotificationPreference`) | ✅ | Agregar `condominiumId` y `channelId` al push; borrar el token al cerrar sesión |
-| La app pide permiso y registra el token (`src/push.ts`, al iniciar sesión) | 🟡 | Hoy **no obtiene token**: el `projectId` sale de `.env`, que no se sube al build |
-| Abrir la pantalla al tocar la notificación | ❌ | Mapa `data.screen` → ruta (sección 5) |
-| `google-services.json`, ícono de notificación, canales | ❌ | Ver secciones 3 y 5 |
-| `eas.json` | 🟡 | El perfil `preview` apunta a `api.condominio360.bo`; debe apuntar a la **API demo de Railway** |
+| La API envía push y respeta las preferencias de avisos (`NotificationPreference`) | ✅ | Hecho: `condominiumId`, `channelId` y prioridad alta en cada push; `DELETE /notifications/devices/:token`; `POST /notifications/test` |
+| La app pide permiso y registra el token (`src/push.ts`, al iniciar sesión) | ✅ | `projectId` fijo en `app.config.ts` (falta completar el valor de `eas init`); token guardado y dado de baja al cerrar sesión |
+| Abrir la pantalla al tocar la notificación | ✅ | `pushRoute` en `packages/shared/src/push.ts` + `src/notify.ts` |
+| Ícono de notificación y canales | ✅ | `assets/notification-icon.png` (`scripts/gen-notification-icon.mjs`) y 7 canales |
+| `google-services.json` | ❌ | Lo descargás de Firebase (sección 3.3) |
+| `eas.json` | ✅ | `preview` y `development` = APK contra la API demo; `production` = AAB |
 | API con HTTPS | ✅ Railway | No hace falta habilitar HTTP sin cifrar en Android |
 
 ## 3. Pasos que hacés vos, en este orden

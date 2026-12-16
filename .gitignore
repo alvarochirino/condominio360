@@ -14,3 +14,11 @@ apps/mobile/android/
 *.tsbuildinfo
 .DS_Store
 apps/mobile/dist-web/
+
+# Claves que nunca se suben: cuenta de servicio de Firebase (FCM) y llaves de firma Android.
+# google-services.json SÍ se versiona (identifica la app, no es secreto).
+*-fcm*.json
+*firebase-adminsdk*.json
+*service-account*.json
+*.keystore
+*.jks

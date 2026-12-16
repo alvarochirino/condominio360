@@ -274,6 +274,40 @@ eas submit -p android|ios
 Requisitos de tiendas: cuenta Apple Developer (USD 99/año), Google Play Console (USD 25 una vez), proyecto
 Firebase para FCM (Android), política de privacidad publicada y capturas de pantalla.
 
+### 6.1 App móvil: APK de prueba con avisos push
+
+Guía completa, con controles en cada paso: [PASO-A-PASO-APK-FIREBASE.md](PASO-A-PASO-APK-FIREBASE.md).
+
+1. **Expo**: `eas login` y `eas init` en `apps/mobile`. El projectId va en `EAS_PROJECT_ID` de
+   `app.config.ts` (fijo: el token push lo necesita dentro del APK).
+2. **Firebase**: proyecto `condominio360` → app Android `bo.arqplan.condominio360` → `google-services.json` en
+   `apps/mobile/` (se versiona: no es secreto). La **clave de la cuenta de servicio** (secreta, fuera del repo) se
+   sube a Expo con `eas credentials -p android` → *Google Service Account* → *FCM V1*.
+3. **APK**: `eas build -p android --profile preview` (APK con la URL de la API demo; la primera vez, *Generate a
+   new Android Keystore* → sí). Se instala desde el enlace o el QR de expo.dev.
+4. **Probar**: iniciar sesión en el APK y aceptar el permiso (aparece una fila en `DeviceToken`), y desde la PC:
+   ```powershell
+   $env:API_URL="https://<api demo>/api/v1"; $env:EMAIL="residente@toborochi.bo"; $env:PASSWORD="Demo2026!"
+   node scripts/push-test.mjs
+   ```
+
+Cómo funciona: la API envía por Expo Push con el **canal** de Android según `data.screen` (pagos, portería,
+reservas, mantenimiento, carga, comunidad o avisos) y el `condominiumId` en `data`. Al tocar el aviso la app
+abre la pantalla (`pushRoute` en `packages/shared/src/push.ts`); con la app abierta muestra el toast sin
+banner duplicado. Al cerrar sesión la app llama a `DELETE /notifications/devices/:token`.
+
+| Síntoma | Causa probable | Qué hacer |
+|---|---|---|
+| No aparece la fila en `DeviceToken` | Falta el projectId, el permiso fue negado o la app no llega a la API | `EAS_PROJECT_ID` en `app.config.ts`; permisos de la app; abrir `/api/v1/health` en el celular |
+| Hay fila, pero no llega nada | Falta la clave FCM V1 en Expo, o la API no tiene salida a internet | `eas credentials`; cuenta de Railway verificada; logs de `api` («Push rechazado por Expo» / «Fallo de envío push») |
+| `InvalidCredentials` en los logs | La clave FCM es de otro proyecto de Firebase | Generarla en el **mismo** proyecto del `google-services.json` y volver a subirla |
+| `MismatchSenderId` | `google-services.json` de otro proyecto | Descargarlo del proyecto `condominio360` y recompilar |
+| El build falla: `google-services.json` not found | El archivo no está en el repositorio | Commit de `apps/mobile/google-services.json` y recompilar |
+| La app no ingresa | URL de API equivocada en el APK | `EXPO_PUBLIC_API_URL` del perfil `preview` en `eas.json`; recompilar |
+| Al tocar el aviso no abre la pantalla | API sin redesplegar | Que Railway haya desplegado el último `main` |
+| Cuadrado blanco en la barra | Ícono a color | `node scripts/gen-notification-icon.mjs` |
+| Con Expo Go no llega nada | Expo Go no recibe push remotos en Android | Probar siempre con el APK |
+
 ## 7. Observabilidad
 
 - `GET /api/v1/health` (API) y `GET /health` (gateway) para el monitoreo de disponibilidad.
