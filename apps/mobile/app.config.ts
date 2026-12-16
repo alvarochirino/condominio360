@@ -6,12 +6,13 @@ import type { ExpoConfig } from 'expo/config';
  * El projectId de EAS va fijo: el token push lo necesita dentro del APK y el .env no viaja al build.
  * Guía: docs/PASO-A-PASO-APK-FIREBASE.md.
  */
-const EAS_PROJECT_ID = ''; // projectId de `eas init` (UUID). Vacío = sin vincular todavía.
+const EAS_PROJECT_ID = '2666998b-ffab-4dd6-aa38-970ede51859e'; // proyecto @alvarochirino/condominio360 en expo.dev
 const DEMO_API_URL = '__DEMO_API_URL__'; // API de la demo en Railway, sin /api/v1
 
 const config: ExpoConfig = {
   name: 'CONDOMINIO 360',
   slug: 'condominio360',
+  owner: 'alvarochirino',
   scheme: 'condominio360',
   version: '1.0.0',
   orientation: 'portrait',
