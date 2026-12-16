@@ -165,6 +165,62 @@ personal se crea desde el panel.
 - Un cargador simulado contra la demo:
   `npm run simulate:charger -- --id TOBOROCHI-CP01 --url wss://<dominio-ocpp-demo>.up.railway.app/ocpp`.
 
+### 2.7 Demo provisoria en la prueba gratuita
+
+Para mostrar la demo mientras dura la prueba gratuita de Railway (crédito de 5 USD, hasta 5 servicios y 1 GB
+por servicio): **sólo el entorno `demo`**, sin `produccion`. Entran holgados:
+
+| Servicio | ¿Hace falta? | Para qué |
+|---|---|---|
+| `Postgres` | Sí | Base de la demo (se siembra sola) |
+| `api` | Sí, con volumen | API, archivos subidos y simulación de energía |
+| `web` | Sí | Panel en el navegador |
+| `ocpp` | Opcional | Sólo si vas a conectar el cargador simulado (o uno real) por WSS. Sin él, la demo funciona igual: los cargadores del seed se ven, pero no cambian de estado en vivo |
+
+Pasos (los de 2.2, con estas diferencias):
+
+1. **Un solo entorno y que se llame `demo`.** Railway crea el proyecto con el entorno `production`: renombralo a
+   `demo` en *Project Settings → Environments* **antes del primer despliegue de `api`**. Ese nombre es el que
+   activa la siembra automática (`environments.demo` en `infra/railway/api.json`); con otro nombre la base queda
+   vacía, sólo con las tablas.
+2. Creá `Postgres`, `api` (con volumen en `/app/apps/api/uploads`), `web` y, si lo necesitás, `ocpp`, cada uno con
+   su archivo de `infra/railway/`.
+3. **Dominios**: usá los que genera Railway (*Settings → Networking → Generate Domain*, con el puerto de la tabla de
+   2.2), por ejemplo `api-demo-xxxx.up.railway.app`. Si tu plan lo permite, podés usar `demo-api.<dominio>` y
+   `demo-app.<dominio>`. En cualquier caso cargá esas URLs en las variables de `api`:
+   `PUBLIC_URL=https://<dominio de api>` y `CORS_ORIGINS=https://<dominio de web>`.
+4. **Variables**: las de 2.3 (columna demo). Los secretos se generan igual (`openssl rand -hex 32`), aunque sea una
+   demo. Si no creás `ocpp`, dejá igual `OCPP_GATEWAY_URL` e `INTERNAL_API_KEY`: los comandos a cargadores
+   responden error, pero el resto funciona.
+5. **Cuidar el crédito**: 1 réplica por servicio; en `web` (y en `ocpp` si no lo usás seguido) podés activar
+   *Settings → Serverless* para que se duerma sin tráfico. No lo actives en `api`: la simulación de energía
+   necesita que siga corriendo. El consumo se ve en *Usage*.
+6. Probá: `https://<dominio de web>` con `admin@toborochi.bo` / `Demo2026!`. En la app móvil, un build de prueba
+   con `EXPO_PUBLIC_API_URL=https://<dominio de api>/api/v1`.
+
+Si se acaba el crédito, Railway detiene los servicios. Para volver a usarlos hay que pasar a un plan pago.
+
+#### Pasar a un plan pago y crear produccion
+
+1. Elegí el plan en *Account → Plans*. El proyecto, el entorno `demo` y sus datos siguen como estaban.
+2. *Project Settings → Environments → New Environment* → nombre **`produccion`**, duplicando `demo`. Se copian los
+   servicios y sus variables. La base y el volumen de `produccion` son **nuevos y vacíos**: los datos de la demo no
+   pasan, y así debe ser.
+3. En `produccion`, **cambiá todas las variables que vinieron de la demo**:
+   - secretos nuevos: `JWT_ACCESS_SECRET`, `INTERNAL_API_KEY` (shared variable del entorno),
+     `PAYMENT_WEBHOOK_SECRET` y `EXPO_ACCESS_TOKEN` si lo usás;
+   - `PUBLIC_URL=https://api.<dominio>` y `CORS_ORIGINS=https://app.<dominio>`.
+4. Verificá que `api` tenga su volumen en `/app/apps/api/uploads` en `produccion`. Si no lo tiene, agregalo (paso 4
+   de 2.2).
+5. Agregá `ocpp` si no estaba (los cargadores reales lo necesitan).
+6. **Dominios**: `app.`, `api.` y `ocpp.<dominio>` en *Custom Domain* (paso 7 de 2.2) y los registros en el DNS.
+7. Desplegá. Como el entorno no se llama `demo`, la API sólo aplica las migraciones: no se cargan datos de
+   demostración.
+8. Creá el superadministrador y el primer condominio (2.5) y activá los respaldos (2.4).
+9. La app móvil de producción se compila con `EXPO_PUBLIC_API_URL=https://api.<dominio>/api/v1` (`eas.json`,
+   perfil `production`).
+10. La demo puede quedar en paralelo (ojo, suma consumo) o borrarse desde *Environments*.
+
 ## 3. Variables de entorno
 
 | Variable | Servicio | Descripción |
