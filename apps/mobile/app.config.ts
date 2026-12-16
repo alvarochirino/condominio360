@@ -6,7 +6,7 @@ import type { ExpoConfig } from 'expo/config';
  * El projectId de EAS va fijo: el token push lo necesita dentro del APK y el .env no viaja al build.
  * Guía: docs/PASO-A-PASO-APK-FIREBASE.md.
  */
-const EAS_PROJECT_ID = '__EAS_PROJECT_ID__';
+const EAS_PROJECT_ID = ''; // projectId de `eas init` (UUID). Vacío = sin vincular todavía.
 const DEMO_API_URL = '__DEMO_API_URL__'; // API de la demo en Railway, sin /api/v1
 
 const config: ExpoConfig = {
@@ -51,7 +51,7 @@ const config: ExpoConfig = {
   experiments: { typedRoutes: false },
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? `${DEMO_API_URL}/api/v1`,
-    eas: { projectId: EAS_PROJECT_ID },
+    eas: EAS_PROJECT_ID ? { projectId: EAS_PROJECT_ID } : undefined,
   },
 };
 
