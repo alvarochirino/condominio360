@@ -11,7 +11,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "__DEMO_API_URL__/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://api-demo-bd43fa0b.up.railway.app/api/v1"
       }
     },
     "preview": {
@@ -20,7 +20,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "__DEMO_API_URL__/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://api-demo-bd43fa0b.up.railway.app/api/v1"
       }
     },
     "production": {

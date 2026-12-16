@@ -7,7 +7,7 @@ import type { ExpoConfig } from 'expo/config';
  * Guía: docs/PASO-A-PASO-APK-FIREBASE.md.
  */
 const EAS_PROJECT_ID = '2666998b-ffab-4dd6-aa38-970ede51859e'; // proyecto @alvarochirino/condominio360 en expo.dev
-const DEMO_API_URL = '__DEMO_API_URL__'; // API de la demo en Railway, sin /api/v1
+const DEMO_API_URL = 'https://api-demo-bd43fa0b.up.railway.app'; // API de la demo en Railway, sin /api/v1
 
 const config: ExpoConfig = {
   name: 'CONDOMINIO 360',
