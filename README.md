@@ -73,7 +73,7 @@ node scripts/smoke-test.mjs                        # prueba de extremo a extremo
 node scripts/compare-screens.mjs                   # prototipo vs implementación, claro y oscuro (35 pantallas → docs/capturas)
 ```
 
-Con Docker: `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build` (ver [DESPLIEGUE](docs/DESPLIEGUE.md)).
+Con Docker: `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build`. En Railway (entornos `demo` y `produccion`): ver [DESPLIEGUE §2](docs/DESPLIEGUE.md).
 
 ### Usuarios de demostración (contraseña `Demo2026!`)
 
@@ -95,10 +95,10 @@ condominio360/
 ├── apps/
 │   ├── api/            prisma/ (schema, migraciones, seed) · src/modules/<dominio>
 │   ├── ocpp-gateway/   src/index.ts (servidor OCPP) · src/simulator.ts (cargador simulado)
-│   ├── web-admin/      src/pages/* · Dockerfile + nginx
+│   ├── web-admin/      src/pages/* · Dockerfile + plantilla nginx
 │   └── mobile/         app/(auth) · app/(resident) · app/(guard) · src/
 ├── packages/shared/    enums, tipos, validaciones, cliente HTTP, cálculo de carga
-├── infra/              docker-compose, Caddyfile (HTTPS), respaldo
+├── infra/              docker-compose, Caddyfile (HTTPS), respaldo, railway/ (Config as Code)
 ├── scripts/            smoke-test.mjs · compare-screens.mjs
 ├── docs/               arquitectura, API, despliegue, ADR, PLAN-PARIDAD, prototipos y capturas
 └── .github/workflows/  CI: compilación, migraciones, pruebas y E2E con cargador simulado

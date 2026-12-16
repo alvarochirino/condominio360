@@ -106,6 +106,8 @@ export function auditText(action: string, entity: string, data: Data): string {
       return 'Residente agregado a una unidad';
     case 'RESIDENT_REMOVED':
       return 'Residente quitado de una unidad';
+    case 'PLATFORM_BOOTSTRAP':
+      return 'Plataforma inicializada (superadministrador y primer condominio)';
     case 'AREA_CREATED':
       return 'Área común creada';
     case 'AREA_UPDATED':

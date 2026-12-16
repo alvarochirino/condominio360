@@ -28,7 +28,8 @@ async function bootstrap() {
   SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, doc));
 
   const port = cfg.get<number>('port') ?? 3000;
-  await app.listen(port, '0.0.0.0');
+  // '::' escucha en IPv4 e IPv6 (la red privada de Railway usa IPv6).
+  await app.listen(port, process.env.HOST ?? '::');
   Logger.log(`API lista en http://localhost:${port}/api/v1 · documentación en /docs`, 'Bootstrap');
 }
 

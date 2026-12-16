@@ -13,6 +13,10 @@ ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build -w @condominio360/web-admin
 
 FROM nginx:1.27-alpine
-COPY apps/web-admin/nginx.conf /etc/nginx/conf.d/default.conf
+# La imagen de nginx procesa /etc/nginx/templates/*.template con envsubst al arrancar.
+# API_UPSTREAM: host:puerto de la API (docker compose: api:3000; Railway: <api>.railway.internal:3000).
+ENV PORT=80 API_UPSTREAM=api:3000 NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+RUN rm -f /etc/nginx/conf.d/default.conf
+COPY apps/web-admin/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/web-admin/dist /usr/share/nginx/html
 EXPOSE 80

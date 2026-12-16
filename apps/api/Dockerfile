@@ -22,6 +22,10 @@ COPY --from=build /app/packages/shared/dist ./packages/shared/dist
 COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/prisma ./apps/api/prisma
+# Fuentes y tsconfig: los usa `prisma db seed` (ts-node) en el entorno de demostración.
+COPY --from=build /app/tsconfig.base.json ./tsconfig.base.json
+COPY --from=build /app/apps/api/tsconfig.json ./apps/api/tsconfig.json
+COPY --from=build /app/apps/api/src ./apps/api/src
 WORKDIR /app/apps/api
 RUN mkdir -p uploads && chown -R node:node uploads
 USER node
