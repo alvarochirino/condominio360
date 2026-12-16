@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1091294067661",
+    "project_id": "condominio360-fdd10",
+    "storage_bucket": "condominio360-fdd10.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1091294067661:android:d1a41b4dd3241b6bd7a284",
+        "android_client_info": {
+          "package_name": "bo.arqplan.condominio360"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQ6GoBkWMCNbI-GKsG1C8q1_3ZwD_7Bjc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
