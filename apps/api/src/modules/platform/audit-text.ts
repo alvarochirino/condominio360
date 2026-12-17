@@ -92,6 +92,8 @@ export function auditText(action: string, entity: string, data: Data): string {
       return 'Paquete recibido en portería';
     case 'PARCEL_DELIVERED':
       return 'Paquete entregado';
+    case 'SERVICE_URGENT':
+      return `Asistencia inmediata pedida: ${d.service ?? ''}`.trim();
     case 'PARCEL_OPTION_CREATED':
       return `Opción de paquetería agregada: ${d.label ?? ''}`.trim();
     case 'PARCEL_OPTION_UPDATED':

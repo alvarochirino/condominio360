@@ -328,7 +328,8 @@ export function createApiClient(opts: ApiClientOptions) {
       createItem: (b: Partial<ServiceItem>) => post<ServiceItem>('/services', b),
       updateItem: (id: string, b: Partial<ServiceItem>) => patch<ServiceItem>(`/services/${id}`, b),
       requests: (q?: { mine?: boolean; status?: string }) => get<ServiceRequest[]>('/services/requests', q),
-      request: (b: { serviceId: string; date: string; time: string; notes?: string; unitId?: string }) => post<ServiceRequest>('/services/requests', b),
+      /** Pedido con fecha y hora; en la categoría de asistencia inmediata van sin fecha ni hora («Lo antes posible»). */
+      request: (b: { serviceId: string; date?: string; time?: string; notes?: string; unitId?: string }) => post<ServiceRequest>('/services/requests', b),
       setStatus: (id: string, status: 'CONFIRMADO' | 'CANCELADO') => patch<ServiceRequest>(`/services/requests/${id}`, { status }),
       rate: (id: string, rating: number) => post<ServiceRequest>(`/services/requests/${id}/rate`, { rating }),
     },

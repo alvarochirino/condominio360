@@ -543,7 +543,18 @@ async function fase4(A, R, admin, sa, tobId, motacuId, residentUnitId) {
   check('cancelar reserva anula el pase', cn.status === 201 && (await G('POST', '/access/validate', { code: rv.data.passCode })).data.message === 'Pase anulado por el residente');
 
   const cat = await R('GET', '/services');
-  check('servicios pa’ tu casa', cat.status === 200 && cat.data.length === 6, cat.data?.length);
+  check('servicios pa’ tu casa (4 del hogar + 9 en las categorías nuevas)', cat.status === 200 && cat.data.length === 13, cat.data?.length);
+  check('sin «Electricista y plomero» ni mascotas en servicios', !cat.data.some((x) => /Electricista y plomero|mascotas/i.test(x.name)));
+  check('asistencia inmediata primero', cat.data[0].category === 'asistencia_inmediata' && ['mantenimiento_look', 'muebles_equipos'].every((k) => cat.data.some((x) => x.category === k)), cat.data.map((x) => x.category));
+  const fuga = cat.data.find((x) => x.name === 'Fuga de agua');
+  const nAdm = (await A('GET', '/notifications')).data.length;
+  const ur = await R('POST', '/services/requests', { serviceId: fuga.id, notes: 'gotea bajo la pileta' });
+  check('asistencia inmediata sin fecha ni hora', ur.status === 201 && ur.data.urgent === true && ur.data.time === 'Lo antes posible', ur.data);
+  const admNote = (await A('GET', '/notifications')).data;
+  check('administración recibe el aviso urgente', admNote.length > nAdm && admNote[0].title === '¡Asistencia inmediata!', admNote[0]);
+  const pint = cat.data.find((x) => x.name === 'Pintura de ambientes');
+  check('los demás servicios piden fecha y hora → 400', (await R('POST', '/services/requests', { serviceId: pint.id })).status === 400);
+  check('categoría inválida → 400', (await A('POST', '/services', { name: 'Raro', provider: 'X SC', priceCents: 0, unitLabel: 'x', category: 'mascotas' })).status === 400);
   const lav = cat.data.find((x) => x.name.startsWith('Lavandería'));
   const tomorrow = new Date(Date.now() - 4 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
   const sr = await R('POST', '/services/requests', { serviceId: lav.id, date: tomorrow, time: '10:00', notes: 'dejar en portería' });

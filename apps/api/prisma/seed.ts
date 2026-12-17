@@ -416,16 +416,24 @@ async function main() {
     }
     // Servicios pa’ tu casa (proveedores de ejemplo).
     if ((await prisma.serviceCatalog.count({ where: { condominiumId: cid } })) === 0) {
-      const serv: [string, number, string, string, string][] = [
+      const serv: [string, number, string, string, string, string?][] = [
         ['Lavandería con recojo', 3500, 'por bolsa de 5 kg', 'Lavandería Las Palmas', 'box'],
         ['Limpieza de la casa', 12000, 'turno de 4 h', 'Hogar Limpio SC', 'home'],
         ['Jardinería de patio', 9000, 'por visita', 'Verde Oriente', 'leaf'],
         ['Lavado de auto en tu parqueo', 6000, 'por vehículo', 'AutoSpa Urubó', 'car'],
-        ['Electricista y plomero', 0, 'con cotización', 'ElectroSur Servicios', 'serv'],
-        ['Paseo y baño de mascotas', 3000, 'paseo de 45 min', 'Patitas Felices', 'visit'],
+        // Fase 11: electricista y plomero se dividen en tres categorías; las mascotas pasan a su módulo.
+        ['Corte de luz o cortocircuito', 0, 'con cotización', 'ElectroSur Servicios', 'serv', 'asistencia_inmediata'],
+        ['Fuga de agua', 0, 'con cotización', 'ElectroSur Servicios', 'serv', 'asistencia_inmediata'],
+        ['Destape de cañerías', 0, 'con cotización', 'ElectroSur Servicios', 'serv', 'asistencia_inmediata'],
+        ['Pintura de ambientes', 0, 'con cotización', 'Remodela SC', 'home', 'mantenimiento_look'],
+        ['Cambio de luminarias', 8000, 'por punto de luz', 'ElectroSur Servicios', 'serv', 'mantenimiento_look'],
+        ['Grifería y sanitarios', 0, 'con cotización', 'Remodela SC', 'home', 'mantenimiento_look'],
+        ['Reparación de muebles', 0, 'con cotización', 'Carpintería Oriente', 'home', 'muebles_equipos'],
+        ['Mantenimiento de aire acondicionado', 25000, 'por equipo', 'Frío Cruceño', 'serv', 'muebles_equipos'],
+        ['Reparación de electrodomésticos', 0, 'con cotización', 'Técnico a Domicilio SC', 'box', 'muebles_equipos'],
       ];
-      for (const [i, [name, priceCents, unitLabel, provider, icon]] of serv.entries()) {
-        const it = await prisma.serviceCatalog.create({ data: { condominiumId: cid, name, priceCents, unitLabel, provider, icon, sortOrder: i } });
+      for (const [i, [name, priceCents, unitLabel, provider, icon, category = 'hogar']] of serv.entries()) {
+        const it = await prisma.serviceCatalog.create({ data: { condominiumId: cid, name, priceCents, unitLabel, provider, icon, category, sortOrder: i } });
         if (icon === 'car') {
           await prisma.serviceRequest.create({ data: { condominiumId: cid, serviceId: it.id, unitId: c07.id, userId: residente.id, date: dayLP(0), time: '16:00', status: 'CONFIRMADO', priceCents } });
         }

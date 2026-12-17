@@ -4,7 +4,7 @@
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatBs, type EventKind } from '@condominio360/shared';
+import { formatBs, SERVICE_CATEGORIES, type EventKind, type ServiceCategoryKey } from '@condominio360/shared';
 import { api } from '../api';
 import { EmergencyContactsPanel } from './Extensions9';
 import { ErrorBox, parseBs, useToast } from '../components/ui';
@@ -136,11 +136,13 @@ export function GateAndServicesPanel() {
 
   const cat = useQuery({ queryKey: ['services', 'all'], queryFn: () => api.services.catalog(true) });
   const reqs = useQuery({ queryKey: ['service-requests', 'all'], queryFn: () => api.services.requests(), refetchInterval: 20_000 });
-  const [n, setN] = useState({ name: '', provider: '', price: '', unitLabel: '', icon: 'serv' });
+  const [n, setN] = useState<{ name: string; provider: string; price: string; unitLabel: string; icon: string; category: ServiceCategoryKey }>({ name: '', provider: '', price: '', unitLabel: '', icon: 'serv', category: 'hogar' });
+  const [catFilter, setCatFilter] = useState<'' | ServiceCategoryKey>('');
+  const catLabel = (k: string) => SERVICE_CATEGORIES.find((c) => c.key === k)?.label ?? k;
   const addItem = useMutation({
-    mutationFn: () => api.services.createItem({ name: n.name.trim(), provider: n.provider.trim(), priceCents: n.price ? parseBs(n.price) : 0, unitLabel: n.unitLabel.trim() || 'por visita', icon: n.icon }),
+    mutationFn: () => api.services.createItem({ name: n.name.trim(), provider: n.provider.trim(), priceCents: n.price ? parseBs(n.price) : 0, unitLabel: n.unitLabel.trim() || 'por visita', icon: n.icon, category: n.category }),
     onSuccess: () => {
-      setN({ name: '', provider: '', price: '', unitLabel: '', icon: 'serv' });
+      setN({ name: '', provider: '', price: '', unitLabel: '', icon: 'serv', category: n.category });
       void qc.invalidateQueries({ queryKey: ['services'] });
     },
   });
@@ -165,14 +167,20 @@ export function GateAndServicesPanel() {
           </form>
         </section>
         <section className="panel">
-          <div className="ph"><h2>Servicios pa’ tu casa</h2></div>
+          <div className="ph">
+            <h2>Servicios pa’ tu casa</h2>
+            <select aria-label="Filtrar por categoría" value={catFilter} onChange={(e) => setCatFilter(e.target.value as '' | ServiceCategoryKey)} style={{ maxWidth: 240 }}>
+              <option value="">Todas las categorías</option>
+              {SERVICE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+            </select>
+          </div>
           <div className="scroll">
             <table className="stack">
               <thead><tr><th>Servicio</th><th>Proveedor</th><th>Precio</th><th /></tr></thead>
               <tbody>
-                {cat.data?.map((s) => (
+                {cat.data?.filter((s) => !catFilter || s.category === catFilter).map((s) => (
                   <tr key={s.id} style={{ opacity: s.active ? 1 : 0.55 }}>
-                    <td>{s.name}</td>
+                    <td>{s.name}<br /><span className="mute">{catLabel(s.category)}</span></td>
                     <td>{s.provider}</td>
                     <td>{s.priceCents ? `${formatBs(s.priceCents)} ${s.unitLabel}` : 'Cotización'}</td>
                     <td><button className="btn sm" onClick={() => toggle.mutate({ id: s.id, active: !s.active })}>{s.active ? 'Pausar' : 'Habilitar'}</button></td>
@@ -186,9 +194,15 @@ export function GateAndServicesPanel() {
             <label>Proveedor<input required minLength={2} value={n.provider} onChange={(e) => setN({ ...n, provider: e.target.value })} /></label>
             <label>Precio (Bs, vacío = cotización)<input inputMode="decimal" value={n.price} onChange={(e) => setN({ ...n, price: e.target.value })} /></label>
             <label>Unidad de cobro<input value={n.unitLabel} onChange={(e) => setN({ ...n, unitLabel: e.target.value })} placeholder="por visita" /></label>
+            <label>Categoría
+              <select value={n.category} onChange={(e) => setN({ ...n, category: e.target.value as ServiceCategoryKey })}>
+                {SERVICE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+              </select>
+            </label>
+            {SERVICE_CATEGORIES.find((c) => c.key === n.category)?.urgent && <p className="mute">En esta categoría el residente pide sin fecha ni hora y administración recibe un aviso urgente.</p>}
             <label>Ícono
               <select value={n.icon} onChange={(e) => setN({ ...n, icon: e.target.value })}>
-                {[['serv', 'Herramientas'], ['home', 'Casa'], ['leaf', 'Jardín'], ['car', 'Auto'], ['box', 'Lavandería'], ['visit', 'Mascotas']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                {[['serv', 'Herramientas'], ['home', 'Casa'], ['leaf', 'Jardín'], ['car', 'Auto'], ['box', 'Lavandería'], ['visit', 'Personas']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
             </label>
             <ErrorBox error={addItem.error ?? toggle.error} />
@@ -209,8 +223,8 @@ export function GateAndServicesPanel() {
               {reqs.data?.length === 0 && <tr><td colSpan={6} className="mute">Sin pedidos.</td></tr>}
               {reqs.data?.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.date} {r.time}</td>
-                  <td>{r.serviceName}<br /><span className="mute">{r.provider}</span></td>
+                  <td>{r.date} {r.time}{r.urgent && <><br /><span className="chip c-red">Urgente</span></>}</td>
+                  <td>{r.serviceName}<br /><span className="mute">{r.provider} · {catLabel(r.category)}</span></td>
                   <td>{r.unitCode}</td>
                   <td>{r.notes ?? '–'}</td>
                   <td><span className={`chip ${ST[r.status][1]}`}>{ST[r.status][0]}{r.rating ? ` · ★ ${r.rating}` : ''}</span></td>

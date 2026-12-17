@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { EventKind, Prisma, ServiceRequestStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
-import type { Camera, CommunityEvent, NotificationPrefs, SecurityIncident, ServiceItem, ServiceRequest } from '@condominio360/shared';
+import { RealtimeEvent, SERVICE_CATEGORIES, SERVICE_CATEGORY_KEYS, URGENT_TIME, type Camera, type CommunityEvent, type NotificationPrefs, type SecurityIncident, type ServiceCategoryKey, type ServiceItem, type ServiceRequest } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
 import { Ctx, RequireModule, Roles } from '../../common/decorators';
@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { FinanceModule } from '../finance/finance.module';
 import { FinanceService } from '../finance/finance.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 
 // ---------------------------------------------------------------- Agenda
 
@@ -164,8 +165,12 @@ export class NotificationPrefsController {
 // ---------------------------------------------------------------- Servicios pa’ tu casa
 
 function toItem(s: Prisma.ServiceCatalogGetPayload<object>): ServiceItem {
-  return { id: s.id, name: s.name, provider: s.provider, priceCents: s.priceCents, unitLabel: s.unitLabel, icon: s.icon, active: s.active };
+  return { id: s.id, name: s.name, provider: s.provider, priceCents: s.priceCents, unitLabel: s.unitLabel, icon: s.icon, active: s.active, category: s.category as ServiceCategoryKey };
 }
+/** La categoría de asistencia inmediata no lleva fecha ni hora: se atiende lo antes posible. */
+export const isUrgentCategory = (c: string) => SERVICE_CATEGORIES.some((x) => x.key === c && x.urgent);
+/** Fecha de hoy en Bolivia (UTC−4). */
+const todayLaPaz = () => new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 10);
 const reqInclude = { service: true, unit: { select: { code: true } } } satisfies Prisma.ServiceRequestInclude;
 function toRequest(r: Prisma.ServiceRequestGetPayload<{ include: typeof reqInclude }>): ServiceRequest {
   return {
@@ -182,15 +187,18 @@ function toRequest(r: Prisma.ServiceRequestGetPayload<{ include: typeof reqInclu
     priceCents: r.priceCents,
     rating: r.rating,
     createdAt: r.createdAt.toISOString(),
+    category: r.service.category as ServiceCategoryKey,
+    urgent: r.urgent,
   };
 }
 
-class ItemDto {
+export class ItemDto {
   @IsString() @MinLength(3) @MaxLength(80) name: string;
   @IsString() @MinLength(2) @MaxLength(80) provider: string;
   @IsInt() @Min(0) priceCents: number;
   @IsString() @MaxLength(40) unitLabel: string;
   @IsOptional() @IsIn(['box', 'home', 'leaf', 'car', 'serv', 'visit']) icon?: string;
+  @IsOptional() @IsIn(SERVICE_CATEGORY_KEYS) category?: ServiceCategoryKey;
   @IsOptional() @IsBoolean() active?: boolean;
 }
 class ItemPatchDto {
@@ -199,13 +207,15 @@ class ItemPatchDto {
   @IsOptional() @IsInt() @Min(0) priceCents?: number;
   @IsOptional() @IsString() @MaxLength(40) unitLabel?: string;
   @IsOptional() @IsIn(['box', 'home', 'leaf', 'car', 'serv', 'visit']) icon?: string;
+  @IsOptional() @IsIn(SERVICE_CATEGORY_KEYS) category?: ServiceCategoryKey;
   @IsOptional() @IsBoolean() active?: boolean;
 }
-class RequestDto {
+export class RequestDto {
   @IsString() serviceId: string;
   @IsOptional() @IsString() unitId?: string;
-  @Matches(/^\d{4}-\d{2}-\d{2}$/) date: string;
-  @IsIn(['08:00', '10:00', '14:00', '16:00', '18:00']) time: string;
+  /** Obligatorias salvo en asistencia inmediata (se valida en el controlador). */
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) date?: string;
+  @IsOptional() @IsIn(['08:00', '10:00', '14:00', '16:00', '18:00']) time?: string;
   @IsOptional() @IsString() @MaxLength(300) notes?: string;
 }
 class ReqStatusDto {
@@ -226,6 +236,7 @@ export class ServicesController {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly finance: FinanceService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   @Get()
@@ -234,7 +245,8 @@ export class ServicesController {
       where: { condominiumId: ctx.condominiumId, ...(all === 'true' && ctx.isStaff ? {} : { active: true }) },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
-    return rows.map(toItem);
+    const rank = (c: string) => Math.max(0, SERVICE_CATEGORY_KEYS.indexOf(c as ServiceCategoryKey));
+    return rows.map(toItem).sort((a, b) => rank(a.category) - rank(b.category));
   }
 
   @Roles('ORG_ADMIN', 'ADMINISTRADOR')
@@ -272,19 +284,27 @@ export class ServicesController {
     const unitId = ctx.resolveUnit(dto.unitId);
     const s = await this.prisma.serviceCatalog.findFirst({ where: { id: dto.serviceId, condominiumId: ctx.condominiumId, active: true } });
     if (!s) throw new NotFoundException('Servicio no disponible');
-    const today = new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 10);
-    if (dto.date < today) throw new BadRequestException('Elegí una fecha desde hoy.');
+    const today = todayLaPaz();
+    const urgent = isUrgentCategory(s.category);
+    if (!urgent) {
+      if (!dto.date || !dto.time) throw new BadRequestException('Elegí fecha y hora.');
+      if (dto.date < today) throw new BadRequestException('Elegí una fecha desde hoy.');
+    }
+    const date = urgent ? today : dto.date!;
+    const time = urgent ? URGENT_TIME : dto.time!;
     const r = await this.prisma.serviceRequest.create({
-      data: { condominiumId: ctx.condominiumId, serviceId: s.id, unitId, userId: ctx.userId, date: dto.date, time: dto.time, notes: dto.notes, priceCents: s.priceCents },
+      data: { condominiumId: ctx.condominiumId, serviceId: s.id, unitId, userId: ctx.userId, date, time, notes: dto.notes, priceCents: s.priceCents, urgent },
       include: reqInclude,
     });
-    await this.audit.log(ctx, 'SERVICE_REQUESTED', 'ServiceRequest', r.id, { service: s.name });
-    await this.notifications.toRoles(ctx.condominiumId, ['ADMINISTRADOR'], {
-      title: 'Pedido de servicio',
-      body: `${s.name} · ${r.unit.code} · ${dto.date} ${dto.time}`,
-      data: { screen: 'services', requestId: r.id },
+    await this.audit.log(ctx, urgent ? 'SERVICE_URGENT' : 'SERVICE_REQUESTED', 'ServiceRequest', r.id, { service: s.name });
+    const out = toRequest(r);
+    await this.notifications.toRoles(ctx.condominiumId, urgent ? ['ADMINISTRADOR', 'ORG_ADMIN'] : ['ADMINISTRADOR'], {
+      title: urgent ? '¡Asistencia inmediata!' : 'Pedido de servicio',
+      body: urgent ? `${s.name} · ${r.unit.code} · lo antes posible${dto.notes ? ' · ' + dto.notes : ''}` : `${s.name} · ${r.unit.code} · ${date} ${time}`,
+      data: { screen: 'services', requestId: r.id, urgent },
     });
-    return toRequest(r);
+    if (urgent) this.realtime.toCondominium(ctx.condominiumId, RealtimeEvent.SERVICE_URGENT, out);
+    return out;
   }
 
   /** La administración (en nombre del proveedor) confirma o cancela el pedido. */

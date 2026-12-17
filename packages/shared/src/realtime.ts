@@ -6,6 +6,8 @@ export const RealtimeEvent = {
   PARCEL_RECEIVED: 'parcel.received',
   NOTIFICATION_NEW: 'notification.new',
   PAYMENT_UPDATED: 'payment.updated',
+  /** Fase 11: pedido de asistencia inmediata (electricista o plomero). */
+  SERVICE_URGENT: 'service.urgent',
 } as const;
 export type RealtimeEvent = (typeof RealtimeEvent)[keyof typeof RealtimeEvent];
 

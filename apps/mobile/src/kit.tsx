@@ -90,7 +90,7 @@ export function Sec({ title, link, onLink }: { title: string; link?: string; onL
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 22, marginHorizontal: 20, marginBottom: 10, gap: 10 }}>
-      <Text style={[heading(18), { color: t.ink }]}>{title}</Text>
+      <Text style={[heading(18), { color: t.ink, flexShrink: 1 }]}>{title}</Text>
       {link && onLink && (
         <Pressable onPress={onLink} style={{ minHeight: 36, justifyContent: 'center' }}>
           <Text style={[body(14, 700), { color: t.green }]}>{link}</Text>
