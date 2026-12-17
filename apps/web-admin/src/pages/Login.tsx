@@ -2,12 +2,15 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { ErrorBox } from '../components/ui';
+import { Icon } from '../components/Icon';
+import { bgLogin } from '../lib/access';
 
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -26,7 +29,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="login">
+    <div className="login" style={{ ['--section-bg' as string]: `url(${bgLogin})` }}>
       <section className="panel">
         <div className="brand">
           <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
@@ -46,7 +49,19 @@ export function LoginPage() {
           </label>
           <label>
             Contraseña
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <span className="pw">
+              <input type={showPw ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+              <button
+                type="button"
+                className="pw-eye"
+                onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-pressed={showPw}
+                title={showPw ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              >
+                <Icon name={showPw ? 'eye-off' : 'eye'} />
+              </button>
+            </span>
           </label>
           <ErrorBox error={error} />
           <button className="btn pri" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar'}</button>

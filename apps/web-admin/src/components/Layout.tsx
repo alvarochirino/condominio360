@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useOutletContext } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { LABELS, type Role } from '@condominio360/shared';
 import { useAuth } from '../auth';
 import { useRealtime } from '../realtime';
 import { Icon, type IconName } from './Icon';
+import { backgroundFor, useAccess } from '../lib/access';
 
 /**
  * Marco del prototipo admin v0.1 (aside + .top), mismo HTML y clases que `renderNav`/`renderTop`.
@@ -13,19 +14,19 @@ import { Icon, type IconName } from './Icon';
 type NavItem = { to: string; icon: IconName; label: string; end?: boolean; module?: string; corp?: boolean };
 
 const NAV: NavItem[] = [
-  { to: '/', icon: 'control', label: 'Control Room', end: true },
-  { to: '/unidades', icon: 'comunidad', label: 'Copropietarios', module: 'COMMUNITY' },
-  { to: '/finanzas', icon: 'finanzas', label: 'Expensas y pagos', module: 'PAY' },
-  { to: '/reservas', icon: 'reservas', label: 'Áreas comunes', module: 'COMMUNITY' },
-  { to: '/accesos', icon: 'accesos', label: 'Accesos y paquetería', module: 'ACCESS' },
-  { to: '/smart-charge', icon: 'ev', label: 'Movilidad eléctrica', module: 'SMART_CHARGE' },
-  { to: '/energia', icon: 'energia', label: 'Energía · EMS', module: 'SMART_ENERGY' },
-  { to: '/mantenimiento', icon: 'facility', label: 'Mantenimiento', module: 'FACILITY' },
-  { to: '/indicadores', icon: 'analytics', label: 'Indicadores', module: 'ANALYTICS' },
-  { to: '/mascotas', icon: 'mascotas', label: 'Mascotas', module: 'PETS' },
-  { to: '/plataforma', icon: 'plataforma', label: 'Plataforma', corp: true },
-  { to: '/publicaciones', icon: 'comunidad', label: 'Publicaciones', module: 'COMMUNITY' },
-  { to: '/configuracion', icon: 'plataforma', label: 'Configuración' },
+  { to: '/', icon: 'n-control', label: 'Control Room', end: true },
+  { to: '/unidades', icon: 'n-owners', label: 'Copropietarios', module: 'COMMUNITY' },
+  { to: '/finanzas', icon: 'n-finance', label: 'Expensas y pagos', module: 'PAY' },
+  { to: '/reservas', icon: 'n-areas', label: 'Áreas comunes', module: 'COMMUNITY' },
+  { to: '/accesos', icon: 'n-access', label: 'Accesos y paquetería', module: 'ACCESS' },
+  { to: '/smart-charge', icon: 'n-ev', label: 'Movilidad eléctrica', module: 'SMART_CHARGE' },
+  { to: '/energia', icon: 'n-energy', label: 'Energía · EMS', module: 'SMART_ENERGY' },
+  { to: '/mantenimiento', icon: 'n-maint', label: 'Mantenimiento', module: 'FACILITY' },
+  { to: '/indicadores', icon: 'n-analytics', label: 'Indicadores', module: 'ANALYTICS' },
+  { to: '/mascotas', icon: 'n-pets', label: 'Mascotas', module: 'PETS' },
+  { to: '/plataforma', icon: 'n-platform', label: 'Plataforma', corp: true },
+  { to: '/publicaciones', icon: 'n-posts', label: 'Publicaciones', module: 'COMMUNITY' },
+  { to: '/configuracion', icon: 'n-settings', label: 'Configuración' },
 ];
 
 const CORP_ROLES: Role[] = ['SUPER_ADMIN', 'ORG_ADMIN'];
@@ -51,6 +52,8 @@ export function Layout() {
   const { me, membership, hasModule, logout, selectCondominium } = useAuth();
   useRealtime(!!me);
   const { hhmm, date } = useClock();
+  const { canSee } = useAccess();
+  const { pathname } = useLocation();
   const isCorp = !!membership && CORP_ROLES.includes(membership.role);
   // Perfil del prototipo (#rsel): un usuario corporativo puede ver el panel como administrador local.
   const [profile, setProfile] = useState<'corp' | 'local'>(() => (localStorage.getItem(PROFILE_KEY) === 'local' ? 'local' : 'corp'));
@@ -74,10 +77,10 @@ export function Layout() {
           </div>
         </div>
         <nav>
-          {NAV.filter((n) => (!n.module || hasModule(n.module)) && (!n.corp || corpView)).map((n) => (
+          {NAV.filter((n) => (!n.module || hasModule(n.module)) && (!n.corp || corpView) && canSee(n.to)).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'on' : '')}>
-              <Icon name={n.icon} />
-              {n.label}
+              <i className="ni"><Icon name={n.icon} /></i>
+              <span>{n.label}</span>
             </NavLink>
           ))}
         </nav>
@@ -91,7 +94,8 @@ export function Layout() {
           </div>
         </div>
       </aside>
-      <div>
+      {/* Contenido principal: fondo de la sección con velo claro y paneles de vidrio esmerilado. */}
+      <div className="content" style={{ ['--section-bg' as string]: `url(${backgroundFor(pathname)})` }}>
         <div className="top">
           <label htmlFor="tsel">
             Organización

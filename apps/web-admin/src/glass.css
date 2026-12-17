@@ -1,0 +1,213 @@
+/* Ajustes de diseño del panel web (no están en el prototipo, pedidos por el dueño del producto):
+   fondo fotográfico por sección sólo en el área de contenido, paneles de vidrio esmerilado,
+   menú lateral con íconos de trazo uniforme y login con mostrar/ocultar contraseña.
+   Los colores salen de las variables de theme.ts, así funciona igual en claro y en oscuro. */
+
+:root {
+  --glass: light-dark(rgba(255, 255, 255, 0.88), rgba(20, 30, 26, 0.86));
+  --glass-strong: light-dark(rgba(255, 255, 255, 0.94), rgba(20, 30, 26, 0.92));
+  --glass-edge: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.08));
+  --glass-shadow: light-dark(0 8px 28px rgba(15, 58, 41, 0.1), 0 8px 28px rgba(0, 0, 0, 0.35));
+  --veil: light-dark(rgba(251, 250, 247, 0.62), rgba(13, 20, 17, 0.78));
+}
+
+/* ---------- Fondo de la sección (sólo a la derecha del menú) ---------- */
+.content {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+.content::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 0 232px;
+  z-index: -1;
+  background:
+    linear-gradient(var(--veil), var(--veil)),
+    var(--section-bg) center / cover no-repeat;
+  transition: background-image 0.3s ease;
+}
+
+/* ---------- Vidrio esmerilado ---------- */
+.content .top,
+.content .panel,
+.content .kpi,
+.content .chg {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+.content .top {
+  background: var(--glass-strong);
+  border-width: 0 0 1px;
+  box-shadow: 0 1px 0 var(--glass-edge), 0 6px 20px light-dark(rgba(15, 58, 41, 0.06), rgba(0, 0, 0, 0.25));
+}
+
+/* Encabezado de cada vista: sobre el velo, con contraste reforzado. */
+.content .vh h1 {
+  color: var(--ink);
+  text-shadow: 0 1px 0 light-dark(rgba(255, 255, 255, 0.7), rgba(0, 0, 0, 0.4));
+}
+.content .vh .sub {
+  color: light-dark(#3d4a44, #b9c7c0);
+  font-weight: 500;
+}
+
+/* Tablas legibles sobre vidrio: texto pleno, separadores firmes y fila resaltada al pasar. */
+.content table {
+  color: var(--ink);
+}
+.content th {
+  color: light-dark(#4a5651, #a9b8b1);
+  border-bottom-color: light-dark(rgba(15, 58, 41, 0.16), rgba(255, 255, 255, 0.12));
+  text-transform: none;
+}
+.content td {
+  border-bottom-color: light-dark(rgba(15, 58, 41, 0.09), rgba(255, 255, 255, 0.07));
+}
+.content tbody tr:hover td {
+  background: light-dark(rgba(27, 122, 75, 0.06), rgba(255, 255, 255, 0.04));
+}
+.content input,
+.content select {
+  background: light-dark(rgba(255, 255, 255, 0.92), rgba(13, 20, 17, 0.85));
+}
+
+/* ---------- Menú lateral ---------- */
+aside nav {
+  display: grid;
+  gap: 2px;
+}
+nav a {
+  position: relative;
+  gap: 12px;
+  font-size: 14px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+nav a .ni {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  transition: background-color 0.15s ease;
+}
+nav a svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+nav a:hover .ni {
+  background: rgba(255, 255, 255, 0.12);
+}
+nav a.on {
+  background: rgba(255, 255, 255, 0.13);
+  font-weight: 600;
+}
+nav a.on .ni {
+  background: #35d3e6;
+  color: #0f3a29;
+}
+nav a.on::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 9px;
+  bottom: 9px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: #35d3e6;
+}
+nav a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Login ---------- */
+.login {
+  position: relative;
+  isolation: isolate;
+}
+.login::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(light-dark(rgba(251, 250, 247, 0.45), rgba(13, 20, 17, 0.6)), light-dark(rgba(251, 250, 247, 0.45), rgba(13, 20, 17, 0.6))),
+    var(--section-bg) center / cover no-repeat;
+}
+.login .panel {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: 0 18px 48px light-dark(rgba(15, 58, 41, 0.18), rgba(0, 0, 0, 0.45));
+  padding: 24px 26px;
+}
+.pw {
+  position: relative;
+  display: block;
+}
+.pw input {
+  padding-right: 46px;
+}
+.pw-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+.pw-eye:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+.pw-eye svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 900px) {
+  .content::before {
+    inset: 0;
+  }
+  nav a.on::before {
+    display: none;
+  }
+  nav a .ni {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .content .top,
+  .content .panel,
+  .content .kpi,
+  .content .chg,
+  .login .panel {
+    background: var(--panel);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

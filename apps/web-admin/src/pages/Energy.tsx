@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EnergyLive, EnergyMode } from '@condominio360/shared';
 import { api } from '../api';
+import { useAccess } from '../lib/access';
 import { PowerChart, PowerLegend } from '../components/PowerChart';
 import { Chip, ErrorBox, Kpi, useToast } from '../components/ui';
 import { errMsg } from '../lib/errors';
@@ -28,6 +29,7 @@ export function EnergyPage() {
     onError: (e) => toast(errMsg(e)),
   });
 
+  const { isManager } = useAccess();
   const e = live.data;
   const s = e?.site;
   const kw = (w: number) => w / 1000;
@@ -39,7 +41,7 @@ export function EnergyPage() {
           <h1>Gestión energética · EMS</h1>
           <p className="sub">{s ? `FV ${fmt(s.pvKwp)} kWp · BESS ${fmt(s.bessKwh)} kWh / ${fmt(s.bessKw)} kW · límite de red ${fmt(s.gridKw)} kW` : ' '}</p>
         </div>
-        {e && (
+        {e && isManager && (
           <button className={`btn ${e.outage ? 'pri' : 'warn'}`} disabled={outage.isPending} onClick={() => outage.mutate(!e.outage)}>
             {e.outage ? 'Restablecer red' : 'Simular corte de red'}
           </button>

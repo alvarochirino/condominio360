@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ChargeSession, Charger, ChargingPolicy, PowerAllocation } from '@condominio360/shared';
 import { api } from '../api';
+import { useAccess } from '../lib/access';
 import { Chip, Kpi, Modal, useToast } from '../components/ui';
 import { errMsg } from '../lib/errors';
 import { bs, fmt, hhmm, localDate } from '../lib/format';
@@ -39,6 +40,7 @@ export function SmartChargePage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [startOn, setStartOn] = useState<Charger | null>(null);
+  const { isManager } = useAccess();
   const chargers = useQuery({ queryKey: ['chargers'], queryFn: api.smartcharge.chargers, refetchInterval: 10_000 });
   const sessions = useQuery({ queryKey: ['sessions', 'all'], queryFn: () => api.smartcharge.sessions(), refetchInterval: 10_000 });
   const policy = useQuery({ queryKey: ['charging-policy'], queryFn: api.smartcharge.policy });
@@ -125,7 +127,7 @@ export function SmartChargePage() {
       <div className="grid2e">
         <section className="panel">
           <div className="ph"><h2>Tarifas y políticas de uso</h2></div>
-          {p && <PolicyForm key={`${p.centsPerKwh}-${p.evMaxKw}-${p.allocation}`} p={p} />}
+          {p && (isManager ? <PolicyForm key={`${p.centsPerKwh}-${p.evMaxKw}-${p.allocation}`} p={p} /> : <PolicyView p={p} />)}
           <p className="note">Cargadores privados: el costo se asigna a la unidad propietaria. Compartidos: a la unidad del conductor. Por debajo de 1,4 kW (6 A) la carga AC se pausa.</p>
         </section>
         <section className="panel">
@@ -221,6 +223,19 @@ function PolicyForm({ p }: { p: ChargingPolicy }) {
       </label>
       <button className="btn pri" type="submit" disabled={save.isPending}>Aplicar</button>
     </form>
+  );
+}
+
+/** Vista de sólo lectura de las políticas para quien no las administra (técnico). */
+function PolicyView({ p }: { p: ChargingPolicy }) {
+  return (
+    <table>
+      <tbody>
+        <tr><td>Tarifa EV</td><td className="num">Bs {fmt(p.centsPerKwh / 100, 2)}/kWh</td></tr>
+        <tr><td>Límite total EV</td><td className="num">{fmt(p.evMaxKw)} kW</td></tr>
+        <tr><td>Asignación de potencia</td><td className="num">{p.allocation === 'EQUAL' ? 'Reparto equitativo' : 'Por prioridad y orden de llegada'}</td></tr>
+      </tbody>
+    </table>
   );
 }
 
