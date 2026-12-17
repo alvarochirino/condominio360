@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, View, type TextInput } from 'react-native';
+import { Text, View, type TextInput } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/auth';
 import { useTheme } from '../../src/theme';
@@ -27,12 +28,12 @@ export default function Login() {
     }
   }
 
-  // El formulario está abajo: al abrir el teclado (Android de borde a borde e iOS) el contenido sube con
-  // `padding` y se puede desplazar, así los campos y el botón quedan siempre a la vista.
+  // El formulario está abajo: al abrir el teclado la pantalla se desplaza hasta dejar el campo que se está
+  // escribiendo (y debajo, el botón Ingresar) por encima del teclado, también en Android de borde a borde.
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.primary }}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView
+        <KeyboardAwareScrollView
+          bottomOffset={90}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', padding: 20, gap: 20 }}
@@ -71,8 +72,7 @@ export default function Login() {
             <Button title="Ingresar" onPress={submit} loading={busy} disabled={!email || !password} />
             <P muted size={12}>Demo residente: residente@toborochi.bo · guardia: guardia@toborochi.bo · Demo2026!</P>
           </Card>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }
