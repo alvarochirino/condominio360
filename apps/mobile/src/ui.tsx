@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   RefreshControl,
@@ -14,6 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@condominio360/shared';
 import { Icon, type IconName } from './Icon';
@@ -31,10 +33,13 @@ export const CY_GRADIENT = ['#18764a', '#06839a'] as const;
 /** Pantalla con cabecera `.big` (h1 31px / p mute). */
 export function Screen({ title, subtitle, children, onRefresh, refreshing }: { title: string; subtitle?: string; children: ReactNode; onRefresh?: () => void; refreshing?: boolean }) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, gap: 10 }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 + insets.bottom, gap: 10 }}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={t.green} /> : undefined}
       >
         <View style={{ paddingTop: 8, paddingHorizontal: 4, paddingBottom: 14 }}>
@@ -43,6 +48,7 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing }: { t
         </View>
         {children}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -128,18 +134,45 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
 }
 
 /** `.field` + input: etiqueta 13px mute 600, campo radio 14, alto 48, 16px. */
-export function Field(props: TextInputProps & { label: string }) {
+export function Field(props: TextInputProps & { label: string; ref?: Ref<TextInput> }) {
   const t = useTheme();
-  const { label, style, ...rest } = props;
+  const { label, style, secureTextEntry, ref, ...rest } = props;
+  const [shown, setShown] = useState(false);
   return (
     <View style={{ gap: 5 }}>
       <Text style={[body(13, 600), { color: t.mute }]}>{label}</Text>
-      <TextInput
-        placeholderTextColor={t.mute}
-        {...rest}
-        style={[body(16), { borderWidth: 1, borderColor: t.line, backgroundColor: t.card, color: t.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 48 }, style]}
-      />
+      <View>
+        <TextInput
+          ref={ref}
+          placeholderTextColor={t.mute}
+          {...rest}
+          secureTextEntry={secureTextEntry && !shown}
+          style={[body(16), { borderWidth: 1, borderColor: t.line, backgroundColor: t.card, color: t.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 48 }, secureTextEntry && { paddingRight: 48 }, style]}
+        />
+        {secureTextEntry && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={shown ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            onPress={() => setShown((v) => !v)}
+            hitSlop={8}
+            style={{ position: 'absolute', right: 4, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <EyeIcon off={shown} color={t.mute} />
+          </Pressable>
+        )}
+      </View>
     </View>
+  );
+}
+
+/** Ojo para mostrar/ocultar la contraseña, con el trazo de los íconos `svgI` (viewBox 24, 1.9). */
+function EyeIcon({ off, color }: { off: boolean; color: string }) {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" stroke={color} fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <Circle cx="12" cy="12" r="3" />
+      {off && <Path d="M4 4l16 16" />}
+    </Svg>
   );
 }
 
@@ -213,7 +246,7 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   }, [visible, y, o]);
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Cerrar" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: '#00000088' }]} />
         <Animated.View
           style={{ backgroundColor: t.bg, maxHeight: '90%', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 10, paddingHorizontal: 18, paddingBottom: 30 + insets.bottom, transform: [{ translateY: y }], opacity: o }}
@@ -221,7 +254,7 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
           <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 12 }} />
           <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View, type LayoutChangeEvent, type TextStyle, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, View, type LayoutChangeEvent, type TextStyle, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SvgXml } from 'react-native-svg';
 import QRCode from 'react-native-qrcode-svg';
@@ -19,14 +19,17 @@ export function Page({ children, flush }: { children: ReactNode; flush?: boolean
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ paddingTop: flush ? 0 : insets.top, paddingBottom: 90 + insets.bottom }}
-      showsVerticalScrollIndicator={false}
-    >
-      {children}
-      <View style={{ height: 24 }} />
-    </ScrollView>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.bg }}>
+      <ScrollView
+        style={{ flex: 1, backgroundColor: t.bg }}
+        contentContainerStyle={{ paddingTop: flush ? 0 : insets.top, paddingBottom: 90 + insets.bottom }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {children}
+        <View style={{ height: 24 }} />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

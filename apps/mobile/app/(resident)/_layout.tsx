@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Tabs } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Platform, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import type { ChargeSession } from '@condominio360/shared';
 import { api } from '../../src/api';
@@ -75,6 +76,8 @@ function SessionWatcher() {
  */
 export default function ResidentTabs() {
   const t = useTheme();
+  // De borde a borde (Android 15+): la barra flotante queda 10 px por encima de la barra de navegación del sistema.
+  const insets = useSafeAreaInsets();
   const { hasModule } = useAuth();
   const ev = hasModule('SMART_CHARGE');
   const notes = useQuery({ queryKey: ['notifications'], queryFn: api.notifications.list });
@@ -87,6 +90,7 @@ export default function ResidentTabs() {
         backBehavior="history"
         screenOptions={{
           headerShown: false,
+          tabBarHideOnKeyboard: true,
           tabBarActiveTintColor: t.green,
           tabBarInactiveTintColor: t.mute,
           tabBarLabelStyle: body(11, 600),
@@ -95,7 +99,7 @@ export default function ResidentTabs() {
             position: 'absolute',
             left: 10,
             right: 10,
-            bottom: 10,
+            bottom: 10 + insets.bottom,
             marginHorizontal: 10,
             height: 68,
             borderRadius: 26,
