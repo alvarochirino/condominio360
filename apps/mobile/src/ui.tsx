@@ -1,3 +1,4 @@
+import { TAB_BAR_SPACE } from './tabbar-size';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
@@ -40,7 +41,7 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing }: { t
       <KeyboardAwareScrollView
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 + insets.bottom, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: TAB_BAR_SPACE + insets.bottom, gap: 10 }}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={t.green} /> : undefined}
       >
         <View style={{ paddingTop: 8, paddingHorizontal: 4, paddingBottom: 14 }}>

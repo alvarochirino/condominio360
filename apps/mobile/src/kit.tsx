@@ -1,3 +1,4 @@
+import { TAB_BAR_SPACE } from './tabbar-size';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, type LayoutChangeEvent, type TextStyle, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -24,7 +25,7 @@ export function Page({ children, flush }: { children: ReactNode; flush?: boolean
     <KeyboardAwareScrollView
       bottomOffset={24}
       style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ paddingTop: flush ? 0 : insets.top, paddingBottom: 90 + insets.bottom }}
+      contentContainerStyle={{ paddingTop: flush ? 0 : insets.top, paddingBottom: TAB_BAR_SPACE + insets.bottom }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >

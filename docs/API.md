@@ -72,10 +72,32 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | GET/POST/DELETE | `/kids/profiles` | residente | Velatacuses con consentimiento del adulto (`consent: true`, 6–17 años); DELETE revoca |
 | GET | `/kids` · PUT `/kids/mode` | residente con consentimiento | Inicio del Rincón (el quiz llega sin respuesta) y modo velatacusitos/grandes (valores `changuito`/`joven`) |
 | POST | `/kids/quiz/:id/answer` · `/kids/award` | residente con consentimiento | Respuesta validada en el servidor y puntos por video, basura y memoria |
-| GET/POST/PATCH | `/kids/content` | administración | Videos, preguntas y normas |
+| GET/POST/PATCH | `/kids/content` | administración | Videos, preguntas, normas, principios (`PRINCIPIO`) y videos del canal (`CANAL`: YouTube, Vimeo o MP4) |
+| POST | `/kids/principios/:id/answer` | residente con consentimiento | «Guardianes del monte»: respuesta validada en el servidor, 10 puntos por situación y bonus de estación |
+| GET/POST/PATCH | `/green/eco/actions` | autenticado / administración | Catálogo de acciones EcoResidente (puntos y kg CO₂ de ejemplo) |
+| GET/POST/PATCH/DELETE | `/green/eco/logs` · POST `/logs/:id/review` | residente / administración | Registro de acciones con foto opcional; administración aprueba o rechaza las pendientes |
+| GET | `/green/eco/summary` · PUT `/green/eco/ranking` | residente | Impacto, retos y ranking (participación voluntaria) |
+| GET/POST/PATCH | `/green/eco/challenges` | administración | Retos del mes |
+
+Archivos: `POST /files` acepta MP4 (hasta 50 MB, sólo administración) y `GET /files/:id` responde `Range` con 206.
+
+## Mascotas (requiere el módulo PETS)
+
+| Método | Ruta | Roles | Descripción |
+|---|---|---|---|
+| GET | `/pets/home` · `/pets` | residente | Inicio (mascotas, próximas vacunas y dosis, reservas, consejo del día) y listado de la unidad |
+| POST/PATCH | `/pets` · `/pets/:id` · POST `/pets/:id/photo` | residente | Alta y edición de mascotas de su unidad |
+| GET | `/pets/:id/card` | dueño o administración | Carnet: vacunas con estado, tratamientos y dosis |
+| POST/DELETE | `/pets/:id/vaccinations` · `/pets/vaccinations/:id` | dueño | Vacunas (recordatorio diario 08:00) |
+| POST | `/pets/:id/treatments` · `/pets/treatments/:id/close` · `/pets/doses/:id` | dueño | Tratamientos con dosis programadas y marcado de dosis |
+| GET | `/pets/services` · `/pets/vets` · `/pets/tips` · POST `/pets/tips/:id/read` | residente | Catálogo de servicios, veterinarias de contacto y consejos |
+| GET/POST | `/pets/bookings` · POST `/:id/cancel` · `/:id/rate` | residente | Paseo, baño, hospedaje, etc.; se cobra en expensas al finalizar o en el momento (`PAGO_AHORA`) |
+| GET | `/pets/basic?unitId` | GUARDIA | Datos básicos de las mascotas de una unidad |
+| GET · PATCH | `/pets/admin` · `/pets/bookings/:id` | administración | Registro del condominio y flujo de reservas |
+| GET/POST/PATCH | `/pets/admin/services` · `/admin/tips` · `/admin/vets` (DELETE vets) · PUT `/pets/rules` | administración | Catálogo, consejos, veterinarias y normas |
 
 Módulos: COMMUNITY (reservas), PAY (finanzas), ACCESS (accesos y paquetería), FACILITY (mantenimiento), ANALYTICS,
-SMART_ENERGY y SMART_CHARGE. Con el módulo desactivado, sus rutas responden 403.
+SMART_ENERGY, SMART_CHARGE y PETS. Con el módulo desactivado, sus rutas responden 403.
 
 ## SMART CHARGE (requiere el módulo activo)
 
