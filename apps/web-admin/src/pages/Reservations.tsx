@@ -283,13 +283,13 @@ function AreaPhotos({ area, onClose }: { area: CommonArea; onClose: () => void }
     });
 
   return (
-    <Modal title={`Fotos · ${area.name}`} sub="La primera es la portada en la app; las demás se ven como miniaturas." onClose={onClose}>
+    <Modal title={`Fotos · ${area.name}`} sub="La primera es la portada en la app (2:1, ideal 1600 × 800 px); las demás, miniaturas cuadradas. JPG de menos de 500 KB." onClose={onClose}>
       <div className="fstack">
         {photos.length === 0 && <p className="mute">Sin fotos: la app muestra la ilustración del área.</p>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 10 }}>
           {photos.map((p, i) => (
             <figure key={p} style={{ margin: 0, display: 'grid', gap: 6 }}>
-              <img src={p} alt={`Foto ${i + 1} de ${area.name}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }} />
+              <img src={p} alt={`Foto ${i + 1} de ${area.name}`} style={{ width: '100%', aspectRatio: i === 0 ? '2 / 1' : '1 / 1', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }} />
               <figcaption style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 {i === 0 ? (
                   <Badge tone="ok">Portada</Badge>
