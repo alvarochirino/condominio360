@@ -919,6 +919,9 @@ export interface GreenSummary {
   speciesCount: number;
   /** Evitado por el techo solar en el año (kg CO₂). */
   solarAvoidedKg: number;
+  /** Fase 12: aporte estimado de EcoResidente en el año (kg CO₂e), aparte de árboles y solar. */
+  ecoKgYear: number;
+  ecoParticipants: number;
   emissionFactor: number;
   year: number;
   byArea: { area: string; kg: number }[];
@@ -1010,4 +1013,100 @@ export interface KidsContentRow {
   data: Record<string, unknown>;
   position: number;
   active: boolean;
+}
+
+// ---------- Fase 12: EcoResidente ----------
+
+export type EcoCategory = 'RESIDUOS' | 'ENERGIA' | 'EQUIPOS' | 'AGUA' | 'MOVILIDAD';
+export type EcoLogStatus = 'VALIDADO' | 'PENDIENTE' | 'RECHAZADO';
+
+/** Las 5 categorías de EcoResidente, en el orden en que se muestran. */
+export const ECO_CATEGORIES: { key: EcoCategory; label: string; icon: string }[] = [
+  { key: 'RESIDUOS', label: 'Separación de basura', icon: 'box' },
+  { key: 'ENERGIA', label: 'Ahorro energético', icon: 'bolt' },
+  { key: 'EQUIPOS', label: 'Equipos de menor consumo', icon: 'serv' },
+  { key: 'AGUA', label: 'Ahorro de agua', icon: 'drop' },
+  { key: 'MOVILIDAD', label: 'Transporte sostenible', icon: 'car' },
+];
+
+export interface EcoAction {
+  id: string;
+  category: EcoCategory;
+  key: string;
+  label: string;
+  unit: string;
+  co2eKgPerUnit: number;
+  waterLPerUnit: number;
+  energyWhPerUnit: number;
+  pointsPerUnit: number;
+  maxPerDay: number | null;
+  requiresProof: boolean;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface EcoLog {
+  id: string;
+  actionId: string;
+  actionLabel: string;
+  category: EcoCategory;
+  unit: string;
+  unitCode: string;
+  userName?: string;
+  quantity: number;
+  date: string;
+  note: string | null;
+  photoUrl: string | null;
+  status: EcoLogStatus;
+  source: 'MANUAL' | 'SMART_CHARGE';
+  reviewNote: string | null;
+  co2eKg: number;
+  waterL: number;
+  energyWh: number;
+  points: number;
+  createdAt: ISODate;
+  /** Todavía se puede editar o borrar (48 h, sólo registros manuales). */
+  editable: boolean;
+}
+
+export interface EcoTotals {
+  points: number;
+  co2eKg: number;
+  waterL: number;
+  energyWh: number;
+  actions: number;
+}
+
+export interface EcoChallenge {
+  id: string;
+  title: string;
+  actionId: string | null;
+  category: EcoCategory | null;
+  /** Unidad del avance: la de la acción o «acciones». */
+  unit: string;
+  target: number;
+  startDate: string;
+  endDate: string;
+  active: boolean;
+  done: number;
+  pct: number;
+}
+
+export interface EcoSummary {
+  mine: EcoTotals & { streakWeeks: number; pending: number };
+  byMonth: { month: string; co2eKg: number; points: number }[];
+  byCategory: { category: EcoCategory; co2eKg: number; points: number }[];
+  condominium: EcoTotals & { year: number; participants: number };
+  challenges: EcoChallenge[];
+  /** Ranking voluntario por unidad (sólo las que aceptaron aparecer). */
+  ranking: { unitCode: string; points: number; mine: boolean }[];
+  rankingOptIn: boolean;
+}
+
+export interface EcoLogInput {
+  actionId: string;
+  quantity: number;
+  date: string;
+  note?: string;
+  photoFileId?: string;
 }

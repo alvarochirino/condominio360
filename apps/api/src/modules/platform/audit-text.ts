@@ -92,6 +92,26 @@ export function auditText(action: string, entity: string, data: Data): string {
       return 'Paquete recibido en portería';
     case 'PARCEL_DELIVERED':
       return 'Paquete entregado';
+    case 'ECO_LOGGED':
+      return `EcoResidente: ${d.action ?? 'acción'} × ${d.quantity ?? ''}${d.pending ? ' (por validar)' : ''}`;
+    case 'ECO_LOG_UPDATED':
+      return 'EcoResidente: registro corregido';
+    case 'ECO_LOG_DELETED':
+      return `EcoResidente: registro borrado (${d.action ?? ''})`;
+    case 'ECO_LOG_VALIDATED':
+      return `EcoResidente: acción validada (${d.action ?? ''})`;
+    case 'ECO_LOG_REJECTED':
+      return `EcoResidente: acción rechazada (${d.action ?? ''})`;
+    case 'ECO_ACTION_CREATED':
+      return `EcoResidente: acción nueva en el catálogo: ${d.label ?? ''}`;
+    case 'ECO_ACTION_UPDATED':
+      return `EcoResidente: acción del catálogo editada: ${d.label ?? ''}`;
+    case 'ECO_CHALLENGE_CREATED':
+      return `EcoResidente: reto publicado: ${d.title ?? ''}`;
+    case 'ECO_CHALLENGE_UPDATED':
+      return `EcoResidente: reto editado: ${d.title ?? ''}`;
+    case 'ECO_RANKING_OPT':
+      return d.optIn ? 'EcoResidente: la unidad aparece en el ranking' : 'EcoResidente: la unidad sale del ranking';
     case 'SERVICE_URGENT':
       return `Asistencia inmediata pedida: ${d.service ?? ''}`.trim();
     case 'PARCEL_OPTION_CREATED':

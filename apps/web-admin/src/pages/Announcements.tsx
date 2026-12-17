@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Announcement, AnnouncementType } from '@condominio360/shared';
 import { api } from '../api';
 import { AgendaPanel } from './Community';
+import { EcoPanel } from './EcoPanel';
 import { GreenPanel, KidsContentPanel } from './Green';
 import { Badge, Empty, ErrorBox, Modal } from '../components/ui';
 
@@ -63,6 +64,7 @@ export function AnnouncementsPage() {
       {editing && <Editor value={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); void refresh(); }} />}
       <AgendaPanel />
       <GreenPanel />
+      <EcoPanel />
       <KidsContentPanel />
     </div>
   );

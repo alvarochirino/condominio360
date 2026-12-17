@@ -35,6 +35,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { FinanceService } from '../finance/finance.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { EcoService } from '../green/eco.controller';
 import { OcppClientService } from './ocpp-client.service';
 import { markChargerRepaired, nextTicketNumber } from '../maintenance/tickets';
 import {
@@ -158,6 +159,7 @@ export class SmartChargeService {
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeGateway,
     private readonly audit: AuditService,
+    private readonly eco: EcoService,
   ) {}
 
   // ------------------------------------------------------------------
@@ -1208,6 +1210,8 @@ export class SmartChargeService {
     });
 
     if (s.unitId) await this.finance.applyCredit(s.unitId);
+    // EcoResidente (fase 12): la carga cuenta sola como movilidad eléctrica del residente.
+    await this.eco.fromChargeSession(s.id);
     const full = await this.prisma.chargeSession.findUniqueOrThrow({ where: { id: s.id }, include: sessionInclude });
     this.realtime.toCondominium(s.condominiumId, RealtimeEvent.SESSION_UPDATED, toSession(full));
     if (s.userId && s.notifyEnd) {

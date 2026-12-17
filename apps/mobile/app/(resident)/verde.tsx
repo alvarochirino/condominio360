@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SvgXml } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
@@ -7,19 +8,51 @@ import { api } from '../../src/api';
 import { fmt, laPaz } from '../../src/format';
 import { Note, treeArt, useChip } from '../../src/green';
 import { Icon } from '../../src/Icon';
-import { Box, Hdr, H3, Page } from '../../src/kit';
+import { EcoResidente } from '../../src/eco';
+import { Box, Duo, Hdr, H3, Page } from '../../src/kit';
 import { body, heading, useTheme } from '../../src/theme';
 
 const MLAB = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const daysSince = (iso: string | null) => (iso ? Math.round((Date.parse(laPaz().date) - Date.parse(laPaz(new Date(iso)).date)) / 86_400_000) : 99);
 
-/** Verde Toborochi (prototipo `P.verde`). */
+type Tab = 'verde' | 'eco';
+
+/**
+ * Verde (fase 12): arriba el selector «Verde Toborochi | EcoResidente». La pestaña se puede abrir con
+ * `?tab=eco` desde avisos e Inicio. Verde Toborochi es el prototipo `P.verde` sin cambios.
+ */
 export default function Verde() {
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const [v, setV] = useState<Tab>(tab === 'eco' ? 'eco' : 'verde');
+  useEffect(() => {
+    if (tab === 'eco' || tab === 'verde') setV(tab);
+  }, [tab]);
+  return (
+    <Page>
+      <Hdr title={v === 'eco' ? 'EcoResidente' : 'Verde Toborochi'} />
+      <View style={{ marginHorizontal: 16, marginBottom: 14 }}>
+        <Duo
+          value={v}
+          onChange={setV}
+          options={[
+            { key: 'verde', label: 'Verde Toborochi', icon: 'tree' },
+            { key: 'eco', label: 'EcoResidente', icon: 'leaf' },
+          ]}
+        />
+      </View>
+      {v === 'eco' ? <EcoResidente /> : <VerdeToborochi onEco={() => setV('eco')} />}
+      <View style={{ height: 24 }} />
+    </Page>
+  );
+}
+
+/** Verde Toborochi (prototipo `P.verde`). */
+function VerdeToborochi({ onEco }: { onEco: () => void }) {
   const t = useTheme();
   const chip = useChip();
   const q = useQuery({ queryKey: ['green'], queryFn: () => api.green.summary() });
   const g = q.data;
-  if (!g) return <Page><Hdr title="Verde Toborochi" /></Page>;
+  if (!g) return null;
   const tons = g.captureKgYear / 1000;
   const sol = g.solarAvoidedKg / 1000;
   const mx = Math.max(1, ...g.byArea.map((a) => a.kg));
@@ -27,8 +60,7 @@ export default function Verde() {
   const color = (key: string) => g.species.find((s) => s.key === key)?.color ?? t.green;
   const panel = { flex: 1, backgroundColor: '#ffffff1f', borderRadius: 16, padding: 10 } as const;
   return (
-    <Page>
-      <Hdr title="Verde Toborochi" />
+    <>
       <LinearGradient colors={['#0e3626', '#18764a']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ borderRadius: 24, padding: 18, marginHorizontal: 16, overflow: 'hidden' }}>
         <View style={{ position: 'absolute', right: -20, bottom: -20, opacity: 0.25 }}>
           <Icon name="leaf" size={150} color="#fff" strokeWidth={1.2} />
@@ -48,6 +80,18 @@ export default function Verde() {
           </View>
         </View>
       </LinearGradient>
+
+      {/* Aporte de EcoResidente (fase 12), aparte de árboles y solar. */}
+      <Pressable accessibilityRole="button" onPress={onEco} style={{ marginHorizontal: 16, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 20, padding: 14 }}>
+        <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: t.soft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="leaf" size={23} color={t.green} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[body(15, 700), { color: t.ink }]}>{`EcoResidente: ${fmt(g.ecoKgYear / 1000, 2)} t CO₂e en ${g.year}`}</Text>
+          <Text style={[body(13), { color: t.mute }]}>{g.ecoParticipants ? `Acciones de ${g.ecoParticipants} vecino${g.ecoParticipants > 1 ? 's' : ''}, estimado aparte de árboles y solar` : 'Registrá tus acciones sostenibles y sumá al condominio'}</Text>
+        </View>
+        <Text style={[body(15), { color: t.mute }]}>›</Text>
+      </Pressable>
 
       <H3 style={{ marginTop: 22, marginBottom: 10, marginHorizontal: 20 }}>Por área común</H3>
       <Box style={{ gap: 9, paddingVertical: 18, shadowOpacity: 0, elevation: 0 }}>
@@ -133,7 +177,6 @@ export default function Verde() {
         </View>
       </Box>
       <Note>{`Estimación con factores ilustrativos por especie y árbol adulto; los árboles jóvenes se cuentan a 5 kg/año. Debe calibrarse con un inventario forestal (diámetro, altura y ecuaciones alométricas). Es un registro de gestión ambiental: no constituye créditos de carbono verificados. El factor de la red (${g.emissionFactor} kg CO₂/kWh) es un valor de ejemplo.`}</Note>
-      <View style={{ height: 24 }} />
-    </Page>
+    </>
   );
 }
