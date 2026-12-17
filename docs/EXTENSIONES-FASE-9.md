@@ -22,7 +22,7 @@ Funciones nuevas aprobadas por el dueño del producto (17-12-2026) sobre la base
 | 10 | `feat/fase-10-velatacuses` | Renombre de changos a velatacuses | ✔ |
 | 11 | `feat/fase-11-servicios` | Categorías de servicios; sale paseo de mascotas | ✔ |
 | 12 | `feat/fase-12-ecoresidente` | Verde Toborochi con dos pestañas y EcoResidente | ✔ |
-| 13 | `feat/fase-13-velatacuses-juego-canal` | Guardianes del monte y La tele del velatacú | 10 |
+| 13 | `feat/fase-13-velatacuses-juego-canal` | Guardianes del monte y La tele del velatacú | ✔ |
 | 14 | `feat/fase-14-mascotas` | Módulo Mascotas (dueño) portado de KuraVet | 11 |
 | 15 | `feat/fase-15-navegacion` | Barra en dos filas con Cargar centrado | 9–14 |
 
@@ -85,8 +85,23 @@ Funciones nuevas aprobadas por el dueño del producto (17-12-2026) sobre la base
 **Pendiente:** factores reales (los actuales son de ejemplo; no son créditos de carbono).
 
 ## Fase 13 — Juego y canal
-**Hecho:** —
-**Pendiente:** todo
+**Hecho:**
+- `KidsContentKind` suma `PRINCIPIO` y `CANAL`; `KidsPrincipleAnswer` guarda cada situación resuelta, así los
+  puntos no se repiten (+10 por acierto, +20 al completar la estación, insignia «Guardián del monte» al
+  completar el sendero). La opción correcta no viaja a la app.
+- 7 estaciones de ejemplo (3 situaciones cada una) en `apps/api/src/modules/green/kids-principles.ts`; la API las
+  crea la primera vez que se abre el rincón (también en condominios ya desplegados).
+- Canal: el panel pega el enlace y la API guarda sólo proveedor e id (`youtube.com/watch?v=`, `youtu.be/`,
+  `/shorts/`, `vimeo.com/<n>`); listas, canales y otros sitios se rechazan. MP4 propio: sólo administración,
+  hasta 50 MB, servido por partes (`Range`, 206) pa’ AVPlayer/ExoPlayer.
+- App: tarjetas «Guardianes del monte» (`principios.tsx`, sendero de estaciones) y «La tele del velatacú»
+  (`canal.tsx`). `src/SafeVideoPlayer.tsx`: WebView sin toques con página propia (YouTube IFrame API desde
+  youtube-nocookie, Vimeo Player.js), controles de la app, capa propia al pausar/terminar, navegación
+  bloqueada y sin ventanas nuevas; MP4 con expo-video. En la exportación web se usa `SafeVideoPlayer.web.tsx`.
+- Panel: tipos «Estación» (editor de 3 a 5 situaciones, editable) y «Video del canal» (enlace o MP4, vista previa).
+
+**Pendiente:** reemplazar los 2 videos de ejemplo del seed por los del condominio; revisar los términos de la API
+de YouTube sobre controles propios antes de publicar. Requiere APK nueva (react-native-webview, expo-video).
 
 ## Fase 14 — Mascotas
 **Hecho:** —

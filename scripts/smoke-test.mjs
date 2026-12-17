@@ -308,9 +308,55 @@ async function main() {
   await fase4(A, R, admin, sa, toborochi.condominiumId, other.condominiumId, unitId);
   await fase9(A, R, toborochi.condominiumId, other.condominiumId, unitId, res.accessToken);
   await fase12(A, R, res.accessToken, toborochi.condominiumId);
+  await fase13(A, R, admin.accessToken, res.accessToken, toborochi.condominiumId);
 
   console.log(failures ? `\n${failures} verificación(es) fallaron` : '\nTodas las verificaciones pasaron');
   process.exit(failures ? 1 : 0);
+}
+
+/** Fase 13 (extensiones): Guardianes del monte y La tele del velatacú. */
+async function fase13(A, R, adminToken, resToken, tobId) {
+  console.log('\nGuardianes del monte y La tele del velatacú');
+  const h = (await R('GET', '/kids')).data;
+  const st = h.principles?.[0];
+  check('7 estaciones de principios', h.principles?.length === 7 && st.situaciones.length === 3, h.principles?.length);
+  check('la opción correcta no viaja a la app', !JSON.stringify(h.principles).includes('correcta') && !JSON.stringify(h.principles).includes('explica'));
+  check('canal con videos curados por edad', h.channel?.length >= 2 && h.channel.every((v) => ['youtube', 'vimeo', 'archivo'].includes(v.provider) && v.audience), h.channel);
+  const w = await R('POST', `/kids/principios/${st.id}/answer`, { situacion: 0, option: 0 });
+  check('respuesta incorrecta explica y no suma', w.status === 200 && w.data.correct === false && w.data.added === 0 && w.data.answer === 1 && !!w.data.explica, w.data);
+  const r0 = await R('POST', `/kids/principios/${st.id}/answer`, { situacion: 0, option: 1 });
+  check('acierto suma 10', r0.data.correct && r0.data.added === 10 && !r0.data.completed, r0.data);
+  check('la misma situación no repite puntos', (await R('POST', `/kids/principios/${st.id}/answer`, { situacion: 0, option: 1 })).data.added === 0);
+  await R('POST', `/kids/principios/${st.id}/answer`, { situacion: 1, option: 0 });
+  const r2 = await R('POST', `/kids/principios/${st.id}/answer`, { situacion: 2, option: 1 });
+  check('estación completa suma el bono', r2.data.completed === true && r2.data.added === 30, r2.data);
+  check('el avance queda guardado', (await R('GET', '/kids')).data.principles[0].done.length === 3);
+  check('situación inexistente → 400', (await R('POST', `/kids/principios/${st.id}/answer`, { situacion: 4, option: 0 })).status === 400);
+  check('sin velatacú registrado no juega → 403', (await A('POST', `/kids/principios/${st.id}/answer`, { situacion: 0, option: 1 })).status === 403);
+  // Canal: la API extrae y valida el id del video.
+  const yt = await A('POST', '/kids/content', { kind: 'CANAL', audience: 'changuito', title: 'Video de prueba', data: { url: 'https://youtu.be/abcDEF12_-x', duracionSeg: 90 } });
+  check('canal: enlace de YouTube normalizado', yt.status === 201 && yt.data.data.provider === 'youtube' && yt.data.data.videoId === 'abcDEF12_-x' && !yt.data.data.url, yt.data);
+  check('canal: listas de reproducción → 400', (await A('POST', '/kids/content', { kind: 'CANAL', audience: 'changuito', title: 'Lista', data: { url: 'https://www.youtube.com/playlist?list=PL1', duracionSeg: 90 } })).status === 400);
+  check('canal: otros sitios → 400', (await A('POST', '/kids/content', { kind: 'CANAL', audience: 'joven', title: 'Otro', data: { url: 'https://example.com/v.mp4', duracionSeg: 90 } })).status === 400);
+  check('residente no publica en el canal → 403', (await R('POST', '/kids/content', { kind: 'CANAL', audience: 'joven', title: 'Mío', data: { url: 'https://vimeo.com/76979871', duracionSeg: 60 } })).status === 403);
+  check('estación con 2 situaciones → 400', (await A('POST', '/kids/content', { kind: 'PRINCIPIO', title: 'Corta', data: { icon: 'leaf', color: '#18764a', intro: 'Hola', situaciones: [] } })).status === 400);
+  // MP4 propio: sólo administración; se sirve por partes.
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(200, 1)]);
+  const up = async (token) => {
+    const form = new FormData();
+    form.append('file', new Blob([mp4], { type: 'video/mp4' }), 'clip.mp4');
+    const r = await fetch(API + '/files', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'x-condominium-id': tobId }, body: form });
+    return { status: r.status, data: await r.json() };
+  };
+  check('residente no sube videos → 400', (await up(resToken)).status === 400);
+  const fv = await up(adminToken);
+  check('administración sube un MP4', fv.status === 201 && !!fv.data.id, fv.data);
+  const own = await A('POST', '/kids/content', { kind: 'CANAL', audience: 'joven', title: 'Nuestro video', data: { fileId: fv.data.id, duracionSeg: 30 } });
+  check('canal con MP4 propio', own.status === 201 && own.data.data.provider === 'archivo', own.data);
+  const ch = (await R('GET', '/kids')).data.channel.find((v) => v.id === own.data.id);
+  const part = await fetch(ch.fileUrl, { headers: { range: 'bytes=0-9' } });
+  check('el video se sirve por partes (206)', part.status === 206 && part.headers.get('content-range') === `bytes 0-9/${mp4.length}` && (await part.arrayBuffer()).byteLength === 10, part.status);
+  for (const c of [yt.data, own.data]) await A('PATCH', `/kids/content/${c.id}`, { active: false });
 }
 
 /** Fase 12 (extensiones): EcoResidente, registro de acciones, validación con foto, retos y ranking. */

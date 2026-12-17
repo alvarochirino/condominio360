@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AUDIENCE_LABEL, type KidsHome, type KidsMode } from '@condominio360/shared';
+import { AUDIENCE_LABEL, KIDS_CHANNEL_NAME, KIDS_GAME_NAME, type KidsHome, type KidsMode } from '@condominio360/shared';
 import { api } from '../../src/api';
 import { Note, Scene, WASTE, useChip } from '../../src/green';
 import { ConsentForm } from '../../src/kids';
@@ -126,6 +126,23 @@ export default function Velatacuses() {
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <GameCard bg="#18764a" icon="leaf" title="Memoria del monte" sub="Árboles y animales del oriente" onPress={() => router.push('/(resident)/mem')} />
           <GameCard bg="#b88300" icon="tree" title="Mi árbol adoptado" sub="Regalo, medilo y ganá puntos" onPress={() => router.push('/(resident)/verde')} />
+        </View>
+        {/* Fase 13 (extensión aprobada): juego de principios y canal de videos curados. */}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <GameCard
+            bg="#0b7a96"
+            icon="leaf"
+            title={KIDS_GAME_NAME}
+            sub={`${h.principles.length} estaciones · +10 por acierto`}
+            onPress={() => router.push('/(resident)/principios')}
+          />
+          <GameCard
+            bg="#5b3fa0"
+            icon="play"
+            title={KIDS_CHANNEL_NAME}
+            sub={`${h.channel.filter((v) => v.audience === m).length} videos elegidos pa’ vos`}
+            onPress={() => router.push('/(resident)/canal')}
+          />
         </View>
       </View>
 
