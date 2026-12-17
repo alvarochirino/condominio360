@@ -307,9 +307,53 @@ async function main() {
 
   await fase4(A, R, admin, sa, toborochi.condominiumId, other.condominiumId, unitId);
   await fase9(A, R, toborochi.condominiumId, other.condominiumId, unitId, res.accessToken);
+  await fase12(A, R, res.accessToken, toborochi.condominiumId);
 
   console.log(failures ? `\n${failures} verificación(es) fallaron` : '\nTodas las verificaciones pasaron');
   process.exit(failures ? 1 : 0);
+}
+
+/** Fase 12 (extensiones): EcoResidente, registro de acciones, validación con foto, retos y ranking. */
+async function fase12(A, R, resToken, tobId) {
+  console.log('\nEcoResidente');
+  const acts = (await R('GET', '/green/eco/actions')).data;
+  const bici = acts.find((a) => a.key === 'bici');
+  const inv = acts.find((a) => a.key === 'aire_inverter');
+  check('catálogo de acciones de ejemplo', acts.length >= 18 && bici && inv?.requiresProof, acts.length);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
+  const l = await R('POST', '/green/eco/logs', { actionId: bici.id, quantity: 10, date: today, note: 'al trabajo' });
+  check('registro manual validado con CO₂e y puntos', l.status === 201 && l.data.status === 'VALIDADO' && Math.abs(l.data.co2eKg - 1.7) < 0.01 && l.data.points === 5, l.data);
+  check('tope diario de la acción → 400', (await R('POST', '/green/eco/logs', { actionId: bici.id, quantity: 55, date: today })).status === 400);
+  check('fecha futura → 400', (await R('POST', '/green/eco/logs', { actionId: bici.id, quantity: 1, date: '2099-01-01' })).status === 400);
+  check('acción con respaldo sin foto → 400', (await R('POST', '/green/eco/logs', { actionId: inv.id, quantity: 1, date: today })).status === 400);
+  const ph = await uploadPng(resToken, tobId, 'aire.png');
+  const p = await R('POST', '/green/eco/logs', { actionId: inv.id, quantity: 1, date: today, photoFileId: ph.id });
+  check('con foto queda por validar', p.status === 201 && p.data.status === 'PENDIENTE' && p.data.points === 50 && !!p.data.photoUrl, p.data);
+  const pend = (await A('GET', '/green/eco/logs?all=true&status=PENDIENTE')).data;
+  check('administración ve las pendientes', pend.some((x) => x.id === p.data.id));
+  check('residente no valida → 403', (await R('POST', `/green/eco/logs/${p.data.id}/review`, { status: 'VALIDADO' })).status === 403);
+  const v = await A('POST', `/green/eco/logs/${p.data.id}/review`, { status: 'VALIDADO' });
+  check('validada suma puntos', v.status === 200 && v.data.status === 'VALIDADO' && v.data.points === 50, v.data);
+  const e = await R('PATCH', `/green/eco/logs/${l.data.id}`, { quantity: 8 });
+  check('corrige su registro en 48 h', e.status === 200 && e.data.points === 4, e.data);
+  check('borra su registro', (await R('DELETE', `/green/eco/logs/${l.data.id}`)).status === 204);
+  const mine = (await R('GET', '/green/eco/logs')).data;
+  check('historial sólo de su unidad e incluye SMART CHARGE', mine.every((x) => x.unitCode === mine[0].unitCode) && mine.some((x) => x.source === 'SMART_CHARGE'), mine.map((x) => [x.unitCode, x.source]));
+  await R('PUT', '/green/eco/ranking', { optIn: false });
+  let s = (await R('GET', '/green/eco/summary')).data;
+  check('resumen: impacto propio y retos', s.mine.points > 0 && s.mine.co2eKg > 0 && s.challenges.length >= 1 && s.rankingOptIn === false, s.mine);
+  check('ranking sin su unidad si no se sumó', !s.ranking.some((r) => r.mine));
+  await R('PUT', '/green/eco/ranking', { optIn: true });
+  s = (await R('GET', '/green/eco/summary')).data;
+  check('ranking voluntario con su unidad', s.ranking.some((r) => r.mine));
+  const g = (await R('GET', '/green')).data;
+  check('Verde suma el aporte de EcoResidente aparte', g.ecoKgYear > 0 && g.ecoParticipants >= 1, { kg: g.ecoKgYear, n: g.ecoParticipants });
+  const ch = await A('POST', '/green/eco/challenges', { title: 'Reto de prueba del smoke', target: 10, category: 'MOVILIDAD', startDate: today, endDate: today });
+  check('administración publica un reto', ch.status === 201 && ch.data.active, ch.data);
+  check('residente no crea retos → 403', (await R('POST', '/green/eco/challenges', { title: 'Nope nope', target: 1, category: 'AGUA', startDate: today, endDate: today })).status === 403);
+  const up = await A('PATCH', `/green/eco/actions/${bici.id}`, { co2eKgPerUnit: 0.2 });
+  check('factor configurable', up.status === 200 && up.data.co2eKgPerUnit === 0.2, up.data);
+  await A('PATCH', `/green/eco/actions/${bici.id}`, { co2eKgPerUnit: 0.17 });
 }
 
 /** Fase 9 (extensiones): paquetería con lista y foto privada; contactos de emergencia. */

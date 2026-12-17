@@ -21,6 +21,7 @@ import type { RequestContext } from '../../common/context';
 import { Ctx, RequireModule, Roles } from '../../common/decorators';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { EcoController, EcoService } from './eco.controller';
 
 const TZ = 'America/La_Paz';
 const dayLaPaz = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
@@ -221,6 +222,11 @@ export class GreenController {
         AND EXTRACT(YEAR FROM ("at" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ}) = ${year}
       GROUP BY 1`;
     const whByMonth = new Map(rows.map((r) => [Number(r.m), Number(r.wh)]));
+    // EcoResidente (fase 12): aporte del año, aparte de árboles y solar.
+    const eco = await this.prisma.ecoActionLog.findMany({
+      where: { condominiumId: ctx.condominiumId, status: 'VALIDADO', date: { startsWith: String(year) } },
+      select: { co2eKg: true, userId: true },
+    });
     const monthly = Array.from({ length: month - 1 }, (_, i) => ({
       month: i + 1,
       treesKg: Math.round(capture / 12),
@@ -231,6 +237,8 @@ export class GreenController {
       treeCount: adults.reduce((a, t) => a + t.count, 0),
       speciesCount: new Set(adults.map((t) => t.speciesId)).size,
       solarAvoidedKg: monthly.reduce((a, m) => a + m.solarKg, 0),
+      ecoKgYear: Math.round(eco.reduce((a, l) => a + l.co2eKg, 0) * 10) / 10,
+      ecoParticipants: new Set(eco.map((l) => l.userId)).size,
       emissionFactor: ef,
       year,
       byArea: [...byArea.entries()].map(([area, kg]) => ({ area, kg: Math.round(kg) })),
@@ -596,5 +604,5 @@ export class KidsController {
   }
 }
 
-@Module({ controllers: [GreenController, KidsController], providers: [GuardianPoints] })
+@Module({ controllers: [GreenController, KidsController, EcoController], providers: [GuardianPoints, EcoService], exports: [EcoService] })
 export class GreenModule {}

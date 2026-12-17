@@ -264,6 +264,8 @@ model Condominium {
   gatePhone           String?
   /// Fase 9: el guardia tiene que sacar foto del paquete al recibirlo (configurable).
   parcelPhotoRequired Boolean  @default(true)
+  /// Fase 12: km que rinde 1 kWh en un auto eléctrico (movilidad automática desde SMART CHARGE; de ejemplo).
+  ecoKmPerKwh         Float    @default(6)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -302,6 +304,9 @@ model Condominium {
   serviceCatalog      ServiceCatalog[]
   serviceRequests     ServiceRequest[]
   securityIncidents   SecurityIncident[]
+  ecoActions          EcoAction[]
+  ecoLogs             EcoActionLog[]
+  ecoChallenges       EcoChallenge[]
   notificationPrefs   NotificationPreference[]
   carbonFactors       CarbonFactor[]
   trees               Tree[]
@@ -359,6 +364,7 @@ model User {
   notificationPrefs   NotificationPreference[]
   serviceRequests     ServiceRequest[]
   securityIncidents   SecurityIncident[]
+  ecoLogs             EcoActionLog[]
   treeAdoptions       TreeAdoption[]
   treeCareLogs        TreeCareLog[]
   kidProfiles         KidProfile[]
@@ -409,17 +415,19 @@ model DeviceToken {
 // ============================================================
 
 model Unit {
-  id            String   @id @default(cuid())
-  condominiumId String
-  code          String
-  block         String?
-  floor         String?
-  areaM2        Float?
+  id              String   @id @default(cuid())
+  condominiumId   String
+  code            String
+  /// Fase 12: la unidad decide si aparece con su código en el ranking de EcoResidente.
+  ecoRankingOptIn Boolean  @default(false)
+  block           String?
+  floor           String?
+  areaM2          Float?
   /// Coeficiente de copropiedad (fracción del total, ej. 0.015152).
-  coefficient   Decimal  @default(0) @db.Decimal(9, 6)
-  parkingSpots  String[]
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  coefficient     Decimal  @default(0) @db.Decimal(9, 6)
+  parkingSpots    String[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   condominium         Condominium          @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
   residents           UnitResident[]
@@ -436,6 +444,7 @@ model Unit {
   vehicles            Vehicle[]
   serviceRequests     ServiceRequest[]
   securityIncidents   SecurityIncident[]
+  ecoLogs             EcoActionLog[]
 
   @@unique([condominiumId, code])
 }
@@ -1515,4 +1524,106 @@ model Badge {
   condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
 
   @@unique([condominiumId, name])
+}
+
+// ============================================================
+// Fase 12: EcoResidente (acciones sostenibles por residente)
+// ============================================================
+
+enum EcoCategory {
+  RESIDUOS
+  ENERGIA
+  EQUIPOS
+  AGUA
+  MOVILIDAD
+}
+
+enum EcoLogStatus {
+  VALIDADO
+  PENDIENTE
+  RECHAZADO
+}
+
+enum EcoLogSource {
+  MANUAL
+  SMART_CHARGE
+}
+
+/// Catálogo de acciones con factores por unidad (valores de ejemplo, configurables).
+model EcoAction {
+  id              String      @id @default(cuid())
+  condominiumId   String
+  category        EcoCategory
+  key             String
+  label           String
+  /// kg | kWh | equipo | litros | acción | día | km
+  unit            String
+  co2eKgPerUnit   Float
+  waterLPerUnit   Float       @default(0)
+  energyWhPerUnit Float       @default(0)
+  pointsPerUnit   Float
+  /// Tope de cantidad por residente y por día (null = sin tope).
+  maxPerDay       Float?
+  /// Acción de alto puntaje: pide foto y la valida administración.
+  requiresProof   Boolean     @default(false)
+  active          Boolean     @default(true)
+  sortOrder       Int         @default(0)
+  createdAt       DateTime    @default(now())
+
+  condominium Condominium    @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  logs        EcoActionLog[]
+  challenges  EcoChallenge[]
+
+  @@unique([condominiumId, key])
+}
+
+/// Registro de una acción; los totales se calculan al registrar (y al editar) con los factores vigentes.
+model EcoActionLog {
+  id              String       @id @default(cuid())
+  condominiumId   String
+  unitId          String
+  userId          String
+  actionId        String
+  quantity        Float
+  /// AAAA-MM-DD (hora de Bolivia)
+  date            String
+  note            String?
+  photoFileId     String?
+  status          EcoLogStatus @default(VALIDADO)
+  source          EcoLogSource @default(MANUAL)
+  reviewNote      String?
+  co2eKg          Float
+  waterL          Float        @default(0)
+  energyWh        Float        @default(0)
+  points          Int
+  chargeSessionId String?      @unique
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit        Unit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action      EcoAction   @relation(fields: [actionId], references: [id], onDelete: Cascade)
+
+  @@index([condominiumId, date])
+  @@index([userId, date])
+}
+
+/// Reto del mes con avance colectivo (por acción o por categoría).
+model EcoChallenge {
+  id            String       @id @default(cuid())
+  condominiumId String
+  title         String
+  actionId      String?
+  category      EcoCategory?
+  target        Float
+  startDate     String
+  endDate       String
+  active        Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  action      EcoAction?  @relation(fields: [actionId], references: [id], onDelete: SetNull)
+
+  @@index([condominiumId, endDate])
 }

@@ -23,6 +23,7 @@
 import { PrismaClient, type ModuleKey } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { prorate } from '../src/modules/finance/ledger';
+import { ECO_DEFAULT_ACTIONS, impact } from '../src/modules/green/eco';
 
 const prisma = new PrismaClient();
 const PASSWORD = 'Demo2026!';
@@ -413,6 +414,26 @@ async function main() {
         const e = await prisma.communityEvent.create({ data: { condominiumId: cid, kind, title, place, timeLabel, startsAt: at(off, timeLabel.slice(0, 5)), agendaItems: agendaItems ?? [] } });
         if (going) await prisma.eventAttendance.create({ data: { eventId: e.id, userId: residente.id } });
       }
+    }
+    // Fase 12: EcoResidente — catálogo de ejemplo, acciones de la casa de demostración y un reto del mes.
+    if ((await prisma.ecoAction.count({ where: { condominiumId: cid } })) === 0) {
+      await prisma.ecoAction.createMany({ data: ECO_DEFAULT_ACTIONS.map((a, i) => ({ ...a, condominiumId: cid, sortOrder: i })) });
+      const act = new Map((await prisma.ecoAction.findMany({ where: { condominiumId: cid } })).map((a) => [a.key, a]));
+      const logs: [string, number, number, string?][] = [
+        ['reciclables', 6, 0], ['bici', 8, 1], ['standby', 1, 2], ['reciclables', 4.5, 7], ['micro', 12, 8],
+        ['fuga', 1, 9, 'Goteaba la llave del lavaplatos'], ['compost', 3, 14], ['led', 6, 15], ['a_pie', 3, 21],
+      ];
+      for (const [key, quantity, daysAgo, note] of logs) {
+        const a = act.get(key)!;
+        await prisma.ecoActionLog.create({ data: { condominiumId: cid, unitId: c07.id, userId: residente.id, actionId: a.id, quantity, date: dayLP(-daysAgo), note, ...impact(a, quantity), createdAt: new Date(Date.now() - daysAgo * 86_400_000 - 3_600_000) } });
+      }
+      const inv = act.get('aire_inverter')!;
+      await prisma.ecoActionLog.create({ data: { condominiumId: cid, unitId: c07.id, userId: residente.id, actionId: inv.id, quantity: 1, date: dayLP(-1), note: 'Cambié el aire del dormitorio', status: 'PENDIENTE', ...impact(inv, 1) } });
+      await prisma.unit.update({ where: { id: c07.id }, data: { ecoRankingOptIn: true } });
+      const m = dayLP(0).slice(0, 7);
+      const last = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).toISOString().slice(0, 10);
+      await prisma.ecoChallenge.create({ data: { condominiumId: cid, title: 'Juntemos 200 kg de reciclables este mes', actionId: act.get('reciclables')!.id, target: 200, startDate: `${m}-01`, endDate: last } });
+      await prisma.ecoChallenge.create({ data: { condominiumId: cid, title: '50 viajes sostenibles en el mes', category: 'MOVILIDAD', target: 50, startDate: `${m}-01`, endDate: last } });
     }
     // Servicios pa’ tu casa (proveedores de ejemplo).
     if ((await prisma.serviceCatalog.count({ where: { condominiumId: cid } })) === 0) {

@@ -32,6 +32,7 @@ const CHANNEL_BY_SCREEN: Record<string, PushChannelId> = {
   velatacuses: 'comunidad',
   /** Avisos viejos (antes de la fase 10). */
   changos: 'comunidad',
+  eco: 'comunidad',
   announcements: 'comunidad',
 };
 
@@ -52,6 +53,7 @@ const RESIDENT_ROUTES: Record<string, string> = {
   agenda: '/(resident)/agenda',
   velatacuses: '/(resident)/velatacuses',
   changos: '/(resident)/velatacuses',
+  eco: '/(resident)/verde?tab=eco',
   security: '/(resident)/notifications',
   announcements: '/(resident)',
 };

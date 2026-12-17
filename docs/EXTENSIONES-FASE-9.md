@@ -18,10 +18,10 @@ Funciones nuevas aprobadas por el dueño del producto (17-12-2026) sobre la base
 
 | Fase | Rama | Contenido | Depende de |
 |---|---|---|---|
-| 9 | `feat/fase-9-paqueteria-llamadas` | Paquetería con opciones y foto; contactos de emergencia con tono simulado | — |
-| 10 | `feat/fase-10-velatacuses` | Renombre de changos a velatacuses | — |
-| 11 | `feat/fase-11-servicios` | Categorías de servicios; sale paseo de mascotas | — |
-| 12 | `feat/fase-12-ecoresidente` | Verde Toborochi con dos pestañas y EcoResidente | — |
+| 9 | `feat/fase-9-paqueteria-llamadas` | Paquetería con opciones y foto; contactos de emergencia con tono simulado | ✔ |
+| 10 | `feat/fase-10-velatacuses` | Renombre de changos a velatacuses | ✔ |
+| 11 | `feat/fase-11-servicios` | Categorías de servicios; sale paseo de mascotas | ✔ |
+| 12 | `feat/fase-12-ecoresidente` | Verde Toborochi con dos pestañas y EcoResidente | ✔ |
 | 13 | `feat/fase-13-velatacuses-juego-canal` | Guardianes del monte y La tele del velatacú | 10 |
 | 14 | `feat/fase-14-mascotas` | Módulo Mascotas (dueño) portado de KuraVet | 11 |
 | 15 | `feat/fase-15-navegacion` | Barra en dos filas con Cargar centrado | 9–14 |
@@ -69,8 +69,20 @@ Funciones nuevas aprobadas por el dueño del producto (17-12-2026) sobre la base
 **Pendiente:** proveedores y precios reales (los actuales son de ejemplo).
 
 ## Fase 12 — EcoResidente
-**Hecho:** —
-**Pendiente:** todo
+**Hecho:**
+- Modelos `EcoAction` (catálogo por condominio, factores CO₂e/agua/energía, puntos, tope diario, foto obligatoria),
+  `EcoActionLog` (impacto calculado al registrar, estado y origen) y `EcoChallenge`; `Unit.ecoRankingOptIn`.
+- 18 acciones de ejemplo en 5 categorías, creadas en forma diferida por la API (`ensureCatalog`).
+- Reglas: no se registran fechas futuras ni de más de 31 días; hay tope por día; el autor corrige o borra
+  durante 48 h; las acciones con foto quedan «Por validar» hasta que administración las revisa, con aviso push.
+- Cada carga SMART CHARGE completada suma una acción «Vehículo eléctrico» con los km que rinde
+  (`Condominium.ecoKmPerKwh`, por defecto 6).
+- App: Verde con dos pestañas «Verde Toborochi | EcoResidente» (`?tab=eco`): Mi impacto, racha semanal, retos,
+  ranking voluntario, impacto por categoría, historial y hoja «Registrá una acción».
+- Panel: Comunicación → EcoResidente (pendientes con foto, registros por unidad y mes, CSV, retos y catálogo editable).
+- Verde Toborochi muestra el aporte de EcoResidente aparte de árboles y solar.
+
+**Pendiente:** factores reales (los actuales son de ejemplo; no son créditos de carbono).
 
 ## Fase 13 — Juego y canal
 **Hecho:** —
