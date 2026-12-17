@@ -48,6 +48,8 @@ const config: ExpoConfig = {
     ['expo-image-picker', { photosPermission: 'Se usa para adjuntar comprobantes de pago y fotos.', cameraPermission: 'La cámara se usa para sacar foto de los paquetes que llegan a portería.' }],
     // Ícono de la barra de estado: silueta blanca (scripts/gen-notification-icon.mjs); color = verde del prototipo.
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#18764a' }],
+    // Videos propios del canal de los velatacuses (fase 13): sin reproducción en segundo plano ni PiP.
+    ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
   ],
   experiments: { typedRoutes: false },
   extra: {

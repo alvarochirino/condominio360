@@ -6,12 +6,14 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AUDIENCE_LABEL, type KidsContentRow, type KidsMode, type TreeSpecies } from '@condominio360/shared';
 import { api } from '../api';
-import { ErrorBox, useToast } from '../components/ui';
+import { ErrorBox, Modal, useToast } from '../components/ui';
+import { CanalForm, PrincipleEdit, PrincipleForm, VideoPreview } from './KidsExtras';
 
 /** Escenas disponibles de `vidScene` (app). */
 const SCENES = ['plaza', 'bici', 'pool', 'night', 'trash', 'curichi', 'drop', 'tap', 'tree', 'bat', 'curve', 'share', 'sun', 'dog', 'vote'];
 const AUD = AUDIENCE_LABEL;
-const KIND: Record<KidsContentRow['kind'], string> = { VIDEO: 'Video', QUIZ: 'Pregunta', NORMA: 'Norma' };
+const KIND: Record<KidsContentRow['kind'], string> = { VIDEO: 'Video', QUIZ: 'Pregunta', NORMA: 'Norma', PRINCIPIO: 'Estación (Guardianes del monte)', CANAL: 'Video del canal (La tele del velatacú)' };
+const KIND_SHORT: Record<KidsContentRow['kind'], string> = { VIDEO: 'Video', QUIZ: 'Pregunta', NORMA: 'Norma', PRINCIPIO: 'Estación', CANAL: 'Canal' };
 
 /** Verde Toborochi: factores de captura por especie (de ejemplo, configurables) y árboles del condominio. */
 export function GreenPanel() {
@@ -146,6 +148,9 @@ export function KidsContentPanel() {
     },
   });
   const toggle = useMutation({ mutationFn: (c: KidsContentRow) => api.kids.updateContent(c.id, { active: !c.active }), onSuccess: () => qc.invalidateQueries({ queryKey: ['kids'] }) });
+  const [edit, setEdit] = useState<KidsContentRow | null>(null);
+  const [view, setView] = useState<KidsContentRow | null>(null);
+  const extra = f.kind === 'PRINCIPIO' || f.kind === 'CANAL';
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     create.mutate();
@@ -154,12 +159,17 @@ export function KidsContentPanel() {
     <div className="grid2e" style={{ marginTop: 16 }}>
       <section className="panel">
         <div className="ph"><h2>Rincón de los velatacuses · contenido</h2></div>
-        <form className="form" onSubmit={onSubmit}>
+        <div className="form" style={{ marginBottom: extra ? 12 : 0 }}>
           <label>Tipo
             <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as KidsContentRow['kind'] })}>
               {Object.entries(KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </label>
+        </div>
+        {f.kind === 'PRINCIPIO' && <PrincipleForm />}
+        {f.kind === 'CANAL' && <CanalForm />}
+        {!extra && (
+        <form className="form" onSubmit={onSubmit}>
           {f.kind !== 'NORMA' && (
             <label>Edad
               <select value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value as KidsMode })}>
@@ -196,6 +206,7 @@ export function KidsContentPanel() {
           <ErrorBox error={create.error} />
           <button className="btn pri" disabled={create.isPending}>Publicar</button>
         </form>
+        )}
       </section>
       <section className="panel">
         <div className="ph"><h2>Publicado</h2></div>
@@ -205,16 +216,26 @@ export function KidsContentPanel() {
             <tbody>
               {list.data?.map((c) => (
                 <tr key={c.id} style={{ opacity: c.active ? 1 : 0.5 }}>
-                  <td><span className="chip">{KIND[c.kind]}</span></td>
+                  <td><span className="chip">{KIND_SHORT[c.kind]}</span></td>
                   <td>{c.audience ? AUD[c.audience] : 'Todos'}</td>
                   <td>{c.title}</td>
-                  <td><button className="btn sm" onClick={() => toggle.mutate(c)}>{c.active ? 'Ocultar' : 'Mostrar'}</button></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {c.kind === 'PRINCIPIO' && <><button className="btn sm" onClick={() => setEdit(c)}>Editar</button>{' '}</>}
+                    {c.kind === 'CANAL' && c.data.provider !== 'archivo' && <><button className="btn sm" onClick={() => setView(c)}>Ver</button>{' '}</>}
+                    <button className="btn sm" onClick={() => toggle.mutate(c)}>{c.active ? 'Ocultar' : 'Mostrar'}</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
+      {edit && <PrincipleEdit row={edit} onClose={() => setEdit(null)} />}
+      {view && (
+        <Modal title={view.title} sub={view.audience ? AUD[view.audience] : undefined} onClose={() => setView(null)}>
+          <VideoPreview provider={String(view.data.provider)} videoId={String(view.data.videoId ?? '')} />
+        </Modal>
+      )}
     </div>
   );
 }

@@ -369,6 +369,7 @@ model User {
   treeCareLogs        TreeCareLog[]
   kidProfiles         KidProfile[]
   kidsProgress        KidsProgress[]
+  kidsAnswers         KidsPrincipleAnswer[]
 }
 
 model Membership {
@@ -1479,6 +1480,25 @@ enum KidsContentKind {
   VIDEO
   QUIZ
   NORMA
+  /// Estación de «Guardianes del monte» (fase 13).
+  PRINCIPIO
+  /// Video curado de «La tele del velatacú» (fase 13).
+  CANAL
+}
+
+/// Situación de una estación respondida bien (fase 13): los puntos no se repiten.
+model KidsPrincipleAnswer {
+  userId        String
+  contentId     String
+  idx           Int
+  condominiumId String
+  createdAt     DateTime @default(now())
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content KidsContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, contentId, idx])
+  @@index([condominiumId])
 }
 
 model KidsContent {
@@ -1494,7 +1514,8 @@ model KidsContent {
   active        Boolean         @default(true)
   createdAt     DateTime        @default(now())
 
-  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  condominium Condominium           @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  answers     KidsPrincipleAnswer[]
 
   @@index([condominiumId, kind, audience])
 }

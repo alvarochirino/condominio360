@@ -24,6 +24,7 @@ import { PrismaClient, type ModuleKey } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { prorate } from '../src/modules/finance/ledger';
 import { ECO_DEFAULT_ACTIONS, impact } from '../src/modules/green/eco';
+import { DEFAULT_PRINCIPLES } from '../src/modules/green/kids-principles';
 
 const prisma = new PrismaClient();
 const PASSWORD = 'Demo2026!';
@@ -543,6 +544,11 @@ async function main() {
         ...VIDEOS.map(([title, audience, scenes], position) => ({ condominiumId: cid, kind: 'VIDEO' as const, audience, title, data: { min: '1 min', scenes }, position })),
         ...QUIZ.map(([audience, title, options, answer, explain], position) => ({ condominiumId: cid, kind: 'QUIZ' as const, audience, title, data: { options, answer, explain }, position })),
         ...RULES.map(([title, scene], position) => ({ condominiumId: cid, kind: 'NORMA' as const, title, data: { scene }, position })),
+        // Fase 13: estaciones de «Guardianes del monte» y 2 videos de ejemplo de «La tele del velatacú»
+        // (videos de demostración de los proveedores; administración los reemplaza por los suyos).
+        ...DEFAULT_PRINCIPLES.map((p, position) => ({ condominiumId: cid, kind: 'PRINCIPIO' as const, title: p.title, data: JSON.parse(JSON.stringify(p.data)) as object, position })),
+        { condominiumId: cid, kind: 'CANAL' as const, audience: 'changuito', title: 'Video de ejemplo · reemplazalo desde el panel', data: { provider: 'youtube', videoId: 'M7lc1UVf-VE', duracionSeg: 120 }, position: 0 },
+        { condominiumId: cid, kind: 'CANAL' as const, audience: 'joven', title: 'Video de ejemplo · reemplazalo desde el panel', data: { provider: 'vimeo', videoId: '76979871', duracionSeg: 62 }, position: 0 },
       ],
     });
     // Producción solar de los meses completos del año (MWh, prototipo SOLAR) como lecturas agregadas mensuales.

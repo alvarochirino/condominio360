@@ -990,6 +990,44 @@ export interface KidsHome {
   videos: KidsVideo[];
   quiz: KidsQuizItem[];
   rules: KidsRule[];
+  /** Fase 13: estaciones de «Guardianes del monte» (sin la respuesta correcta). */
+  principles: KidsPrinciple[];
+  /** Fase 13: videos curados de «La tele del velatacú». */
+  channel: KidsChannelVideo[];
+}
+
+// ---------- Fase 13: Guardianes del monte y La tele del velatacú ----------
+export const KIDS_GAME_NAME = 'Guardianes del monte';
+export const KIDS_CHANNEL_NAME = 'La tele del velatacú';
+
+export interface KidsPrinciple {
+  id: string;
+  title: string;
+  icon: string;
+  color: string;
+  intro: string;
+  situaciones: { texto: string; escena: string | null; opciones: string[] }[];
+  /** Índices de las situaciones ya respondidas bien. */
+  done: number[];
+}
+export interface PrincipleAnswerResult extends PointsResult {
+  correct: boolean;
+  answer: number;
+  explica: string;
+  /** true cuando esta respuesta completó la estación. */
+  completed: boolean;
+}
+export type VideoProvider = 'youtube' | 'vimeo' | 'archivo';
+export interface KidsChannelVideo {
+  id: string;
+  audience: KidsMode;
+  title: string;
+  provider: VideoProvider;
+  videoId: string | null;
+  /** URL del MP4 propio (provider archivo). */
+  fileUrl: string | null;
+  thumbUrl: string | null;
+  durationSec: number;
 }
 
 export interface PointsResult {
@@ -1007,7 +1045,7 @@ export interface QuizAnswerResult extends PointsResult {
 
 export interface KidsContentRow {
   id: string;
-  kind: 'VIDEO' | 'QUIZ' | 'NORMA';
+  kind: 'VIDEO' | 'QUIZ' | 'NORMA' | 'PRINCIPIO' | 'CANAL';
   audience: KidsMode | null;
   title: string;
   data: Record<string, unknown>;

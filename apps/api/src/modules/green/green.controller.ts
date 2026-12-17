@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { KidsContentKind, Prisma, TreeCareKind, TreeStage } from '@prisma/client';
 import { Type } from 'class-transformer';
@@ -10,6 +11,7 @@ import type {
   KidsHome,
   KidsMode,
   PointsResult,
+  PrincipleAnswerResult,
   QuizAnswerResult,
   TreeAdminRow,
   TreeCard,
@@ -20,6 +22,18 @@ import { AuditService } from '../../common/audit.service';
 import type { RequestContext } from '../../common/context';
 import { Ctx, RequireModule, Roles } from '../../common/decorators';
 import { PrismaService } from '../../prisma/prisma.service';
+import { signedFileUrl } from '../files/file-sign';
+import {
+  type CanalData,
+  checkPrincipio,
+  DEFAULT_PRINCIPLES,
+  GUARDIAN_BADGE,
+  parseVideoUrl,
+  PRINCIPLE_POINTS,
+  type PrincipioData,
+  STATION_BONUS,
+  videoThumb,
+} from './kids-principles';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EcoController, EcoService } from './eco.controller';
 
@@ -61,11 +75,12 @@ export class GuardianPoints {
   }
 
   /** Suma puntos y entrega las insignias alcanzadas (prototipo `addPts`). */
-  async award(ctx: RequestContext, points: number, why: string): Promise<PointsResult> {
+  async award(ctx: RequestContext, points: number, why: string, extraBadge?: string): Promise<PointsResult> {
     const cur = await this.progress(ctx);
     const total = cur.points + points;
     const catalog = await this.prisma.badge.findMany({ where: { condominiumId: ctx.condominiumId }, orderBy: { minPoints: 'asc' } });
     const newBadges = catalog.filter((b) => total >= b.minPoints && !cur.badges.includes(b.name)).map((b) => b.name);
+    if (extraBadge && !cur.badges.includes(extraBadge) && !newBadges.includes(extraBadge)) newBadges.push(extraBadge);
     await this.prisma.kidsProgress.update({
       where: { userId_condominiumId: { userId: ctx.userId, condominiumId: ctx.condominiumId } },
       data: { points: total, badges: [...cur.badges, ...newBadges] },
@@ -419,6 +434,10 @@ class ModeDto {
 class AnswerDto {
   @Type(() => Number) @IsInt() @Min(0) @Max(5) option: number;
 }
+class PrincipleAnswerDto {
+  @Type(() => Number) @IsInt() @Min(0) @Max(4) situacion: number;
+  @Type(() => Number) @IsInt() @Min(0) @Max(3) option: number;
+}
 class AwardDto {
   @IsIn(['video', 'waste', 'mem']) reason: 'video' | 'waste' | 'mem';
   @IsOptional() @IsString() @MaxLength(60) ref?: string;
@@ -448,7 +467,15 @@ const AWARD: Record<AwardDto['reason'], [number, string]> = {
 /** Valida la forma de `data` según el tipo (lo que la app necesita para mostrarlo). */
 export function checkContent(kind: KidsContentKind, audience: string | null | undefined, data: Record<string, unknown>) {
   const str = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
-  if (kind !== 'NORMA' && !audience) throw new BadRequestException('Elegí la edad: velatacusitos o grandes');
+  // Normas y estaciones de principios son para ambas edades.
+  if (kind !== 'NORMA' && kind !== 'PRINCIPIO' && !audience) throw new BadRequestException('Elegí la edad: velatacusitos o grandes');
+  if (kind === 'PRINCIPIO') checkPrincipio(data);
+  if (kind === 'CANAL') {
+    if (!['youtube', 'vimeo', 'archivo'].includes(String(data.provider))) throw new BadRequestException('Video inválido');
+    if (data.provider === 'archivo' ? !str(data.fileId) : !str(data.videoId)) throw new BadRequestException('Video inválido');
+    const d = data.duracionSeg;
+    if (typeof d !== 'number' || !Number.isInteger(d) || d < 10 || d > 3600) throw new BadRequestException('Indicá la duración en segundos (10 a 3600)');
+  }
   if (kind === 'VIDEO') {
     const sc = data.scenes;
     if (!Array.isArray(sc) || sc.length < 1 || sc.length > 10 || !sc.every((s) => Array.isArray(s) && s.length === 2 && str(s[0]) && str(s[1])))
@@ -483,7 +510,44 @@ export class KidsController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly points: GuardianPoints,
+    private readonly cfg: ConfigService,
   ) {}
+
+  /** Crea las 7 estaciones de ejemplo la primera vez (los condominios existentes no tienen seed nuevo). */
+  private async ensurePrinciples(condominiumId: string) {
+    if (await this.prisma.kidsContent.count({ where: { condominiumId, kind: 'PRINCIPIO' } })) return;
+    await this.prisma.kidsContent.createMany({
+      data: DEFAULT_PRINCIPLES.map((p, i) => ({ condominiumId, kind: 'PRINCIPIO' as const, audience: null, title: p.title, data: p.data as unknown as Prisma.InputJsonValue, position: i })),
+    });
+  }
+
+  private fileUrl(id: string) {
+    return signedFileUrl(this.cfg.get<string>('publicUrl') ?? '', this.cfg.get<string>('jwt.accessSecret') ?? '', id);
+  }
+
+  /**
+   * Normaliza el video del canal: el panel manda la URL (YouTube/Vimeo) o un MP4 propio del condominio;
+   * la API guarda sólo el proveedor y el id, así la app nunca abre otra cosa.
+   */
+  private async canalData(ctx: RequestContext, raw: Record<string, unknown>): Promise<CanalData> {
+    const duracionSeg = Number(raw.duracionSeg);
+    let out: CanalData;
+    if (typeof raw.fileId === 'string' && raw.fileId) {
+      const f = await this.prisma.fileObject.findFirst({ where: { id: raw.fileId, condominiumId: ctx.condominiumId } });
+      if (!f || f.mimeType !== 'video/mp4') throw new BadRequestException('Subí un video MP4 del condominio');
+      out = { provider: 'archivo', fileId: f.id, duracionSeg };
+    } else if (typeof raw.url === 'string') {
+      out = { ...parseVideoUrl(raw.url), duracionSeg };
+    } else if (raw.provider === 'youtube' || raw.provider === 'vimeo') {
+      out = { ...parseVideoUrl(raw.provider === 'youtube' ? `https://youtu.be/${String(raw.videoId)}` : `https://vimeo.com/${String(raw.videoId)}`), duracionSeg };
+    } else throw new BadRequestException('Pegá el enlace del video o subí un MP4');
+    if (typeof raw.miniaturaFileId === 'string' && raw.miniaturaFileId) {
+      const m = await this.prisma.fileObject.findFirst({ where: { id: raw.miniaturaFileId, condominiumId: ctx.condominiumId } });
+      if (!m || !m.mimeType.startsWith('image/')) throw new BadRequestException('Miniatura inválida');
+      out.miniaturaFileId = m.id;
+    }
+    return out;
+  }
 
   @Get('profiles')
   async profiles(@Ctx() ctx: RequestContext): Promise<KidProfile[]> {
@@ -514,11 +578,13 @@ export class KidsController {
   @Get()
   async home(@Ctx() ctx: RequestContext): Promise<KidsHome> {
     await this.points.assertConsent(ctx);
-    const [p, kids, content, badges] = await Promise.all([
+    await this.ensurePrinciples(ctx.condominiumId);
+    const [p, kids, content, badges, answers] = await Promise.all([
       this.points.progress(ctx),
       this.points.consentedKids(ctx),
       this.prisma.kidsContent.findMany({ where: { condominiumId: ctx.condominiumId, active: true }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] }),
       this.prisma.badge.findMany({ where: { condominiumId: ctx.condominiumId }, orderBy: { minPoints: 'asc' } }),
+      this.prisma.kidsPrincipleAnswer.findMany({ where: { userId: ctx.userId, condominiumId: ctx.condominiumId }, select: { contentId: true, idx: true } }),
     ]);
     const d = (c: (typeof content)[number]) => (c.data ?? {}) as Record<string, any>;
     return {
@@ -533,6 +599,36 @@ export class KidsController {
       // La respuesta correcta no viaja a la app: se valida en el servidor.
       quiz: content.filter((c) => c.kind === 'QUIZ').map((c) => ({ id: c.id, audience: c.audience as KidsMode, question: c.title, options: (d(c).options ?? []) as string[] })),
       rules: content.filter((c) => c.kind === 'NORMA').map((c) => ({ id: c.id, title: c.title, scene: String(d(c).scene ?? '') })),
+      // Igual que el quiz: la opción correcta y la explicación se piden al responder.
+      principles: content
+        .filter((c) => c.kind === 'PRINCIPIO')
+        .map((c) => {
+          const x = d(c) as PrincipioData;
+          return {
+            id: c.id,
+            title: c.title,
+            icon: x.icon,
+            color: x.color,
+            intro: x.intro,
+            situaciones: x.situaciones.map((s) => ({ texto: s.texto, escena: s.escena ?? null, opciones: s.opciones })),
+            done: answers.filter((a) => a.contentId === c.id).map((a) => a.idx).sort(),
+          };
+        }),
+      channel: content
+        .filter((c) => c.kind === 'CANAL')
+        .map((c) => {
+          const x = d(c) as CanalData;
+          return {
+            id: c.id,
+            audience: c.audience as KidsMode,
+            title: c.title,
+            provider: x.provider,
+            videoId: x.videoId ?? null,
+            fileUrl: x.provider === 'archivo' && x.fileId ? this.fileUrl(x.fileId) : null,
+            thumbUrl: x.miniaturaFileId ? this.fileUrl(x.miniaturaFileId) : videoThumb(x),
+            durationSec: x.duracionSeg,
+          };
+        }),
     };
   }
 
@@ -557,6 +653,40 @@ export class KidsController {
     return { ...res, correct, answer: data.answer, explain: data.explain };
   }
 
+  /** Responde una situación de «Guardianes del monte». Los puntos no se repiten por la misma situación. */
+  @Post('principios/:id/answer')
+  @HttpCode(200)
+  async answerPrinciple(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() dto: PrincipleAnswerDto): Promise<PrincipleAnswerResult> {
+    await this.points.assertConsent(ctx);
+    const c = await this.prisma.kidsContent.findFirst({ where: { id, condominiumId: ctx.condominiumId, kind: 'PRINCIPIO', active: true } });
+    if (!c) throw new NotFoundException('Estación no encontrada');
+    const data = c.data as unknown as PrincipioData;
+    const s = data.situaciones[dto.situacion];
+    if (!s) throw new BadRequestException('Situación inválida');
+    if (dto.option >= s.opciones.length) throw new BadRequestException('Opción inválida');
+    const correct = dto.option === s.correcta;
+    const base = { correct, answer: s.correcta, explica: s.explica };
+    const none = async () => ({ ...base, points: (await this.points.progress(ctx)).points, added: 0, why: '', newBadges: [], completed: false });
+    if (!correct) return none();
+    // createMany + skipDuplicates evita sumar dos veces aunque lleguen dos toques seguidos.
+    const ins = await this.prisma.kidsPrincipleAnswer.createMany({
+      data: [{ userId: ctx.userId, contentId: c.id, idx: dto.situacion, condominiumId: ctx.condominiumId }],
+      skipDuplicates: true,
+    });
+    if (!ins.count) return none();
+    const doneHere = await this.prisma.kidsPrincipleAnswer.count({ where: { userId: ctx.userId, contentId: c.id } });
+    const completed = doneHere >= data.situaciones.length;
+    let badge: string | undefined;
+    if (completed) {
+      const stations = await this.prisma.kidsContent.findMany({ where: { condominiumId: ctx.condominiumId, kind: 'PRINCIPIO', active: true }, select: { id: true, data: true } });
+      const counts = await this.prisma.kidsPrincipleAnswer.groupBy({ by: ['contentId'], where: { userId: ctx.userId, condominiumId: ctx.condominiumId }, _count: true });
+      const all = stations.every((st) => (counts.find((k) => k.contentId === st.id)?._count ?? 0) >= (st.data as unknown as PrincipioData).situaciones.length);
+      if (all) badge = GUARDIAN_BADGE;
+    }
+    const r = await this.points.award(ctx, PRINCIPLE_POINTS + (completed ? STATION_BONUS : 0), completed ? 'estación completa' : 'respuesta correcta', badge);
+    return { ...base, ...r, completed };
+  }
+
   @Post('award')
   async award(@Ctx() ctx: RequestContext, @Body() dto: AwardDto): Promise<PointsResult> {
     await this.points.assertConsent(ctx);
@@ -573,6 +703,7 @@ export class KidsController {
   @Get('content')
   @Roles('ORG_ADMIN', 'ADMINISTRADOR')
   async content(@Ctx() ctx: RequestContext): Promise<KidsContentRow[]> {
+    await this.ensurePrinciples(ctx.condominiumId);
     const c = await this.prisma.kidsContent.findMany({ where: { condominiumId: ctx.condominiumId }, orderBy: [{ kind: 'asc' }, { position: 'asc' }, { createdAt: 'asc' }] });
     return c.map(toContent);
   }
@@ -580,6 +711,8 @@ export class KidsController {
   @Post('content')
   @Roles('ORG_ADMIN', 'ADMINISTRADOR')
   async createContent(@Ctx() ctx: RequestContext, @Body() dto: ContentDto): Promise<KidsContentRow> {
+    if (dto.kind === 'CANAL') dto.data = { ...(await this.canalData(ctx, dto.data)) };
+    if (dto.kind === 'PRINCIPIO') dto.audience = null;
     checkContent(dto.kind, dto.audience, dto.data);
     const c = await this.prisma.kidsContent.create({
       data: { condominiumId: ctx.condominiumId, kind: dto.kind, audience: dto.audience ?? null, title: dto.title, data: dto.data as Prisma.InputJsonValue, position: dto.position ?? 0 },
@@ -593,7 +726,8 @@ export class KidsController {
   async updateContent(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() dto: ContentPatchDto): Promise<KidsContentRow> {
     const c = await this.prisma.kidsContent.findFirst({ where: { id, condominiumId: ctx.condominiumId } });
     if (!c) throw new NotFoundException('Contenido no encontrado');
-    const audience = dto.audience !== undefined ? dto.audience : c.audience;
+    const audience = c.kind === 'PRINCIPIO' ? null : dto.audience !== undefined ? dto.audience : c.audience;
+    if (c.kind === 'CANAL' && dto.data) dto.data = { ...(await this.canalData(ctx, dto.data)) };
     if (dto.data || dto.audience !== undefined) checkContent(c.kind, audience, dto.data ?? (c.data as Record<string, unknown>));
     const u = await this.prisma.kidsContent.update({
       where: { id },
