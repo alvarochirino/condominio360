@@ -112,6 +112,54 @@ export function auditText(action: string, entity: string, data: Data): string {
       return `EcoResidente: reto editado: ${d.title ?? ''}`;
     case 'ECO_RANKING_OPT':
       return d.optIn ? 'EcoResidente: la unidad aparece en el ranking' : 'EcoResidente: la unidad sale del ranking';
+    case 'PET_CREATED':
+      return `Mascota registrada: ${d.name ?? ''}`;
+    case 'PET_UPDATED':
+      return 'Ficha de mascota actualizada';
+    case 'PET_DEACTIVATED':
+      return 'Mascota dada de baja';
+    case 'PET_PHOTO_UPDATED':
+      return 'Foto de mascota actualizada';
+    case 'PET_VACCINATION_ADDED':
+      return `Vacuna cargada: ${d.vaccine ?? ''}`;
+    case 'PET_VACCINATION_DELETED':
+      return 'Vacuna borrada del carnet';
+    case 'PET_TREATMENT_ADDED':
+      return `Tratamiento cargado (${d.doses ?? ''} dosis)`;
+    case 'PET_TREATMENT_CLOSED':
+      return 'Tratamiento cerrado';
+    case 'PET_DOSE_TAKEN':
+      return 'Dosis marcada como dada';
+    case 'PET_BOOKING_CREATED':
+      return `Reserva pa’ mascota${d.nights ? ` (${d.nights} noches)` : ''}`;
+    case 'PET_BOOKING_CONFIRMADA':
+      return 'Reserva de mascota confirmada';
+    case 'PET_BOOKING_EN_CURSO':
+      return 'Reserva de mascota en curso';
+    case 'PET_BOOKING_FINALIZADA':
+      return 'Reserva de mascota finalizada';
+    case 'PET_BOOKING_CANCELADA':
+      return 'Reserva de mascota cancelada';
+    case 'PET_BOOKING_RATED':
+      return `Reserva de mascota calificada con ${d.rating ?? ''}`;
+    case 'PET_BOOKING_UPDATED':
+      return 'Reserva de mascota actualizada';
+    case 'PET_SERVICE_CREATED':
+      return `Servicio pa’ mascotas: ${d.name ?? ''}`;
+    case 'PET_SERVICE_UPDATED':
+      return 'Servicio pa’ mascotas editado';
+    case 'PET_TIP_CREATED':
+      return `Consejo pa’ mascotas: ${d.title ?? ''}`;
+    case 'PET_TIP_UPDATED':
+      return 'Consejo pa’ mascotas editado';
+    case 'PET_VET_CREATED':
+      return `Veterinaria agregada: ${d.name ?? ''}`;
+    case 'PET_VET_UPDATED':
+      return 'Veterinaria editada';
+    case 'PET_VET_DELETED':
+      return `Veterinaria quitada: ${d.name ?? ''}`;
+    case 'PET_RULES_UPDATED':
+      return 'Normas de mascotas actualizadas';
     case 'SERVICE_URGENT':
       return `Asistencia inmediata pedida: ${d.service ?? ''}`.trim();
     case 'PARCEL_OPTION_CREATED':

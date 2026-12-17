@@ -25,6 +25,7 @@ import * as bcrypt from 'bcryptjs';
 import { prorate } from '../src/modules/finance/ledger';
 import { ECO_DEFAULT_ACTIONS, impact } from '../src/modules/green/eco';
 import { DEFAULT_PRINCIPLES } from '../src/modules/green/kids-principles';
+import { DEFAULT_SERVICES, DEFAULT_TIPS, DEFAULT_VETS, doseSchedule, lpInstant } from '../src/modules/pets/pets';
 
 const prisma = new PrismaClient();
 const PASSWORD = 'Demo2026!';
@@ -74,6 +75,7 @@ async function main() {
             { key: 'SMART_ENERGY', enabled: true },
             { key: 'FACILITY', enabled: true },
             { key: 'ANALYTICS', enabled: true },
+            { key: 'PETS', enabled: true },
           ],
         },
       },
@@ -436,6 +438,43 @@ async function main() {
       await prisma.ecoChallenge.create({ data: { condominiumId: cid, title: 'Juntemos 200 kg de reciclables este mes', actionId: act.get('reciclables')!.id, target: 200, startDate: `${m}-01`, endDate: last } });
       await prisma.ecoChallenge.create({ data: { condominiumId: cid, title: '50 viajes sostenibles en el mes', category: 'MOVILIDAD', target: 50, startDate: `${m}-01`, endDate: last } });
     }
+    // Fase 14 — Mascotas: catálogo de ejemplo, normas y 2 mascotas de la casa de demostración C-07.
+    if ((await prisma.petTip.count({ where: { condominiumId: cid } })) === 0) {
+      await prisma.petTip.createMany({ data: DEFAULT_TIPS.map((t) => ({ condominiumId: cid, ...t })) });
+      await prisma.petServiceItem.createMany({ data: DEFAULT_SERVICES.map((s, i) => ({ condominiumId: cid, ...s, sortOrder: i })) });
+      await prisma.vetContact.createMany({ data: DEFAULT_VETS.map((v, i) => ({ condominiumId: cid, ...v, sortOrder: i })) });
+      await prisma.condominium.update({
+        where: { id: cid },
+        data: { petRules: ['Perros siempre con correa en las áreas comunes', 'Levantá lo que deja tu mascota', 'Mascotas no entran a la piscina ni al parque infantil', 'Vacuna antirrábica al día (pedila en portería si hace falta)'] },
+      });
+      const toby = await prisma.pet.create({
+        data: { condominiumId: cid, unitId: c07.id, ownerUserId: residente.id, name: 'Toby', species: 'CANINO', breed: 'Mestizo', sex: 'MACHO', sterilized: true, birthDate: dayLP(-3 * 365), color: 'Caramelo', municipalRegistry: 'SCZ-MAS-0457' },
+      });
+      const mishi = await prisma.pet.create({
+        data: { condominiumId: cid, unitId: c07.id, ownerUserId: residente.id, name: 'Mishi', species: 'FELINO', breed: 'Común europeo', sex: 'HEMBRA', sterilized: false, birthDate: dayLP(-8 * 30), color: 'Gris atigrado' },
+      });
+      await prisma.petVaccination.createMany({
+        data: [
+          { condominiumId: cid, petId: toby.id, vaccine: 'Antirrábica', appliedAt: dayLP(-360), nextAt: dayLP(5), vetName: 'Veterinaria de ejemplo 24 h' },
+          { condominiumId: cid, petId: toby.id, vaccine: 'Séxtuple', appliedAt: dayLP(-200), nextAt: dayLP(165) },
+          { condominiumId: cid, petId: mishi.id, vaccine: 'Triple felina', appliedAt: dayLP(-400), nextAt: dayLP(-35) },
+        ],
+      });
+      const start = lpInstant(dayLP(-2), '08:00');
+      const due = doseSchedule(start, 12, 5);
+      await prisma.petTreatment.create({
+        data: {
+          condominiumId: cid,
+          petId: toby.id,
+          name: 'Antiparasitario',
+          dose: '1 comprimido',
+          everyHours: 12,
+          days: 5,
+          startAt: start,
+          doses: { createMany: { data: due.map((dueAt) => ({ dueAt, takenAt: dueAt.getTime() < Date.now() - 3 * 3_600_000 ? dueAt : null })) } },
+        },
+      });
+    }
     // Servicios pa’ tu casa (proveedores de ejemplo).
     if ((await prisma.serviceCatalog.count({ where: { condominiumId: cid } })) === 0) {
       const serv: [string, number, string, string, string, string?][] = [
@@ -783,7 +822,7 @@ async function main() {
 
   // ---------- Torre Cupesí y Urbanización Motacú (DEF T2 y T3 del prototipo admin) ----------
   // Misma organización: el perfil corporativo los compara en Indicadores y los administra en Plataforma.
-  const OTHER_MODULES = ['COMMUNITY', 'PAY', 'ACCESS', 'FACILITY', 'ANALYTICS'] as const;
+  const OTHER_MODULES = ['COMMUNITY', 'PAY', 'ACCESS', 'FACILITY', 'ANALYTICS', 'PETS'] as const;
   const seedTenant = async (o: {
     name: string;
     loc: string;

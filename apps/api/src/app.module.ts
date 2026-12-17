@@ -25,6 +25,7 @@ import { ParcelsModule } from './modules/parcels/parcels.controller';
 import { PlatformModule } from './modules/platform/platform.controller';
 import { ReservationsModule } from './modules/reservations/reservations.controller';
 import { SmartChargeModule } from './modules/smartcharge/smartcharge.module';
+import { PetsModule } from './modules/pets/pets.controller';
 import { UnitsModule } from './modules/units/units.module';
 import { UsersController } from './modules/users/users.controller';
 import { PrismaModule, PrismaService } from './prisma/prisma.service';
@@ -73,6 +74,7 @@ class HealthController {
     AnalyticsModule,
     PlatformModule,
     SmartChargeModule,
+    PetsModule,
   ],
   controllers: [HealthController, CondominiumsController, UsersController],
   providers: [

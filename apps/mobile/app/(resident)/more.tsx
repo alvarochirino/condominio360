@@ -40,6 +40,7 @@ export default function More() {
     ['/(resident)/verde', 'leaf', 'Verde Toborochi', 'Carbono capturado y adopción de árboles', hasModule('COMMUNITY')],
     ['/(resident)/velatacuses', 'kid', 'Rincón de los velatacuses', 'Videos, juegos y normas pa’ velatacuses', hasModule('COMMUNITY')],
     ['/(resident)/services', 'serv', 'Servicios pa’ tu casa', 'Lavandería, limpieza, jardinería y más', hasModule('COMMUNITY')],
+    ['/(resident)/mascotas', 'paw', 'Mascotas', 'Carnet de vacunas, paseos, baño y hospedaje', hasModule('PETS')],
     ['/(resident)/parcels', 'box', 'Paquetes y delivery', pend ? `${pend} en portería` : 'Sin pendientes', hasModule('ACCESS')],
     ['/(resident)/visits', 'visit', 'Visitas', 'Códigos QR temporales', hasModule('ACCESS')],
     ['/(resident)/cameras', 'cam', 'Cámaras', `${cams.data?.length ?? 5} cámaras de áreas comunes`, hasModule('ACCESS')],

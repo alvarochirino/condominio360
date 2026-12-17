@@ -29,6 +29,7 @@ export const ModuleKey = {
   ACCESS: 'ACCESS',
   FACILITY: 'FACILITY',
   ANALYTICS: 'ANALYTICS',
+  PETS: 'PETS',
 } as const;
 export type ModuleKey = (typeof ModuleKey)[keyof typeof ModuleKey];
 
@@ -41,6 +42,7 @@ export const ALL_MODULES: readonly { key: ModuleKey; label: string }[] = [
   { key: 'SMART_ENERGY', label: 'Energía' },
   { key: 'FACILITY', label: 'Mantenimiento' },
   { key: 'ANALYTICS', label: 'Indicadores' },
+  { key: 'PETS', label: 'Mascotas' },
 ];
 
 export const ResidentType = { OWNER: 'OWNER', TENANT: 'TENANT', FAMILY: 'FAMILY' } as const;

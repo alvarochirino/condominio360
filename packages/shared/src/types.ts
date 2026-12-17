@@ -1148,3 +1148,194 @@ export interface EcoLogInput {
   note?: string;
   photoFileId?: string;
 }
+
+// ---------- Fase 14: Mascotas (dominio del dueño portado de KuraVet, ADR 0004) ----------
+export type PetSpecies = 'CANINO' | 'FELINO' | 'AVE' | 'CONEJO' | 'OTRO';
+export const PET_SPECIES: readonly { key: PetSpecies; label: string }[] = [
+  { key: 'CANINO', label: 'Perro' },
+  { key: 'FELINO', label: 'Gato' },
+  { key: 'AVE', label: 'Ave' },
+  { key: 'CONEJO', label: 'Conejo' },
+  { key: 'OTRO', label: 'Otra' },
+];
+export type PetServiceKind = 'PASEO' | 'BANO_CORTE' | 'HOSPEDAJE' | 'TRANSPORTE';
+export const PET_SERVICE_KINDS: readonly { key: PetServiceKind; label: string; icon: string }[] = [
+  { key: 'PASEO', label: 'Paseo', icon: 'leaf' },
+  { key: 'BANO_CORTE', label: 'Baño y corte', icon: 'drop' },
+  { key: 'HOSPEDAJE', label: 'Hospedaje', icon: 'home' },
+  { key: 'TRANSPORTE', label: 'Transporte', icon: 'car' },
+];
+export type PetBookingStatus = 'SOLICITADA' | 'CONFIRMADA' | 'EN_CURSO' | 'FINALIZADA' | 'CANCELADA';
+export const PET_BOOKING_LABEL: Record<PetBookingStatus, string> = {
+  SOLICITADA: 'Solicitada',
+  CONFIRMADA: 'Confirmada',
+  EN_CURSO: 'En curso',
+  FINALIZADA: 'Finalizada',
+  CANCELADA: 'Cancelada',
+};
+export type PetBilling = 'EXPENSAS' | 'PAGO_AHORA';
+export type PetTipKind = 'ALIMENTACION' | 'CUIDADO' | 'RECREACION' | 'SALUD';
+export const PET_TIP_KINDS: Record<PetTipKind, string> = { ALIMENTACION: 'Alimentación', CUIDADO: 'Cuidado', RECREACION: 'Recreación', SALUD: 'Salud' };
+export type VaccineStatus = 'al_dia' | 'por_vencer' | 'vencida' | 'sin_refuerzo';
+export const VACCINE_STATUS_LABEL: Record<VaccineStatus, string> = { al_dia: 'Al día', por_vencer: 'Por vencer', vencida: 'Vencida', sin_refuerzo: 'Sin refuerzo' };
+
+/** Ficha básica: lo que ve portería (sin datos de salud). */
+export interface PetBasic {
+  id: string;
+  unitId: string;
+  unitCode: string;
+  name: string;
+  species: PetSpecies;
+  breed: string | null;
+  color: string | null;
+  photoUrl: string | null;
+}
+export interface Pet extends PetBasic {
+  sex: 'MACHO' | 'HEMBRA' | null;
+  sterilized: boolean | null;
+  birthDate: string | null;
+  microchip: string | null;
+  allergies: string | null;
+  municipalRegistry: string | null;
+  active: boolean;
+  ownerName: string;
+}
+export interface PetInput {
+  unitId?: string;
+  name: string;
+  species: PetSpecies;
+  breed?: string | null;
+  sex?: 'MACHO' | 'HEMBRA' | null;
+  sterilized?: boolean | null;
+  birthDate?: string | null;
+  microchip?: string | null;
+  allergies?: string | null;
+  color?: string | null;
+  municipalRegistry?: string | null;
+  photoFileId?: string | null;
+}
+export interface PetVaccination {
+  id: string;
+  vaccine: string;
+  appliedAt: string;
+  nextAt: string | null;
+  remindDaysBefore: number;
+  vetName: string | null;
+  proofUrl: string | null;
+  status: VaccineStatus;
+}
+export interface PetDose {
+  id: string;
+  dueAt: string;
+  takenAt: string | null;
+  /** Se marca desde 2 h antes de la hora prevista. */
+  canMark: boolean;
+}
+export interface PetTreatment {
+  id: string;
+  name: string;
+  dose: string;
+  everyHours: number;
+  startAt: string;
+  days: number;
+  notes: string | null;
+  closedAt: string | null;
+  taken: number;
+  total: number;
+  doses: PetDose[];
+}
+export interface PetServiceItem {
+  id: string;
+  kind: PetServiceKind;
+  name: string;
+  provider: string;
+  priceCents: number;
+  period: 'UNICO' | 'NOCHE';
+  description: string | null;
+  active: boolean;
+  sortOrder: number;
+}
+export interface PetBooking {
+  id: string;
+  petId: string;
+  petName: string;
+  unitId: string;
+  unitCode: string;
+  itemId: string;
+  itemName: string;
+  kind: PetServiceKind;
+  provider: string;
+  startAt: string;
+  endAt: string | null;
+  nights: number | null;
+  notes: string | null;
+  priceCents: number;
+  status: PetBookingStatus;
+  billing: PetBilling;
+  /** PAGO_AHORA: si el cargo ya se pagó. */
+  paid: boolean | null;
+  chargeId: string | null;
+  assignedTo: string | null;
+  report: string | null;
+  rating: number | null;
+  createdAt: string;
+}
+export interface PetBookingInput {
+  petId: string;
+  itemId: string;
+  /** AAAA-MM-DD */
+  date: string;
+  /** HH:MM (no aplica a hospedaje) */
+  time?: string;
+  /** Hospedaje: fecha de salida. */
+  endDate?: string;
+  notes?: string;
+  billing: PetBilling;
+}
+export interface PetCard {
+  pet: Pet;
+  vaccinations: PetVaccination[];
+  treatments: PetTreatment[];
+  bookings: PetBooking[];
+}
+export interface PetTip {
+  id: string;
+  kind: PetTipKind;
+  species: PetSpecies | null;
+  minMonths: number | null;
+  maxMonths: number | null;
+  title: string;
+  body: string;
+  active: boolean;
+  read: boolean;
+  helpful: boolean | null;
+  /** Nombres de tus mascotas a las que aplica. */
+  forPets: string[];
+}
+export interface VetContact {
+  id: string;
+  name: string;
+  phone: string;
+  address: string | null;
+  is24h: boolean;
+  sortOrder: number;
+}
+export interface PetTodayDose extends PetDose {
+  treatmentId: string;
+  treatmentName: string;
+  dose: string;
+  petId: string;
+  petName: string;
+}
+export interface PetsHome {
+  pets: Pet[];
+  todayDoses: PetTodayDose[];
+  vaccinesDue: number;
+  bookings: PetBooking[];
+  vets: VetContact[];
+  rules: string[];
+}
+export interface PetAdminRow extends Pet {
+  vaccinesOverdue: number;
+  vaccinesDue: number;
+}

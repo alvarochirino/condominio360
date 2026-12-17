@@ -309,9 +309,91 @@ async function main() {
   await fase9(A, R, toborochi.condominiumId, other.condominiumId, unitId, res.accessToken);
   await fase12(A, R, res.accessToken, toborochi.condominiumId);
   await fase13(A, R, admin.accessToken, res.accessToken, toborochi.condominiumId);
+  await fase14(A, R, res.accessToken, toborochi.condominiumId, other.condominiumId);
 
   console.log(failures ? `\n${failures} verificación(es) fallaron` : '\nTodas las verificaciones pasaron');
   process.exit(failures ? 1 : 0);
+}
+
+/** Fase 14 (extensiones): Mascotas, dominio del dueño portado de KuraVet. */
+async function fase14(A, R, resToken, tobId, motacuId) {
+  console.log('\nMascotas');
+  const V = (m, p, b) => call(vecTok, m, p, b, tobId);
+  const G = (m, p, b) => call(gTok, m, p, b, tobId);
+  const vecTok = (await login('vecino@toborochi.bo')).accessToken;
+  const gTok = (await login('guardia@toborochi.bo')).accessToken;
+  const h = (await R('GET', '/pets/home')).data;
+  const toby = h.pets?.find((p) => p.name === 'Toby');
+  check('mascotas de la casa de demostración', h.pets?.length === 2 && !!toby, h.pets?.map?.((p) => p.name));
+  check('vacunas vencidas o por vencer en el inicio', h.vaccinesDue === 2, h.vaccinesDue);
+  check('veterinarias 24 h primero y normas', h.vets?.[0]?.is24h === true && h.rules?.length === 4, h.vets);
+  check('6 servicios y 20 consejos de ejemplo', (await R('GET', '/pets/services')).data.length === 6 && (await A('GET', '/pets/admin/tips')).data.length === 20);
+  const card = (await R('GET', `/pets/${toby.id}/card`)).data;
+  check('carnet con estado de vacunas', card.vaccinations.some((v) => v.vaccine === 'Antirrábica' && v.status === 'por_vencer') && card.vaccinations.some((v) => v.status === 'al_dia'), card.vaccinations?.map?.((v) => [v.vaccine, v.status]));
+  // Aislamiento: otra unidad no ve la ficha; portería ve sólo lo básico.
+  check('otra unidad no ve la ficha → 404', (await V('GET', `/pets/${toby.id}/card`)).status === 404);
+  check('otra unidad no ve mascotas ajenas', !(await V('GET', '/pets')).data.some((p) => p.id === toby.id));
+  check('otra unidad no reserva pa’ mascota ajena → 404', (await V('POST', '/pets/bookings', { petId: toby.id, itemId: card.pet.id, date: '2099-01-01', billing: 'EXPENSAS' })).status === 404);
+  const gb = await G('GET', `/pets/basic?unitId=${toby.unitId}`);
+  check('portería ve nombre, especie, color y foto', gb.status === 200 && gb.data.length === 2 && gb.data[0].name && !('allergies' in gb.data[0]) && !('microchip' in gb.data[0]), gb.data);
+  check('portería no ve la ficha de salud → 404', (await G('GET', `/pets/${toby.id}/card`)).status === 404);
+  check('residente no usa la vista de portería → 403', (await R('GET', `/pets/basic?unitId=${toby.unitId}`)).status === 403);
+  check('sin membresía en otro condominio → 403', (await call(resToken, 'GET', '/pets/home', null, motacuId)).status === 403);
+  // Alta con foto privada.
+  const ph = await uploadPng(resToken, tobId, 'luna.png');
+  const luna = await R('POST', '/pets', { name: 'Luna', species: 'CONEJO', color: 'Blanca', birthDate: '2025-10-01', photoFileId: ph.id });
+  check('alta de mascota con foto', luna.status === 201 && !!luna.data.photoUrl && luna.data.photoUrl.includes('sig='), luna.data);
+  check('la foto queda privada', (await fetch(API + '/files/' + ph.id)).status === 404);
+  check('microchip repetido → 409', (await R('POST', '/pets', { name: 'Otra', species: 'OTRO', microchip: '123456789' })).status === 201 && (await R('POST', '/pets', { name: 'Otra2', species: 'OTRO', microchip: '123456789' })).status === 409);
+  check('vacuna con fecha futura → 400', (await R('POST', `/pets/${luna.data.id}/vaccinations`, { vaccine: 'Mixomatosis', appliedAt: '2099-01-01' })).status === 400);
+  const vac = await R('POST', `/pets/${luna.data.id}/vaccinations`, { vaccine: 'Mixomatosis', appliedAt: '2026-01-10', nextAt: '2026-01-20' });
+  check('vacuna vencida', vac.status === 201 && vac.data.status === 'vencida', vac.data);
+  // Tratamiento: las dosis las genera la API; se marcan desde 2 h antes.
+  const lp = new Date(Date.now() - 4 * 3_600_000);
+  const today = lp.toISOString().slice(0, 10);
+  const hh = String(lp.getUTCHours()).padStart(2, '0');
+  const tr = await R('POST', `/pets/${luna.data.id}/treatments`, { name: 'Antibiótico', dose: '0,5 ml', everyHours: 8, days: 3, startDate: today, startTime: `${hh}:00` });
+  check('tratamiento con 9 dosis generadas', tr.status === 201 && tr.data.total === 9, tr.data && tr.data.total);
+  check('primera dosis se marca', (await R('POST', `/pets/doses/${tr.data.doses[0].id}`)).status === 200);
+  check('la misma dosis dos veces → 409', (await R('POST', `/pets/doses/${tr.data.doses[0].id}`)).status === 409);
+  check('dosis de mañana todavía no → 400', (await R('POST', `/pets/doses/${tr.data.doses[5].id}`)).status === 400);
+  check('demasiadas dosis → 400', (await R('POST', `/pets/${luna.data.id}/treatments`, { name: 'X', dose: '1', everyHours: 4, days: 90, startDate: today, startTime: '08:00' })).status === 400);
+  // Reservas: el precio lo calcula la API.
+  const items = (await R('GET', '/pets/services')).data;
+  const hotel = items.find((i) => i.kind === 'HOSPEDAJE');
+  const paseo = items.find((i) => i.kind === 'PASEO');
+  const d1 = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const d4 = new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10);
+  const hb = await R('POST', '/pets/bookings', { petId: toby.id, itemId: hotel.id, date: d1, endDate: d4, billing: 'EXPENSAS', priceCents: 1 });
+  check('hospedaje: 3 noches × precio (calculado en la API)', hb.status === 400 || (hb.status === 201 && hb.data.priceCents === hotel.priceCents * 3), hb.data);
+  const hb2 = hb.status === 201 ? hb : await R('POST', '/pets/bookings', { petId: toby.id, itemId: hotel.id, date: d1, endDate: d4, billing: 'EXPENSAS' });
+  check('hospedaje reservado', hb2.status === 201 && hb2.data.priceCents === hotel.priceCents * 3 && hb2.data.nights === 3 && hb2.data.status === 'SOLICITADA', hb2.data);
+  check('hospedaje de más de 60 noches → 400', (await R('POST', '/pets/bookings', { petId: toby.id, itemId: hotel.id, date: d1, endDate: '2099-01-01', billing: 'EXPENSAS' })).status === 400);
+  check('residente no confirma → 403', (await R('PATCH', `/pets/bookings/${hb2.data.id}`, { status: 'CONFIRMADA' })).status === 403);
+  check('saltar de SOLICITADA a FINALIZADA → 409', (await A('PATCH', `/pets/bookings/${hb2.data.id}`, { status: 'FINALIZADA' })).status === 409);
+  for (const s of ['CONFIRMADA', 'EN_CURSO']) await A('PATCH', `/pets/bookings/${hb2.data.id}`, { status: s, assignedTo: 'Hotelito' });
+  check('en curso ya no se cancela → 409', (await R('POST', `/pets/bookings/${hb2.data.id}/cancel`)).status === 409);
+  const before = (await R('GET', '/finance/charges')).data.length;
+  const fin = await A('PATCH', `/pets/bookings/${hb2.data.id}`, { status: 'FINALIZADA', report: 'Comió bien y jugó en el patio.' });
+  const after = (await R('GET', '/finance/charges')).data;
+  check('al finalizar va a la cuenta de la unidad', fin.status === 200 && !!fin.data.chargeId && after.length === before + 1 && after.some((c) => c.amountCents === hotel.priceCents * 3 && c.type === 'SERVICIO'), { st: fin.status, before, after: after.length });
+  check('califica el servicio terminado', (await R('POST', `/pets/bookings/${hb2.data.id}/rate`, { rating: 5 })).data.rating === 5);
+  // Pagar ahora: el cargo se crea al reservar y se anula si cancela antes de pagar.
+  const pb = await R('POST', '/pets/bookings', { petId: toby.id, itemId: paseo.id, date: d1, time: '09:00', billing: 'PAGO_AHORA' });
+  check('pago ahora crea el cargo y queda solicitada', pb.status === 201 && !!pb.data.chargeId && pb.data.paid === false && pb.data.status === 'SOLICITADA', pb.data);
+  const cn = await R('POST', `/pets/bookings/${pb.data.id}/cancel`);
+  const voided = (await R('GET', '/finance/charges')).data.every((c) => c.id !== pb.data.chargeId || c.status === 'VOID');
+  check('cancelar antes de pagar anula el cargo', cn.status === 200 && cn.data.status === 'CANCELADA' && voided);
+  // Consejos y administración.
+  const tips = (await R('GET', '/pets/tips')).data;
+  check('consejos según especie y edad', tips.length > 0 && tips.every((t) => t.forPets.length > 0) && tips.some((t) => t.species === 'CONEJO'), tips.length);
+  check('marcar consejo como útil', (await R('POST', `/pets/tips/${tips[0].id}/read`, { helpful: true })).status === 200 && (await R('GET', '/pets/tips')).data.find((t) => t.id === tips[0].id).helpful === true);
+  const adm = (await A('GET', '/pets/admin?overdue=true')).data;
+  check('administración ve vacunas vencidas por unidad', adm.some((p) => p.name === 'Mishi') && adm.every((p) => p.vaccinesOverdue > 0), adm.map((p) => p.name));
+  const vet = await A('POST', '/pets/admin/vets', { name: 'Vet de prueba', phone: '+59170000000', is24h: false });
+  check('administración carga una veterinaria', vet.status === 201 && (await A('DELETE', `/pets/admin/vets/${vet.data.id}`)).status === 204);
+  check('residente no edita servicios → 403', (await R('POST', '/pets/admin/services', { kind: 'PASEO', name: 'Nope', provider: 'Nope', priceCents: 1, period: 'UNICO' })).status === 403);
+  check('baja de mascota', (await R('PATCH', `/pets/${luna.data.id}`, { active: false })).data.active === false);
 }
 
 /** Fase 13 (extensiones): Guardianes del monte y La tele del velatacú. */
