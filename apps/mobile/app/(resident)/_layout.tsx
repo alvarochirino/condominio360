@@ -1,18 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { Tabs } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Platform, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { ChargeSession } from '@condominio360/shared';
 import { api } from '../../src/api';
 import { useAuth } from '../../src/auth';
 import { bs, kwh } from '../../src/format';
-import { Icon } from '../../src/Icon';
 import { Mute, Ring } from '../../src/kit';
 import { SheetProvider, useSheet } from '../../src/pay';
-import { body, heading, tint, useTheme } from '../../src/theme';
-import { Button, CY_GRADIENT, useToast } from '../../src/ui';
+import { TabBar } from '../../src/TabBar';
+import { heading, useTheme } from '../../src/theme';
+import { Button, useToast } from '../../src/ui';
 
 /**
  * Vigía de la carga en curso (el `setInterval` del prototipo, con datos reales):
@@ -70,73 +68,24 @@ function SessionWatcher() {
 }
 
 /**
- * Barra `.tabs` del prototipo (`TABS`: Inicio, Pagos, Cargar, Reservar, Más) con el botón central `.fab` y la
- * insignia de «Más» (no leídas + paquetes en portería). Las pantallas apiladas (`push`) son rutas ocultas.
- * "Cargar" sólo aparece si SMART CHARGE está activo.
+ * Pestañas del residente con la barra en dos filas (fase 15, `src/TabBar.tsx`): fila 1 del prototipo
+ * (Inicio, Pagos, Cargar, Reservar, Más con la insignia de no leídas + paquetes) y fila 2 con Verde, Servicios,
+ * Mascotas y Velatacuses. Todas las pantallas son rutas de las pestañas; los botones los dibuja TabBar.
  */
 export default function ResidentTabs() {
-  const t = useTheme();
-  // De borde a borde (Android 15+): la barra flotante queda 10 px por encima de la barra de navegación del sistema.
-  const insets = useSafeAreaInsets();
   const { hasModule } = useAuth();
-  const ev = hasModule('SMART_CHARGE');
   const notes = useQuery({ queryKey: ['notifications'], queryFn: api.notifications.list });
   const parcels = useQuery({ queryKey: ['parcels', 'mine'], queryFn: () => api.parcels.list({ mine: true, status: 'RECEIVED' }), enabled: hasModule('ACCESS') });
   const badge = (notes.data?.filter((n) => !n.readAt).length ?? 0) + (parcels.data?.length ?? 0);
   return (
     <SheetProvider>
       <SessionWatcher />
-      <Tabs
-        backBehavior="history"
-        screenOptions={{
-          headerShown: false,
-          tabBarHideOnKeyboard: true,
-          tabBarActiveTintColor: t.green,
-          tabBarInactiveTintColor: t.mute,
-          tabBarLabelStyle: body(11, 600),
-          tabBarBadgeStyle: { backgroundColor: t.pink, color: '#fff', fontSize: 10, fontFamily: 'Inter_700Bold', minWidth: 17, height: 17, lineHeight: 17, borderRadius: 9 },
-          tabBarStyle: {
-            position: 'absolute',
-            left: 10,
-            right: 10,
-            bottom: 10 + insets.bottom,
-            marginHorizontal: 10,
-            height: 68,
-            borderRadius: 26,
-            borderWidth: 1,
-            borderTopWidth: 1,
-            borderColor: t.line,
-            borderTopColor: t.line,
-            backgroundColor: tint(t.card, 92),
-            paddingTop: 6,
-            paddingBottom: 6,
-            paddingHorizontal: 4,
-            ...t.shadow,
-            ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}),
-          },
-        }}
-      >
-        <Tabs.Screen name="index" options={{ title: 'Inicio', tabBarIcon: ({ color }) => <Icon name="home" color={color} /> }} />
-        <Tabs.Screen name="payments" options={{ title: 'Pagos', tabBarIcon: ({ color }) => <Icon name="pay" color={color} /> }} />
-        <Tabs.Screen
-          name="charge"
-          options={{
-            title: 'Cargar',
-            href: ev ? undefined : null,
-            tabBarActiveTintColor: t.cyan,
-            tabBarAccessibilityLabel: 'Cargar vehículo',
-            tabBarIcon: () => (
-              <View style={{ marginTop: -30, width: 62, height: 62, borderRadius: 31, borderWidth: 4, borderColor: t.bg, overflow: 'hidden', shadowColor: '#06839a', shadowOpacity: 0.33, shadowRadius: 11, shadowOffset: { width: 0, height: 10 }, elevation: 8 }}>
-                <LinearGradient colors={CY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name="bolt" size={28} color="#ffffff" />
-                </LinearGradient>
-              </View>
-            ),
-          }}
-        />
-        <Tabs.Screen name="reservations" options={{ title: 'Reservar', tabBarIcon: ({ color }) => <Icon name="cal" color={color} /> }} />
-        <Tabs.Screen name="more" options={{ title: 'Más', tabBarBadge: badge || undefined, tabBarIcon: ({ color }) => <Icon name="more" color={color} /> }} />
-        {/* Pantallas apiladas (push) del prototipo: sin botón en la barra. */}
+      <Tabs backBehavior="history" screenOptions={{ headerShown: false }} tabBar={(p) => <TabBar {...p} moreBadge={badge || undefined} />}>
+        <Tabs.Screen name="index" options={{ title: 'Inicio' }} />
+        <Tabs.Screen name="payments" options={{ title: 'Pagos' }} />
+        <Tabs.Screen name="charge" options={{ title: 'Cargar' }} />
+        <Tabs.Screen name="reservations" options={{ title: 'Reservar' }} />
+        <Tabs.Screen name="more" options={{ title: 'Más' }} />
         {['pagar', 'packs', 'creserve', 'reservar', 'agenda', 'services', 'visits', 'parcels', 'cameras', 'cam', 'perfil', 'maintenance', 'notifications', 'verde', 'tree', 'velatacuses', 'changos', 'video', 'quiz', 'waste', 'mem', 'principios', 'canal', 'mascotas'].map((n) => (
           <Tabs.Screen key={n} name={n} options={{ href: null }} />
         ))}

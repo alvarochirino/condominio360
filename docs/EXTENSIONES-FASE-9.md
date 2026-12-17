@@ -24,7 +24,7 @@ Funciones nuevas aprobadas por el dueño del producto (17-12-2026) sobre la base
 | 12 | `feat/fase-12-ecoresidente` | Verde Toborochi con dos pestañas y EcoResidente | ✔ |
 | 13 | `feat/fase-13-velatacuses-juego-canal` | Guardianes del monte y La tele del velatacú | ✔ |
 | 14 | `feat/fase-14-mascotas` | Módulo Mascotas (dueño) portado de KuraVet | ✔ |
-| 15 | `feat/fase-15-navegacion` | Barra en dos filas con Cargar centrado | 9–14 |
+| 15 | `feat/fase-15-navegacion` | Barra en dos filas con Cargar centrado | ✔ |
 
 ## Fase 9 — Paquetería y llamadas ✅
 **Hecho:**
@@ -125,5 +125,5 @@ de YouTube sobre controles propios antes de publicar. Requiere APK nueva (react-
 **Pendiente:** veterinarias y precios reales; revisión veterinaria de los consejos antes de producción.
 
 ## Fase 15 — Navegación en dos filas
-**Hecho:** —
-**Pendiente:** todo
+**Hecho:** `apps/mobile/src/TabBar.tsx` con fila 1 (Inicio, Pagos, Cargar centrado sólo con SMART_CHARGE, Reservar, Más con badge) y fila 2 (Verde, Servicios, Mascotas con PETS, Velatacuses con COMMUNITY; se oculta si queda vacía); la barra se esconde con el teclado; `Page` y `Screen` reservan su alto (`tabbar-size.ts`). Más ya no repite Verde, Velatacuses, Servicios ni Mascotas. Documentación de API actualizada.
+**Pendiente:** —

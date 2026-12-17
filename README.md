@@ -69,7 +69,7 @@ npm run dev:web        # Panel web en http://localhost:5173
 npm run dev:mobile     # App: escaneá el QR con Expo Go (EXPO_PUBLIC_API_URL con la IP de tu PC)
 
 npm run simulate:charger -- --id TOBOROCHI-CP01   # cargador simulado
-node scripts/smoke-test.mjs                        # prueba de extremo a extremo (248 verificaciones, todas las fases)
+node scripts/smoke-test.mjs                        # prueba de extremo a extremo (358 verificaciones, todas las fases)
 node scripts/compare-screens.mjs                   # prototipo vs implementación, claro y oscuro (35 pantallas → docs/capturas)
 ```
 
