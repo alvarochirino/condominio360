@@ -11,6 +11,8 @@ import bgMaint from '../assets/fondos/mantenimiento.webp';
 import bgAnalytics from '../assets/fondos/indicadores.webp';
 import bgPosts from '../assets/fondos/publicaciones.webp';
 import bgLogin from '../assets/fondos/login-config.webp';
+import bgPets from '../assets/fondos/mascotas.webp';
+import bgPlatform from '../assets/fondos/plataforma.webp';
 
 export { bgLogin };
 
@@ -37,8 +39,8 @@ export const SECTIONS: Record<string, Section> = {
   '/energia': { path: '/energia', roles: [...MANAGER, 'TECNICO'], bg: bgEnergy },
   '/mantenimiento': { path: '/mantenimiento', roles: [...MANAGER, 'TECNICO'], bg: bgMaint },
   '/indicadores': { path: '/indicadores', roles: ALL_STAFF, bg: bgAnalytics },
-  '/mascotas': { path: '/mascotas', roles: MANAGER, bg: bgAreas },
-  '/plataforma': { path: '/plataforma', roles: ['SUPER_ADMIN', 'ORG_ADMIN'], bg: bgLogin },
+  '/mascotas': { path: '/mascotas', roles: MANAGER, bg: bgPets },
+  '/plataforma': { path: '/plataforma', roles: ['SUPER_ADMIN', 'ORG_ADMIN'], bg: bgPlatform },
   '/publicaciones': { path: '/publicaciones', roles: MANAGER, bg: bgPosts },
   '/configuracion': { path: '/configuracion', roles: MANAGER, bg: bgLogin },
 };

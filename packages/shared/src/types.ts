@@ -610,6 +610,24 @@ export interface CondominiumAnalytics {
     visits: number;
     pendingParcels: number;
   };
+  /** Series pa' los gráficos de Indicadores (sólo lectura). */
+  trends: AnalyticsTrends;
+}
+
+/** Series de tiempo y distribuciones de Indicadores. Fechas AAAA-MM-DD y períodos AAAA-MM de La Paz. */
+export interface AnalyticsTrends {
+  /** Últimos 6 períodos con la misma regla de Finanzas: emitido y cobrado de expensas y cuotas extraordinarias. */
+  collection: { period: string; emittedCents: number; collectedCents: number }[];
+  /** Facturado del período activo por concepto (expensas, extraordinarias, carga EV y reservas). */
+  billedByConcept: { concept: 'expensa' | 'extra' | 'ev' | 'reserva'; cents: number }[];
+  /** Últimos 7 días; null sin SMART ENERGY. */
+  energy: { date: string; pvWh: number; consumedWh: number; gridWh: number; selfPvWh: number }[] | null;
+  /** Últimos 14 días; null sin SMART CHARGE. */
+  ev: { date: string; sessions: number; energyWh: number; revenueCents: number }[] | null;
+  /** Órdenes de trabajo abiertas o en curso por prioridad, y todas por estado. */
+  tickets: { byStatus: Record<TicketStatus, number>; openByPriority: Record<TicketPriority, number> };
+  /** Últimos 14 días: pases de visita emitidos y paquetes recibidos. */
+  access: { date: string; visits: number; parcels: number }[];
 }
 
 /** Comparación entre condominios (vista corporativa). */
