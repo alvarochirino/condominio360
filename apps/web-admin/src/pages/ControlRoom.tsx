@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { packageLabel } from '@condominio360/shared';
 import { api } from '../api';
+import { useAccess } from '../lib/access';
 import { useAuth } from '../auth';
 import { PowerChart, PowerLegend } from '../components/PowerChart';
 import { PowerFlow } from '../components/PowerFlow';
@@ -17,6 +18,7 @@ const MODE = { solar: 'Modo autoconsumo solar', tarifa: 'Modo ahorro en punta', 
  */
 export function ControlRoomPage() {
   const { membership } = useAuth();
+  const { canSee } = useAccess();
   const summary = useQuery({ queryKey: ['dashboard', 'summary'], queryFn: api.dashboard.summary, refetchInterval: 30_000 });
   const feed = useQuery({ queryKey: ['dashboard', 'feed'], queryFn: api.dashboard.feed, refetchInterval: 15_000 });
   const energy = useQuery({ queryKey: ['energy', 'live'], queryFn: api.energy.live, refetchInterval: 15_000 });
@@ -77,9 +79,11 @@ export function ControlRoomPage() {
         <section className="panel">
           <div className="ph">
             <h2>Novedades del día</h2>
-            <Link to="/mantenimiento" className="tag">
-              Órdenes de trabajo
-            </Link>
+            {canSee('/mantenimiento') && (
+              <Link to="/mantenimiento" className="tag">
+                Órdenes de trabajo
+              </Link>
+            )}
           </div>
           <ul className="feed" id="cFeed">
             {feed.data && feed.data.length > 0 ? (
