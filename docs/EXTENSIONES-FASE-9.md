@@ -23,7 +23,7 @@ Funciones nuevas aprobadas por el dueño del producto (17-12-2026) sobre la base
 | 11 | `feat/fase-11-servicios` | Categorías de servicios; sale paseo de mascotas | ✔ |
 | 12 | `feat/fase-12-ecoresidente` | Verde Toborochi con dos pestañas y EcoResidente | ✔ |
 | 13 | `feat/fase-13-velatacuses-juego-canal` | Guardianes del monte y La tele del velatacú | ✔ |
-| 14 | `feat/fase-14-mascotas` | Módulo Mascotas (dueño) portado de KuraVet | 11 |
+| 14 | `feat/fase-14-mascotas` | Módulo Mascotas (dueño) portado de KuraVet | ✔ |
 | 15 | `feat/fase-15-navegacion` | Barra en dos filas con Cargar centrado | 9–14 |
 
 ## Fase 9 — Paquetería y llamadas ✅
@@ -104,8 +104,25 @@ Funciones nuevas aprobadas por el dueño del producto (17-12-2026) sobre la base
 de YouTube sobre controles propios antes de publicar. Requiere APK nueva (react-native-webview, expo-video).
 
 ## Fase 14 — Mascotas
-**Hecho:** —
-**Pendiente:** todo
+**Hecho:**
+- `ModuleKey` `PETS` (activable en Plataforma; queda activo donde ya estaba Comunidad). Modelos `Pet`,
+  `PetVaccination`, `PetTreatment`/`PetDose`, `PetServiceItem`, `PetBooking`, `PetTip`/`PetTipRead`,
+  `VetContact` y `Condominium.petRules`, todos con `condominiumId`.
+- Reglas portadas de KuraVet en `apps/api/src/modules/pets/pets.ts` (con pruebas): estado de vacuna
+  (al día, por vencer a 7 días, vencida, sin refuerzo), máquina de estados de la reserva (otro paso → 409; el
+  residente cancela sólo solicitada o confirmada), hospedaje de 1 a 60 noches × precio calculado en la API, dosis
+  generadas por la API (cada 4–168 h, 1–90 días, hasta 300) que se marcan desde 2 h antes.
+- Cobro: «A mi cuenta» crea el cargo al finalizar; «Pagar ahora» crea el cargo al reservar (se paga en Pagos) y
+  se anula si se cancela antes de pagar. Cada cambio avisa a la unidad (push + tiempo real).
+- Recordatorios: vacunas por vencer a las 08:00 (La Paz) y dosis cada 15 min.
+- Privacidad: la ficha de salud la ven la unidad y administración; portería ve nombre, especie, color y foto
+  (`GET /pets/basic`, en el resultado del QR). Fotos y carnets quedan privados con URL firmada.
+- App: Más → Mascotas (`app/(resident)/mascotas/`): emergencia arriba con veterinarias 24 h, mis mascotas,
+  dosis de hoy, atajos, reservas; alta con foto; ficha Resumen | Vacunas | Tratamientos | Servicios; servicios
+  y consejos. Panel: página Mascotas con Registro, Reservas, Servicios y proveedores, Consejos, Veterinarias y Normas.
+- Ejemplo: 20 consejos (KuraVet en voseo + clima cruceño), 6 servicios, 2 veterinarias de ejemplo, Toby y Mishi en C-07.
+
+**Pendiente:** veterinarias y precios reales; revisión veterinaria de los consejos antes de producción.
 
 ## Fase 15 — Navegación en dos filas
 **Hecho:** —

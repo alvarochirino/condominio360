@@ -8,6 +8,8 @@ export const RealtimeEvent = {
   PAYMENT_UPDATED: 'payment.updated',
   /** Fase 11: pedido de asistencia inmediata (electricista o plomero). */
   SERVICE_URGENT: 'service.urgent',
+  /** Fase 14: cambio de estado de una reserva de mascota (a quien la pidió). */
+  PET_BOOKING: 'pet.booking',
 } as const;
 export type RealtimeEvent = (typeof RealtimeEvent)[keyof typeof RealtimeEvent];
 

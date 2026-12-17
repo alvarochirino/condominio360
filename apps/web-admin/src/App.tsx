@@ -14,6 +14,7 @@ import { ReservationsPage } from './pages/Reservations';
 import { SettingsPage } from './pages/Settings';
 import { SmartChargePage } from './pages/SmartCharge';
 import { UnitsPage } from './pages/Units';
+import { PetsPage } from './pages/Pets';
 
 export function App() {
   const { me, loading, hasModule } = useAuth();
@@ -40,6 +41,7 @@ export function App() {
         {hasModule('SMART_CHARGE') && <Route path="smart-charge" element={<SmartChargePage />} />}
         {hasModule('SMART_ENERGY') && <Route path="energia" element={<EnergyPage />} />}
         {hasModule('ANALYTICS') && <Route path="indicadores" element={<AnalyticsPage />} />}
+        {hasModule('PETS') && <Route path="mascotas" element={<PetsPage />} />}
         <Route path="plataforma" element={<PlatformPage />} />
         <Route path="configuracion" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

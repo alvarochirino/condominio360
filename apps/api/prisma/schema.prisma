@@ -35,6 +35,8 @@ enum ModuleKey {
   ACCESS
   FACILITY
   ANALYTICS
+  /// Mascotas (fase 14, dominio del dueño portado de KuraVet — ADR 0004).
+  PETS
 }
 
 /// Modo de operación del EMS (prototipo: solar / tarifa / respaldo).
@@ -266,6 +268,8 @@ model Condominium {
   parcelPhotoRequired Boolean  @default(true)
   /// Fase 12: km que rinde 1 kWh en un auto eléctrico (movilidad automática desde SMART CHARGE; de ejemplo).
   ecoKmPerKwh         Float    @default(6)
+  /// Fase 14: normas de mascotas del condominio (una por línea en el panel).
+  petRules            String[] @default([])
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -306,6 +310,7 @@ model Condominium {
   securityIncidents   SecurityIncident[]
   ecoActions          EcoAction[]
   ecoLogs             EcoActionLog[]
+  pets                Pet[]
   ecoChallenges       EcoChallenge[]
   notificationPrefs   NotificationPreference[]
   carbonFactors       CarbonFactor[]
@@ -370,6 +375,7 @@ model User {
   kidProfiles         KidProfile[]
   kidsProgress        KidsProgress[]
   kidsAnswers         KidsPrincipleAnswer[]
+  pets                Pet[]
 }
 
 model Membership {
@@ -446,6 +452,7 @@ model Unit {
   serviceRequests     ServiceRequest[]
   securityIncidents   SecurityIncident[]
   ecoLogs             EcoActionLog[]
+  pets                Pet[]
 
   @@unique([condominiumId, code])
 }
@@ -1647,4 +1654,223 @@ model EcoChallenge {
   action      EcoAction?  @relation(fields: [actionId], references: [id], onDelete: SetNull)
 
   @@index([condominiumId, endDate])
+}
+
+// ---------------------------------------------------------------- Fase 14: Mascotas (ADR 0004)
+
+enum PetSpecies {
+  CANINO
+  FELINO
+  AVE
+  CONEJO
+  OTRO
+}
+
+enum PetSex {
+  MACHO
+  HEMBRA
+}
+
+enum PetServiceKind {
+  PASEO
+  BANO_CORTE
+  HOSPEDAJE
+  TRANSPORTE
+}
+
+enum PetServicePeriod {
+  UNICO
+  NOCHE
+}
+
+enum PetBookingStatus {
+  SOLICITADA
+  CONFIRMADA
+  EN_CURSO
+  FINALIZADA
+  CANCELADA
+}
+
+enum PetBilling {
+  EXPENSAS
+  PAGO_AHORA
+}
+
+enum PetTipKind {
+  ALIMENTACION
+  CUIDADO
+  RECREACION
+  SALUD
+}
+
+/// Mascota de una unidad. La ficha de salud la ven la unidad y administración; portería sólo lo básico.
+model Pet {
+  id                String     @id @default(cuid())
+  condominiumId     String
+  unitId            String
+  ownerUserId       String
+  name              String
+  species           PetSpecies
+  breed             String?
+  sex               PetSex?
+  sterilized        Boolean?
+  birthDate         String?
+  microchip         String?    @unique
+  allergies         String?
+  color             String?
+  municipalRegistry String?
+  photoFileId       String?
+  active            Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+
+  unit         Unit             @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  owner        User             @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  vaccinations PetVaccination[]
+  treatments   PetTreatment[]
+  bookings     PetBooking[]
+  condominium  Condominium      @relation(fields: [condominiumId], references: [id])
+
+  @@index([condominiumId, unitId])
+}
+
+model PetVaccination {
+  id               String   @id @default(cuid())
+  condominiumId    String
+  petId            String
+  vaccine          String
+  /// AAAA-MM-DD
+  appliedAt        String
+  nextAt           String?
+  remindDaysBefore Int      @default(7)
+  vetName          String?
+  proofFileId      String?
+  /// Último recordatorio enviado (no se repite el mismo día).
+  remindedAt       String?
+  createdAt        DateTime @default(now())
+
+  pet Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@index([condominiumId, nextAt])
+  @@index([petId])
+}
+
+model PetTreatment {
+  id            String    @id @default(cuid())
+  condominiumId String
+  petId         String
+  name          String
+  dose          String
+  everyHours    Int
+  startAt       DateTime
+  days          Int
+  notes         String?
+  closedAt      DateTime?
+  createdAt     DateTime  @default(now())
+
+  pet   Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  doses PetDose[]
+
+  @@index([petId])
+}
+
+model PetDose {
+  id          String    @id @default(cuid())
+  treatmentId String
+  dueAt       DateTime
+  takenAt     DateTime?
+  remindedAt  DateTime?
+
+  treatment PetTreatment @relation(fields: [treatmentId], references: [id], onDelete: Cascade)
+
+  @@index([treatmentId, dueAt])
+  @@index([dueAt])
+}
+
+model PetServiceItem {
+  id            String           @id @default(cuid())
+  condominiumId String
+  kind          PetServiceKind
+  name          String
+  provider      String
+  priceCents    Int
+  period        PetServicePeriod @default(UNICO)
+  description   String?
+  active        Boolean          @default(true)
+  sortOrder     Int              @default(0)
+  createdAt     DateTime         @default(now())
+
+  bookings PetBooking[]
+
+  @@index([condominiumId, kind])
+}
+
+model PetBooking {
+  id            String           @id @default(cuid())
+  condominiumId String
+  petId         String
+  unitId        String
+  userId        String
+  itemId        String
+  startAt       DateTime
+  endAt         DateTime?
+  nights        Int?
+  notes         String?
+  priceCents    Int
+  status        PetBookingStatus @default(SOLICITADA)
+  billing       PetBilling
+  /// Cargo en la cuenta de la unidad (al crear si PAGO_AHORA; al finalizar si EXPENSAS).
+  chargeId      String?
+  assignedTo    String?
+  report        String?
+  rating        Int?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  pet  Pet            @relation(fields: [petId], references: [id], onDelete: Cascade)
+  item PetServiceItem @relation(fields: [itemId], references: [id])
+
+  @@index([condominiumId, status])
+  @@index([unitId])
+}
+
+model PetTip {
+  id            String      @id @default(cuid())
+  condominiumId String
+  kind          PetTipKind
+  species       PetSpecies?
+  minMonths     Int?
+  maxMonths     Int?
+  title         String
+  body          String
+  active        Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+
+  reads PetTipRead[]
+
+  @@index([condominiumId])
+}
+
+model PetTipRead {
+  tipId   String
+  userId  String
+  helpful Boolean?
+  readAt  DateTime @default(now())
+
+  tip PetTip @relation(fields: [tipId], references: [id], onDelete: Cascade)
+
+  @@id([tipId, userId])
+}
+
+/// Veterinarias de referencia que carga administración (emergencias 24 h primero).
+model VetContact {
+  id            String   @id @default(cuid())
+  condominiumId String
+  name          String
+  phone         String
+  address       String?
+  is24h         Boolean  @default(false)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@index([condominiumId])
 }

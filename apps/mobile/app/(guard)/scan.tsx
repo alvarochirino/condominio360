@@ -1,16 +1,38 @@
 import { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type { AccessValidation } from '@condominio360/shared';
 import { api } from '../../src/api';
 import { useAuth } from '../../src/auth';
-import { useTheme } from '../../src/theme';
+import { PetAvatar, speciesLabel } from '../../src/pets';
+import { body, useTheme } from '../../src/theme';
 import { Button, Card, Chip, ErrorText, Field, H2, P, Row, Screen } from '../../src/ui';
+
+/** Fase 14: mascotas de la unidad con foto (portería no ve datos de salud). */
+function UnitPets({ unitId }: { unitId: string }) {
+  const t = useTheme();
+  const q = useQuery({ queryKey: ['pets', 'basic', unitId], queryFn: () => api.pets.basic(unitId) });
+  if (!q.data?.length) return null;
+  return (
+    <View style={{ marginTop: 10, gap: 6 }}>
+      <P bold>Mascotas</P>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+        {q.data.map((p) => (
+          <View key={p.id} style={{ alignItems: 'center', width: 84, gap: 4 }}>
+            <PetAvatar pet={p} size={60} />
+            <Text style={[body(13, 700), { color: t.ink }]} numberOfLines={1}>{p.name}</Text>
+            <Text style={[body(11), { color: t.mute, textAlign: 'center' }]} numberOfLines={2}>{[speciesLabel(p.species), p.color].filter(Boolean).join(' · ')}</Text>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
 
 export default function Scan() {
   const t = useTheme();
-  const { logout, membership } = useAuth();
+  const { logout, membership, hasModule } = useAuth();
   const [permission, requestPermission] = useCameraPermissions();
   const [direction, setDirection] = useState<'IN' | 'OUT'>('IN');
   const [manual, setManual] = useState('');
@@ -55,6 +77,7 @@ export default function Scan() {
             <>
               <P bold>{result.pass.visitorName}</P>
               <P muted>Unidad {result.pass.unitCode}{result.pass.vehiclePlate ? ` · placa ${result.pass.vehiclePlate}` : ''}</P>
+              {hasModule('PETS') && <UnitPets unitId={result.pass.unitId} />}
             </>
           )}
         </Card>

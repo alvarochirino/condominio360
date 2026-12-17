@@ -22,6 +22,7 @@ const NAV: NavItem[] = [
   { to: '/energia', icon: 'energia', label: 'Energía · EMS', module: 'SMART_ENERGY' },
   { to: '/mantenimiento', icon: 'facility', label: 'Mantenimiento', module: 'FACILITY' },
   { to: '/indicadores', icon: 'analytics', label: 'Indicadores', module: 'ANALYTICS' },
+  { to: '/mascotas', icon: 'mascotas', label: 'Mascotas', module: 'PETS' },
   { to: '/plataforma', icon: 'plataforma', label: 'Plataforma', corp: true },
   { to: '/publicaciones', icon: 'comunidad', label: 'Publicaciones', module: 'COMMUNITY' },
   { to: '/configuracion', icon: 'plataforma', label: 'Configuración' },
