@@ -9,6 +9,7 @@ import { ToastProvider } from './components/ui';
 import './styles.css';
 import './compat.css';
 import './glass.css';
+import './charts.css';
 
 installAdminTheme();
 

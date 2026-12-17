@@ -54,7 +54,7 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | GET/PUT | `/energy/rules` | personal / ORG_ADMIN, ADMINISTRADOR, TECNICO | Reglas de despacho: `mode` (solar, tarifa, respaldo), `reservePct` 5–90, `gridKw`, `gridCentsPerKwh`, `evFromBess`, `exportSurplus`. Requiere SMART_ENERGY |
 | GET | `/energy/assets` | personal | Integración de equipos (protocolo previsto y estado). Requiere SMART_ENERGY |
 | POST | `/energy/outage` | ORG_ADMIN, ADMINISTRADOR | Simular corte `{active: true}` o restablecer la red `{active: false}`; suspende o reanuda la carga EV con SetChargingProfile |
-| GET | `/analytics/condominium` | personal | Indicadores: administración, energía, movilidad y operaciones. Requiere ANALYTICS |
+| GET | `/analytics/condominium` | personal | Indicadores: administración, energía, movilidad y operaciones, más `trends` (cobranza 6 meses, facturado por concepto, energía 7 días, EV y accesos 14 días, órdenes por estado y prioridad). Requiere ANALYTICS |
 | GET | `/analytics/organization` | ORG_ADMIN, SUPER_ADMIN | Comparación entre condominios de la organización |
 | GET | `/platform/condominiums` | ORG_ADMIN, SUPER_ADMIN | Condominios de la organización con paquete, módulos e infraestructura |
 | PUT | `/platform/condominiums/:id/modules/:key` | ORG_ADMIN, SUPER_ADMIN | Activa o desactiva un módulo `{enabled}`; 409 sin infraestructura (Energía sin FV, Movilidad EV sin cargadores) |
