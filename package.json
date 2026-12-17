@@ -29,5 +29,8 @@
   },
   "devDependencies": {
     "playwright": "^1.66.0"
+  },
+  "overrides": {
+    "expo-font": "~14.0.12"
   }
 }

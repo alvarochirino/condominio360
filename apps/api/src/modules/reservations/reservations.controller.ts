@@ -2,6 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, Module, 
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -9,6 +10,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUrl,
   Matches,
   MaxLength,
   Min,
@@ -44,6 +46,8 @@ function toReservation(r: Prisma.ReservationGetPayload<{ include: typeof include
 
 /** Turno "HH:MM–HH:MM" (raya corta, como en el prototipo). */
 const SLOT = /^\d{2}:\d{2}–\d{2}:\d{2}$/;
+/** Fotos por área: la primera es la portada en la app (`SpacePic`); el resto, la tira de miniaturas. */
+export const MAX_PHOTOS = 8;
 
 class CreateAreaDto {
   @IsString() @MaxLength(80) name: string;
@@ -53,14 +57,14 @@ class CreateAreaDto {
   @IsOptional() @IsBoolean() requiresApproval?: boolean;
   @IsOptional() @Matches(/^\d{2}:\d{2}$/) openTime?: string;
   @IsOptional() @Matches(/^\d{2}:\d{2}$/) closeTime?: string;
-  @IsOptional() @IsArray() @IsString({ each: true }) photos?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(MAX_PHOTOS) @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] }, { each: true }) photos?: string[];
   @IsOptional() @IsString() @MaxLength(500) rules?: string;
   @IsOptional() @IsInt() @Min(0) depositCents?: number;
   @IsOptional() @IsArray() @Matches(SLOT, { each: true }) slots?: string[];
   @IsOptional() @IsInt() @Min(1) maxPerSlot?: number;
 }
 /** Edición parcial: todos los campos opcionales. */
-class UpdateAreaDto {
+export class UpdateAreaDto {
   @IsOptional() @IsString() @MaxLength(80) name?: string;
   @IsOptional() @IsString() description?: string;
   @IsOptional() @IsInt() @Min(1) capacity?: number;
@@ -68,7 +72,7 @@ class UpdateAreaDto {
   @IsOptional() @IsBoolean() requiresApproval?: boolean;
   @IsOptional() @Matches(/^\d{2}:\d{2}$/) openTime?: string;
   @IsOptional() @Matches(/^\d{2}:\d{2}$/) closeTime?: string;
-  @IsOptional() @IsArray() @IsString({ each: true }) photos?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(MAX_PHOTOS) @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] }, { each: true }) photos?: string[];
   @IsOptional() @IsString() @MaxLength(500) rules?: string;
   @IsOptional() @IsInt() @Min(0) depositCents?: number;
   @IsOptional() @IsArray() @Matches(SLOT, { each: true }) slots?: string[];

@@ -47,6 +47,16 @@ export function areaKey(name: string): string {
   return n;
 }
 
+/** Orden de `Object.keys(AREAS)` en el prototipo; las áreas que no están en él van después, en el orden de la API. */
+const AREA_ORDER = ['salon', 'juegos', 'churrasquera', 'piscina'];
+export function byPrototypeOrder<T extends { name: string }>(areas: T[]): T[] {
+  const rank = (a: T) => {
+    const i = AREA_ORDER.indexOf(areaKey(a.name));
+    return i < 0 ? AREA_ORDER.length : i;
+  };
+  return areas.map((a, i) => ({ a, i })).sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i).map((x) => x.a);
+}
+
 /** Título de hoja (`#sheet h2`). */
 export function SheetTitle({ children, center }: { children: ReactNode; center?: boolean }) {
   const t = useTheme();

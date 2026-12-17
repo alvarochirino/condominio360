@@ -663,6 +663,12 @@ async function fase4(A, R, admin, sa, tobId, motacuId, residentUnitId) {
   check('editar publicación', (await A('PATCH', `/announcements/${an.id}`, { progress: 50 })).status === 200);
   const ar = await A('POST', '/common-areas', { name: `Quincho prueba ${Date.now() % 1000}`, capacity: 12, priceCents: 0, requiresApproval: true, openTime: '08:00', closeTime: '22:00' });
   check('alta y edición de área', ar.status === 201 && (await A('PATCH', `/common-areas/${ar.data.id}`, { capacity: 15 })).status === 200, ar.data);
+  // Fotos del área (panel web → app): URLs http(s), la primera es la portada; el residente las ve y no las edita.
+  const arPh = await A('PATCH', `/common-areas/${ar.data.id}`, { photos: [`${up.url}`, `${API}/files/otra`] });
+  const arSeen = (await R('GET', '/common-areas')).data.find((a) => a.id === ar.data.id);
+  check('fotos del área: el admin las carga y el residente las ve en orden', arPh.status === 200 && arSeen?.photos?.[0] === up.url && arSeen.photos.length === 2, arPh.data);
+  check('fotos del área: rechaza texto que no es URL', (await A('PATCH', `/common-areas/${ar.data.id}`, { photos: ['salon.jpg'] })).status === 400);
+  check('fotos del área: el residente no puede editarlas', (await R('PATCH', `/common-areas/${ar.data.id}`, { photos: [] })).status === 403);
   const d5 = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date(Date.now() + 5 * 86_400_000));
   const rq = await R('POST', '/reservations', { commonAreaId: ar.data.id, startsAt: `${d5}T10:00:00-04:00`, endsAt: `${d5}T12:00:00-04:00` });
   const ap = await A('PATCH', `/reservations/${rq.data.id}/status`, { status: 'APPROVED' });

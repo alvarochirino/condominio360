@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AppState, Platform } from 'react-native';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -19,6 +20,15 @@ import { useTheme } from '../src/theme';
 import { Loading, ToastProvider, useToast } from '../src/ui';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } });
+
+// Al volver a la app (de segundo plano) se refrescan los datos vencidos: lo que el administrador cambia en el
+// panel web (fotos del carrusel o de las áreas, publicaciones…) aparece sin cerrar la app.
+if (Platform.OS !== 'web') {
+  focusManager.setEventListener((setFocused) => {
+    const sub = AppState.addEventListener('change', (s) => setFocused(s === 'active'));
+    return () => sub.remove();
+  });
+}
 
 /** Redirige según la sesión y el perfil: (auth) → (resident) | (guard). */
 function Gate() {

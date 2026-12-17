@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/api';
 import { PassSheet, SpacePic } from '../../src/areas';
+import { byPrototypeOrder } from '../../src/community';
 import { useAuth } from '../../src/auth';
 import { bs, dateLaPaz, laPaz, longDate, timeLaPaz } from '../../src/format';
 import { Big, Ico, Item, Mute, Page, Pill, Sec } from '../../src/kit';
@@ -24,7 +25,7 @@ export default function Reservations() {
     <Page>
       <Big title="Reservá" sub="Pa’l cumple, la churrasqueada o la reunión familiar" />
       <View style={{ gap: 10, marginHorizontal: 16 }}>
-        {(areas.data ?? []).map((a) => (
+        {byPrototypeOrder(areas.data ?? []).map((a) => (
           <Pressable
             key={a.id}
             accessibilityRole="button"

@@ -261,6 +261,8 @@ export function createApiClient(opts: ApiClientOptions) {
     reservations: {
       areas: () => get<CommonArea[]>('/common-areas'),
       createArea: (b: Partial<CommonArea>) => post<CommonArea>('/common-areas', b),
+      /** Edición parcial de un área (por ejemplo sus `photos`: la primera es la portada en la app). */
+      updateArea: (id: string, b: Partial<CommonArea>) => patch<CommonArea>(`/common-areas/${id}`, b),
       list: (q?: { from?: string; to?: string; mine?: boolean; commonAreaId?: string }) => get<Reservation[]>('/reservations', q),
       create: (b: ReservationInput & { unitId?: string }) => post<Reservation>('/reservations', b),
       setStatus: (id: string, status: 'APPROVED' | 'REJECTED') => patch<Reservation>(`/reservations/${id}/status`, { status }),

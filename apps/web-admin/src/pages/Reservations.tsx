@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CommonArea } from '@condominio360/shared';
 import { api } from '../api';
-import { ErrorBox, useToast } from '../components/ui';
+import { useAuth } from '../auth';
+import { Badge, ErrorBox, Modal, useToast } from '../components/ui';
 import { bs, hhmm, localDate } from '../lib/format';
 import { unitLabel } from '../lib/units';
 
@@ -38,6 +39,10 @@ export function ReservationsPage() {
   const [unitId, setUnitId] = useState('');
   const [date, setDate] = useState(dateStr(1));
   const [slot, setSlot] = useState('');
+  const [photosOf, setPhotosOf] = useState<CommonArea | null>(null);
+  // Editar áreas (PATCH /common-areas/:id) es de ORG_ADMIN y ADMINISTRADOR (y el superadministrador).
+  const { me, membership } = useAuth();
+  const canEdit = !!me?.isSuperAdmin || membership?.role === 'ORG_ADMIN' || membership?.role === 'ADMINISTRADOR';
   const area = byId.get(areaId) ?? areas[0];
   useEffect(() => {
     if (area && !area.slots.includes(slot)) setSlot(area.slots[0] ?? '');
@@ -86,6 +91,7 @@ export function ReservationsPage() {
         </div>
       </header>
       <ErrorBox error={areasQ.error ?? units.error ?? res.error} />
+      {photosOf && <AreaPhotos area={photosOf} onClose={() => setPhotosOf(null)} />}
       <div className="grid2e">
         <section className="panel">
           <div className="ph">
@@ -144,6 +150,7 @@ export function ReservationsPage() {
                   <th className="num">Cupo/turno</th>
                   <th className="num">Tarifa</th>
                   <th className="num">Garantía</th>
+                  {canEdit && <th>Fotos</th>}
                 </tr>
               </thead>
               <tbody>
@@ -153,6 +160,13 @@ export function ReservationsPage() {
                     <td className="num">{a.maxPerSlot}</td>
                     <td className="num">{a.priceCents ? bs(a.priceCents) : 'Sin costo'}</td>
                     <td className="num">{a.depositCents ? bs(a.depositCents) : '–'}</td>
+                    {canEdit && (
+                      <td>
+                        <button type="button" className="btn sm" onClick={() => setPhotosOf(a)} aria-label={`Fotos de ${a.name}`}>
+                          {a.photos.length ? `${a.photos.length} foto${a.photos.length > 1 ? 's' : ''}` : 'Agregar'}
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -209,5 +223,101 @@ export function ReservationsPage() {
         </div>
       </section>
     </>
+  );
+}
+
+/** Las fotos se cargan con POST /files (JPG, PNG o WEBP de hasta 8 MB, igual que la API). */
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+const MAX_PHOTOS = 8;
+
+/**
+ * Fotos de un área común: la primera es la portada que ve el residente al reservar en la app; las demás
+ * forman la tira de miniaturas. Sin fotos, la app muestra la ilustración del prototipo (`spaceSvg`).
+ */
+function AreaPhotos({ area, onClose }: { area: CommonArea; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [photos, setPhotos] = useState<string[]>(area.photos);
+  const [uploading, setUploading] = useState(false);
+  const [upErr, setUpErr] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: () => api.reservations.updateArea(area.id, { photos }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['areas'] });
+      toast(`Fotos de ${area.name} guardadas`);
+      onClose();
+    },
+  });
+
+  async function upload(files: FileList | null) {
+    if (!files?.length) return;
+    setUpErr(null);
+    const list = Array.from(files).slice(0, MAX_PHOTOS - photos.length);
+    const bad = list.find((f) => !PHOTO_TYPES.includes(f.type) || f.size > PHOTO_MAX_BYTES);
+    if (bad) {
+      setUpErr(`${bad.name}: usá JPG, PNG o WEBP de hasta 8 MB.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      for (const file of list) {
+        const form = new FormData();
+        form.append('file', file);
+        const r = await api.files.upload(form);
+        setPhotos((x) => [...x, r.url]);
+      }
+    } catch (e) {
+      setUpErr(errMsg(e));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const move = (i: number, to: number) =>
+    setPhotos((x) => {
+      const y = [...x];
+      const [p] = y.splice(i, 1);
+      y.splice(to, 0, p);
+      return y;
+    });
+
+  return (
+    <Modal title={`Fotos · ${area.name}`} sub="La primera es la portada en la app; las demás se ven como miniaturas." onClose={onClose}>
+      <div className="fstack">
+        {photos.length === 0 && <p className="mute">Sin fotos: la app muestra la ilustración del área.</p>}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 10 }}>
+          {photos.map((p, i) => (
+            <figure key={p} style={{ margin: 0, display: 'grid', gap: 6 }}>
+              <img src={p} alt={`Foto ${i + 1} de ${area.name}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }} />
+              <figcaption style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                {i === 0 ? (
+                  <Badge tone="ok">Portada</Badge>
+                ) : (
+                  <button type="button" className="btn sm" onClick={() => move(i, 0)}>
+                    Usar de portada
+                  </button>
+                )}
+                <button type="button" className="btn sm warn" onClick={() => setPhotos((x) => x.filter((_, j) => j !== i))}>
+                  Quitar
+                </button>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        {photos.length < MAX_PHOTOS && (
+          <label>
+            Agregar fotos (JPG, PNG o WEBP, hasta 8 MB; máximo {MAX_PHOTOS})
+            <input type="file" accept={PHOTO_TYPES.join(',')} multiple disabled={uploading} onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />
+          </label>
+        )}
+        {uploading && <span className="mute">Subiendo…</span>}
+        {upErr && <p className="note" role="alert" style={{ color: 'var(--red)' }}>{upErr}</p>}
+        <ErrorBox error={save.error} />
+        <button type="button" className="btn pri" onClick={() => save.mutate()} disabled={save.isPending || uploading}>
+          Guardar fotos
+        </button>
+      </div>
+    </Modal>
   );
 }

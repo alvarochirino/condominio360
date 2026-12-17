@@ -71,6 +71,7 @@ export function AnnouncementsPage() {
 function Editor({ value, onClose, onDone }: { value: Partial<Announcement>; onClose: () => void; onDone: () => void }) {
   const [f, setF] = useState<Partial<Announcement>>(value);
   const [uploading, setUploading] = useState(false);
+  const [upErr, setUpErr] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: () => {
       const body = {
@@ -90,12 +91,19 @@ function Editor({ value, onClose, onDone }: { value: Partial<Announcement>; onCl
   });
 
   async function upload(file: File) {
+    setUpErr(null);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+      setUpErr('Usá una imagen JPG, PNG o WEBP de hasta 8 MB.');
+      return;
+    }
     setUploading(true);
     try {
       const form = new FormData();
       form.append('file', file);
       const r = await api.files.upload(form);
       setF((x) => ({ ...x, imageUrl: r.url }));
+    } catch (e) {
+      setUpErr(e instanceof Error ? e.message : 'No se pudo subir la foto');
     } finally {
       setUploading(false);
     }
@@ -115,9 +123,10 @@ function Editor({ value, onClose, onDone }: { value: Partial<Announcement>; onCl
         <label>Título<input required maxLength={100} value={f.title ?? ''} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label>Texto<textarea required rows={3} maxLength={1000} value={f.body ?? ''} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
         <label>Foto
-          <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
         </label>
         {uploading && <span className="mute">Subiendo…</span>}
+        {upErr && <p className="note" role="alert" style={{ color: 'var(--red)' }}>{upErr}</p>}
         {f.imageUrl && <img src={f.imageUrl} alt="" style={{ width: '100%', maxHeight: 160, objectFit: 'cover', borderRadius: 10 }} />}
         <div className="form">
           <label>Texto del botón<input maxLength={30} value={f.ctaLabel ?? ''} onChange={(e) => setF({ ...f, ctaLabel: e.target.value })} /></label>
