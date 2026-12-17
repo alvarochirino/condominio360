@@ -55,9 +55,18 @@ Funciones nuevas aprobadas por el dueño del producto (17-12-2026) sobre la base
 - Migración `fase10_velatacuses`: actualiza las palabras en contenido infantil, publicaciones, agenda y áreas ya cargadas.
 **Pendiente:** —
 
-## Fase 11 — Servicios por categoría
-**Hecho:** —
-**Pendiente:** todo
+## Fase 11 — Servicios por categoría ✅
+**Hecho:**
+- `ServiceCatalog.category` con las categorías fijas de `SERVICE_CATEGORIES` (shared): asistencia inmediata de electricista
+  y plomero, mantenimiento y cambio de look, mantenimiento de muebles y equipos electrónicos, servicios del hogar.
+- Migración `fase11_servicios_categorias`: desactiva (no borra) «Electricista y plomero» y «Paseo y baño de mascotas»
+  y crea 9 ítems de ejemplo en las tres categorías nuevas en cada condominio con servicios.
+- Asistencia inmediata: el pedido va sin fecha ni hora («Lo antes posible», `ServiceRequest.urgent`), avisa a
+  administración (push + bandeja) y emite `service.urgent` en tiempo real.
+- App: secciones por categoría, la urgente primero y en rojo, con su propia hoja «Pedir asistencia ahora».
+- Panel (Configuración › Servicios): filtro y columna de categoría, categoría en el alta y marca «Urgente» en los pedidos.
+- Pruebas: `services.spec.ts` y 6 verificaciones nuevas en el smoke.
+**Pendiente:** proveedores y precios reales (los actuales son de ejemplo).
 
 ## Fase 12 — EcoResidente
 **Hecho:** —

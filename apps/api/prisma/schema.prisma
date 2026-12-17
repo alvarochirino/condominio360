@@ -1283,6 +1283,8 @@ model ServiceCatalog {
   priceCents    Int      @default(0)
   unitLabel     String
   icon          String   @default("serv")
+  /// Fase 11: asistencia_inmediata | mantenimiento_look | muebles_equipos | hogar (SERVICE_CATEGORIES en shared).
+  category      String   @default("hogar")
   active        Boolean  @default(true)
   sortOrder     Int      @default(0)
   createdAt     DateTime @default(now())
@@ -1307,6 +1309,8 @@ model ServiceRequest {
   date          String
   time          String
   notes         String?
+  /// Fase 11: asistencia inmediata, sin fecha ni hora («Lo antes posible»).
+  urgent        Boolean              @default(false)
   status        ServiceRequestStatus @default(SOLICITADO)
   priceCents    Int                  @default(0)
   rating        Int?

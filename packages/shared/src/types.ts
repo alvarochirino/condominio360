@@ -819,7 +819,21 @@ export interface ServiceItem {
   unitLabel: string;
   icon: string;
   active: boolean;
+  /** Fase 11: categoría (`SERVICE_CATEGORIES`). */
+  category: ServiceCategoryKey;
 }
+
+/** Fase 11: categorías de Servicios pa’ tu casa, en el orden en que se muestran. */
+export const SERVICE_CATEGORIES = [
+  { key: 'asistencia_inmediata', label: 'Asistencia inmediata de electricista y plomero', urgent: true },
+  { key: 'mantenimiento_look', label: 'Mantenimiento y cambio de look', urgent: false },
+  { key: 'muebles_equipos', label: 'Mantenimiento de muebles y equipos electrónicos', urgent: false },
+  { key: 'hogar', label: 'Servicios del hogar', urgent: false },
+] as const;
+export type ServiceCategoryKey = (typeof SERVICE_CATEGORIES)[number]['key'];
+export const SERVICE_CATEGORY_KEYS = SERVICE_CATEGORIES.map((c) => c.key) as ServiceCategoryKey[];
+/** Texto que se guarda como hora en los pedidos urgentes. */
+export const URGENT_TIME = 'Lo antes posible';
 
 export type ServiceRequestStatus = 'SOLICITADO' | 'CONFIRMADO' | 'COMPLETADO' | 'CANCELADO';
 
@@ -837,6 +851,9 @@ export interface ServiceRequest {
   priceCents: number;
   rating: number | null;
   createdAt: ISODate;
+  /** Fase 11. */
+  category: ServiceCategoryKey;
+  urgent: boolean;
 }
 
 export interface SecurityIncident {
