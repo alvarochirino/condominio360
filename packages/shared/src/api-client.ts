@@ -42,6 +42,11 @@ import type {
   MaintenanceTicket,
   Me,
   Parcel,
+  ParcelInput,
+  ParcelOption,
+  ParcelOptionKind,
+  EmergencyContact,
+  EmergencyKind,
   Payment,
   Reservation,
   Tariff,
@@ -196,6 +201,11 @@ export function createApiClient(opts: ApiClientOptions) {
     },
     condominiums: {
       current: () => get<Condominium>('/condominiums/current'),
+      /** Contactos de emergencia (fase 9); `all` incluye los pausados (administración). */
+      contacts: (all?: boolean) => get<EmergencyContact[]>('/condominiums/current/contacts', all ? { all: true } : undefined),
+      createContact: (b: { kind: EmergencyKind; label: string; phone: string; sortOrder?: number }) => post<EmergencyContact>('/condominiums/current/contacts', b),
+      updateContact: (id: string, b: Partial<Omit<EmergencyContact, 'id'>>) => patch<EmergencyContact>(`/condominiums/current/contacts/${id}`, b),
+      deleteContact: (id: string) => del<void>(`/condominiums/current/contacts/${id}`),
       setModule: (key: string, enabled: boolean) =>
         patch<Condominium>('/condominiums/current/modules', { key, enabled }),
       updateSettings: (settings: Partial<Condominium['settings']>) =>
@@ -280,7 +290,11 @@ export function createApiClient(opts: ApiClientOptions) {
     },
     parcels: {
       list: (q?: { status?: string; mine?: boolean }) => get<Parcel[]>('/parcels', q),
-      create: (b: { unitId: string; description: string; carrier?: string; recipientName?: string }) => post<Parcel>('/parcels', b),
+      create: (b: ParcelInput) => post<Parcel>('/parcels', b),
+      /** Lista de descripciones y empresas (fase 9); `all` incluye las pausadas (administración). */
+      options: (all?: boolean) => get<ParcelOption[]>('/parcels/options', all ? { all: true } : undefined),
+      createOption: (b: { kind: ParcelOptionKind; label: string; freeText?: boolean; sortOrder?: number }) => post<ParcelOption>('/parcels/options', b),
+      updateOption: (id: string, b: Partial<Pick<ParcelOption, 'label' | 'freeText' | 'sortOrder' | 'active'>>) => patch<ParcelOption>(`/parcels/options/${id}`, b),
       deliver: (id: string, deliveredTo?: string) => post<Parcel>(`/parcels/${id}/deliver`, { deliveredTo }),
       /** Retiro con el código de la app (prototipo «Simular retiro en portería»). */
       pickup: (id: string) => post<Parcel>(`/parcels/${id}/pickup`),

@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SvgXml } from 'react-native-svg';
 import type { AccessPass, Parcel } from '@condominio360/shared';
@@ -24,6 +25,7 @@ const when = (iso: string) => {
 
 /** Hoja `pkg`: foto de recepción, QR y código de retiro. */
 function PkgSheet({ p }: { p: Parcel }) {
+  const t = useTheme();
   const qc = useQueryClient();
   const toast = useToast();
   const { closeSheet } = useSheet();
@@ -37,22 +39,33 @@ function PkgSheet({ p }: { p: Parcel }) {
   });
   return (
     <View>
-      <SheetTitle>Retirar paquete</SheetTitle>
-      <Mute>{`${p.description} · llegó ${when(p.receivedAt)}`}</Mute>
-      <View style={{ borderRadius: 16, overflow: 'hidden', marginVertical: 10, aspectRatio: 320 / 140 }}>
-        <SvgXml xml={BOX_SVG} width="100%" height="100%" accessibilityLabel="Foto de recepción simulada" />
+      <SheetTitle>{p.status === 'RECEIVED' ? 'Retirar paquete' : 'Paquete entregado'}</SheetTitle>
+      <Mute>{[p.carrier, p.description, `llegó ${when(p.receivedAt)}`].filter(Boolean).join(' · ')}</Mute>
+      <View style={{ borderRadius: 16, overflow: 'hidden', marginVertical: 10, aspectRatio: p.photoUrl ? 4 / 3 : 320 / 140, backgroundColor: t.line }}>
+        {p.photoUrl ? (
+          <Image source={{ uri: p.photoUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Foto que sacó portería al recibir el paquete" />
+        ) : (
+          <SvgXml xml={BOX_SVG} width="100%" height="100%" accessibilityLabel="Foto de recepción simulada" />
+        )}
       </View>
-      {!!p.pickupCode && (
+      {!!p.receivedByName && <Mute>{`Lo recibió ${p.receivedByName} en portería`}</Mute>}
+      {p.status === 'RECEIVED' && !!p.pickupCode && (
         <>
           <QrBox value={p.pickupCode} />
           <Text style={[heading(18, 800), { textAlign: 'center' }]}>{p.pickupCode}</Text>
         </>
       )}
-      <Mute center>Mostrá este código en portería.</Mute>
-      {ok.error ? <ErrorText error={ok.error} /> : null}
-      <View style={{ marginTop: 12 }}>
-        <Button block title="Simular retiro en portería" loading={ok.isPending} onPress={() => ok.mutate()} />
-      </View>
+      {p.status === 'RECEIVED' ? (
+        <>
+          <Mute center>Mostrá este código en portería.</Mute>
+          {ok.error ? <ErrorText error={ok.error} /> : null}
+          <View style={{ marginTop: 12 }}>
+            <Button block title="Simular retiro en portería" loading={ok.isPending} onPress={() => ok.mutate()} />
+          </View>
+        </>
+      ) : (
+        <Mute>{`Entregado${p.deliveredTo ? ' a ' + p.deliveredTo : ''}${p.deliveredAt ? ' · ' + when(p.deliveredAt) : ''}`}</Mute>
+      )}
     </View>
   );
 }
@@ -106,6 +119,15 @@ export default function Parcels() {
   const { sheet } = useSheet();
   const { membership } = useAuth();
   const parcels = useQuery({ queryKey: ['parcels', 'mine'], queryFn: () => api.parcels.list({ mine: true }) });
+  // Desde el aviso push (`?open=<id>`): abre la hoja de ese paquete una sola vez.
+  const { open } = useLocalSearchParams<{ open?: string }>();
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    const p = open && opened.current !== open ? parcels.data?.find((x) => x.id === open) : undefined;
+    if (!p) return;
+    opened.current = open!;
+    sheet(<PkgSheet p={p} />);
+  }, [open, parcels.data, sheet]);
   const passes = useQuery({ queryKey: ['passes', 'mine'], queryFn: () => api.access.passes({ mine: true }) });
   const unit = membership?.units[0]?.code ?? '';
   const deliveries = (passes.data ?? []).filter((p) => p.kind === 'DELIVERY' && p.status === 'ACTIVE' && new Date(p.validUntil) > new Date());
@@ -117,9 +139,10 @@ export default function Parcels() {
       el: (
         <Item
           key={p.id}
-          lead={<Ico icon="box" color={p.status === 'RECEIVED' ? t.sun : t.mute} />}
-          title={p.description}
+          lead={p.photoUrl ? <Image source={{ uri: p.photoUrl }} style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: t.line }} accessibilityLabel="Foto del paquete" /> : <Ico icon="box" color={p.status === 'RECEIVED' ? t.sun : t.mute} />}
+          title={p.carrier ? `${p.description} · ${p.carrier}` : p.description}
           sub={`${when(p.receivedAt)} · Portería${p.receivedByName ? ' · ' + p.receivedByName : ''}`}
+          onPress={p.photoUrl ? () => sheet(<PkgSheet p={p} />) : undefined}
           end={p.status === 'RECEIVED' ? <Button small title="Retirar" onPress={() => sheet(<PkgSheet p={p} />)} /> : <Pill label="Entregado" bg={tint(t.green, 15)} color={t.green} />}
         />
       ),

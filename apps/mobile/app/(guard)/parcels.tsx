@@ -1,29 +1,74 @@
 import { useMemo, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Image, Pressable, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Parcel, ParcelOption } from '@condominio360/shared';
 import { api } from '../../src/api';
-import { Badge, Button, Card, Chip, ErrorText, Field, fmtTime, H2, P, Row, Screen } from '../../src/ui';
+import { takePhoto, uploadPhoto, type LocalPhoto } from '../../src/photo';
+import { useTheme } from '../../src/theme';
+import { Badge, Button, Card, Chip, ErrorText, Field, fmtTime, H2, P, Row, Screen, Sheet } from '../../src/ui';
 
+/** Paquetería de portería (fase 9): unidad → qué llegó → empresa → foto → «Registrar y avisar». */
 export default function GuardParcels() {
+  const t = useTheme();
   const qc = useQueryClient();
   const units = useQuery({ queryKey: ['units'], queryFn: () => api.units.list() });
+  const condo = useQuery({ queryKey: ['condominium'], queryFn: api.condominiums.current });
+  const opts = useQuery({ queryKey: ['parcel-options'], queryFn: () => api.parcels.options() });
   const waiting = useQuery({ queryKey: ['parcels', 'RECEIVED'], queryFn: () => api.parcels.list({ status: 'RECEIVED' }) });
   const [search, setSearch] = useState('');
   const [unitId, setUnitId] = useState<string | null>(null);
-  const [description, setDescription] = useState('');
-  const [carrier, setCarrier] = useState('');
+  const [desc, setDesc] = useState<ParcelOption | null>(null);
+  const [descText, setDescText] = useState('');
+  const [emp, setEmp] = useState<ParcelOption | null>(null);
+  const [empText, setEmpText] = useState('');
+  const [photo, setPhoto] = useState<LocalPhoto | null>(null);
+  const [photoErr, setPhotoErr] = useState<unknown>(null);
+  const [view, setView] = useState<Parcel | null>(null);
+
+  const photoRequired = condo.data?.settings.parcelPhotoRequired ?? true;
+  const descOpts = (opts.data ?? []).filter((o) => o.kind === 'DESCRIPCION');
+  const empOpts = (opts.data ?? []).filter((o) => o.kind === 'EMPRESA');
+  // Sin lista cargada, queda el texto libre de siempre.
+  const descFree = !descOpts.length || !!desc?.freeText;
+  const empFree = !empOpts.length || !!emp?.freeText;
+  const descOk = descFree ? descText.trim().length >= 2 : !!desc;
+  const ready = !!unitId && descOk && (!photoRequired || !!photo);
 
   const filtered = useMemo(
     () => (units.data ?? []).filter((u) => !search || u.code.toLowerCase().includes(search.toLowerCase())).slice(0, 12),
     [units.data, search],
   );
 
+  const shoot = async (source: 'camera' | 'library') => {
+    setPhotoErr(null);
+    try {
+      const p = await takePhoto(source);
+      if (p) setPhoto(p);
+    } catch (e) {
+      setPhotoErr(e);
+    }
+  };
+
   const create = useMutation({
-    mutationFn: () => api.parcels.create({ unitId: unitId!, description, carrier: carrier || undefined }),
+    mutationFn: async () => {
+      const up = photo ? await uploadPhoto(photo, 'paquete.jpg') : null;
+      return api.parcels.create({
+        unitId: unitId!,
+        optionId: desc?.id,
+        description: descFree ? descText.trim() : undefined,
+        carrierOptionId: emp?.id,
+        carrier: empFree ? empText.trim() || undefined : undefined,
+        photoFileId: up?.id,
+      });
+    },
     onSuccess: () => {
-      setDescription('');
-      setCarrier('');
       setUnitId(null);
+      setSearch('');
+      setDesc(null);
+      setDescText('');
+      setEmp(null);
+      setEmpText('');
+      setPhoto(null);
       void qc.invalidateQueries({ queryKey: ['parcels'] });
     },
   });
@@ -40,19 +85,56 @@ export default function GuardParcels() {
         <Row gap={6} wrap>
           {filtered.map((u) => <Chip key={u.id} label={u.code} active={unitId === u.id} onPress={() => setUnitId(u.id)} />)}
         </Row>
-        <Field label="Descripción" value={description} onChangeText={setDescription} placeholder="Caja mediana" />
-        <Field label="Empresa" value={carrier} onChangeText={setCarrier} placeholder="DHL, PedidosYa…" />
-        <ErrorText error={create.error} />
-        <Button title="Registrar y avisar" disabled={!unitId || description.length < 2} loading={create.isPending} onPress={() => create.mutate()} />
+
+        <P bold>¿Qué llegó?</P>
+        {descOpts.length > 0 && (
+          <Row gap={6} wrap>
+            {descOpts.map((o) => <Chip key={o.id} label={o.label} active={desc?.id === o.id} onPress={() => setDesc(o)} />)}
+          </Row>
+        )}
+        {descFree && <Field label={descOpts.length ? 'Contá qué es' : 'Descripción'} value={descText} onChangeText={setDescText} placeholder="Caja mediana" />}
+
+        <P bold>Empresa</P>
+        {empOpts.length > 0 && (
+          <Row gap={6} wrap>
+            {empOpts.map((o) => <Chip key={o.id} label={o.label} active={emp?.id === o.id} onPress={() => setEmp(emp?.id === o.id ? null : o)} />)}
+          </Row>
+        )}
+        {empFree && <Field label={empOpts.length ? '¿Cuál empresa?' : 'Empresa'} value={empText} onChangeText={setEmpText} placeholder="DHL, PedidosYa…" />}
+
+        <P bold>{photoRequired ? 'Foto del paquete' : 'Foto del paquete (opcional)'}</P>
+        {photo ? (
+          <View style={{ gap: 8 }}>
+            <Image source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 14, backgroundColor: t.line }} resizeMode="cover" accessibilityLabel="Vista previa de la foto del paquete" />
+            <Button small variant="secondary" icon="camera" title="Repetir" onPress={() => void shoot('camera')} />
+          </View>
+        ) : (
+          <Row gap={8}>
+            <View style={{ flex: 1 }}><Button block icon="camera" title="Sacar foto" onPress={() => void shoot('camera')} /></View>
+            <Button variant="secondary" title="Galería" onPress={() => void shoot('library')} />
+          </Row>
+        )}
+        <ErrorText error={photoErr ?? create.error} />
+        <Button title="Registrar y avisar" disabled={!ready} loading={create.isPending} onPress={() => create.mutate()} />
       </Card>
+
       <H2>En portería ({waiting.data?.length ?? 0})</H2>
       {waiting.data?.map((p) => (
         <Card key={p.id}>
           <Row gap={10}>
-            <Badge tone="warn" label={p.unitCode ?? ''} />
-            <P bold>{p.description}</P>
+            {p.photoUrl ? (
+              <Pressable onPress={() => setView(p)} accessibilityRole="imagebutton" accessibilityLabel={`Ver foto del paquete de ${p.unitCode}`}>
+                <Image source={{ uri: p.photoUrl }} style={{ width: 56, height: 56, borderRadius: 10, backgroundColor: t.line }} />
+              </Pressable>
+            ) : null}
+            <View style={{ flex: 1, gap: 4 }}>
+              <Row gap={8}>
+                <Badge tone="warn" label={p.unitCode ?? ''} />
+                <P bold>{p.description}</P>
+              </Row>
+              <P muted>{[p.carrier, fmtTime(p.receivedAt), p.pickupCode].filter(Boolean).join(' · ')}</P>
+            </View>
           </Row>
-          <P muted>{p.carrier ?? ''} · {fmtTime(p.receivedAt)}</P>
           <Button
             small
             variant="secondary"
@@ -65,6 +147,16 @@ export default function GuardParcels() {
           />
         </Card>
       ))}
+
+      <Sheet visible={!!view} onClose={() => setView(null)}>
+        {view?.photoUrl ? (
+          <View style={{ gap: 10 }}>
+            <Image source={{ uri: view.photoUrl }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 16, backgroundColor: t.line }} resizeMode="contain" accessibilityLabel="Foto del paquete" />
+            <P bold>{`${view.unitCode} · ${view.description}`}</P>
+            <Button title="Cerrar" variant="secondary" onPress={() => setView(null)} />
+          </View>
+        ) : null}
+      </Sheet>
     </Screen>
   );
 }

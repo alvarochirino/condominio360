@@ -7,7 +7,7 @@ import { useAuth } from './auth';
 import { noteIcon, NOTE_QUERIES } from './realtime';
 import type { IconName } from './Icon';
 
-type Pending = { screen?: string; condominiumId?: string };
+type Pending = { screen?: string; condominiumId?: string; parcelId?: string };
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 
 /**
@@ -30,7 +30,7 @@ export function usePushNotifications(note: (msg: string, icon?: IconName) => voi
     if (handled.current === id) return; // la misma respuesta no navega dos veces
     handled.current = id;
     const d = last.notification.request.content.data ?? {};
-    setPending({ screen: str(d.screen), condominiumId: str(d.condominiumId) });
+    setPending({ screen: str(d.screen), condominiumId: str(d.condominiumId), parcelId: str(d.parcelId) });
     void Notifications.clearLastNotificationResponseAsync();
   }, [last]);
 
@@ -43,7 +43,9 @@ export function usePushNotifications(note: (msg: string, icon?: IconName) => voi
     }
     setPending(null);
     const route = pushRoute(pending.screen, profile);
-    if (route) setTimeout(() => router.push(route as never), 0);
+    // Aviso de paquete (fase 9): abre directo la hoja de ese paquete con la foto.
+    const target = route && pending.parcelId && profile === 'resident' ? `${route}?open=${encodeURIComponent(pending.parcelId)}` : route;
+    if (target) setTimeout(() => router.push(target as never), 0);
   }, [pending, ready, me, membership, profile, selectMembership, router]);
 
   useEffect(() => {

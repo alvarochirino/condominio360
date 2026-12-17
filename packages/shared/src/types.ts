@@ -78,6 +78,8 @@ export interface CondominiumSettings {
   /** Portería 24 horas (prototipo app «Interno 100»). */
   gateLabel: string;
   gatePhone: string | null;
+  /** Fase 9: el guardia tiene que sacar foto del paquete al recibirlo. */
+  parcelPhotoRequired: boolean;
 }
 
 export interface Condominium {
@@ -297,7 +299,46 @@ export interface Parcel {
   deliveredTo: string | null;
   pickupCode?: string | null;
   receivedByName?: string | null;
+  /** Fase 9: opción de la lista elegida y foto del guardia (URL firmada, vence). */
+  optionId?: string | null;
+  photoUrl?: string | null;
 }
+
+/** Fase 9: opciones de paquetería del condominio. */
+export type ParcelOptionKind = 'DESCRIPCION' | 'EMPRESA';
+export interface ParcelOption {
+  id: string;
+  kind: ParcelOptionKind;
+  label: string;
+  /** «Otro/Otra»: habilita el texto libre. */
+  freeText: boolean;
+  sortOrder: number;
+  active: boolean;
+}
+export interface ParcelInput {
+  unitId: string;
+  /** Opción de descripción; si es «Otro», va el texto en `description`. */
+  optionId?: string;
+  description?: string;
+  /** Opción de empresa; si es «Otra», va el texto en `carrier`. */
+  carrierOptionId?: string;
+  carrier?: string;
+  recipientName?: string;
+  photoFileId?: string;
+}
+
+/** Fase 9: contactos que el residente llama desde Más. */
+export type EmergencyKind = 'ADMINISTRACION' | 'BOMBEROS' | 'POLICIA' | 'AMBULANCIA' | 'OTRO';
+export interface EmergencyContact {
+  id: string;
+  kind: EmergencyKind;
+  label: string;
+  phone: string;
+  sortOrder: number;
+  active: boolean;
+}
+/** Portería y administración se atienden por intercomunicador (tono simulado); el resto marca directo. */
+export const SIMULATED_CALL_KINDS: readonly EmergencyKind[] = ['ADMINISTRACION'];
 
 export interface MaintenanceTicket {
   id: string;

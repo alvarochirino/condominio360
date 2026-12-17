@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   Res,
   StreamableFile,
   UploadedFile,
@@ -24,6 +25,7 @@ import { Readable } from 'stream';
 import type { RequestContext } from '../../common/context';
 import { Ctx, Public } from '../../common/decorators';
 import { PrismaService } from '../../prisma/prisma.service';
+import { verifySignature } from './file-sign';
 
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -109,14 +111,20 @@ export class FilesController {
   }
 
   /**
-   * Descarga pública por id (cuid no adivinable). Para documentos sensibles en producción
-   * se recomienda URL firmada con vencimiento.
+   * Descarga por id (cuid no adivinable). Los archivos privados (fotos de paquetes) piden además una
+   * URL firmada vigente (`exp` + `sig`), que sólo entrega la API a quien puede verlos.
    */
   @Public()
   @Get(':id')
-  async download(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+  async download(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+    @Query('exp') exp?: string,
+    @Query('sig') sig?: string,
+  ) {
     const f = await this.prisma.fileObject.findUnique({ where: { id } });
     if (!f) throw new NotFoundException();
+    if (f.private && !verifySignature(this.cfg.get<string>('jwt.accessSecret') ?? '', id, exp, sig)) throw new NotFoundException();
     res.set({ 'Content-Type': f.mimeType, 'Cache-Control': 'private, max-age=86400' });
     return new StreamableFile(await this.storage.get(f.key));
   }

@@ -1,6 +1,6 @@
-import { Body, Controller, Get, NotFoundException, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { ModuleKey, Prisma } from '@prisma/client';
+import { EmergencyKind, ModuleKey, Prisma } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -12,8 +12,8 @@ import {
   IsString,
   Max,
   Min,
-  ValidateNested, MaxLength } from 'class-validator';
-import type { Condominium } from '@condominio360/shared';
+  ValidateNested, MaxLength, Matches, MinLength } from 'class-validator';
+import type { Condominium, EmergencyContact } from '@condominio360/shared';
 import { AuditService } from '../../common/audit.service';
 import type { AuthUser, RequestContext } from '../../common/context';
 import { Ctx, CurrentUser, NoCondominium, Roles } from '../../common/decorators';
@@ -40,6 +40,7 @@ export function toCondominium(c: CondoWithModules): Condominium {
       autoEmitExpensas: c.autoEmitExpensas,
       gateLabel: c.gateLabel,
       gatePhone: c.gatePhone,
+      parcelPhotoRequired: c.parcelPhotoRequired,
     },
     modules: Object.values(ModuleKey).map((key) => ({
       key,
@@ -61,9 +62,35 @@ class SettingsDto {
   @IsOptional() @IsBoolean() autoEmitExpensas?: boolean;
   @IsOptional() @IsString() @MaxLength(40) gateLabel?: string;
   @IsOptional() @IsString() @MaxLength(30) gatePhone?: string;
+  @IsOptional() @IsBoolean() parcelPhotoRequired?: boolean;
   @IsOptional() @IsString() name?: string;
   @IsOptional() @IsString() address?: string;
   @IsOptional() @IsString() logoUrl?: string;
+}
+
+const PHONE = /^[+\d][\d\s-]{1,19}$/;
+const toContact = (c: Prisma.EmergencyContactGetPayload<object>): EmergencyContact => ({
+  id: c.id,
+  kind: c.kind,
+  label: c.label,
+  phone: c.phone,
+  sortOrder: c.sortOrder,
+  active: c.active,
+});
+
+export class ContactDto {
+  @IsEnum(EmergencyKind) kind: EmergencyKind;
+  @IsString() @MinLength(2) @MaxLength(40) label: string;
+  @IsString() @Matches(PHONE, { message: 'Teléfono inválido (sólo números, espacios, guiones y +)' }) phone: string;
+  @IsOptional() @IsInt() @Min(0) @Max(999) sortOrder?: number;
+}
+
+export class UpdateContactDto {
+  @IsOptional() @IsEnum(EmergencyKind) kind?: EmergencyKind;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(40) label?: string;
+  @IsOptional() @IsString() @Matches(PHONE, { message: 'Teléfono inválido (sólo números, espacios, guiones y +)' }) phone?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(999) sortOrder?: number;
+  @IsOptional() @IsBoolean() active?: boolean;
 }
 
 class CreateOrganizationDto {
@@ -130,6 +157,44 @@ export class CondominiumsController {
     await this.prisma.condominium.update({ where: { id: ctx.condominiumId }, data: dto });
     await this.audit.log(ctx, 'SETTINGS_UPDATED', 'Condominium', ctx.condominiumId, { ...dto });
     return this.current(ctx);
+  }
+
+  // --------- Contactos de emergencia (fase 9) ---------
+
+  @Get('condominiums/current/contacts')
+  async contacts(@Ctx() ctx: RequestContext, @Query('all') all?: string) {
+    const rows = await this.prisma.emergencyContact.findMany({
+      where: { condominiumId: ctx.condominiumId, ...(all === 'true' && ctx.isStaff ? {} : { active: true }) },
+      orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
+    });
+    return rows.map(toContact);
+  }
+
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR')
+  @Post('condominiums/current/contacts')
+  async createContact(@Ctx() ctx: RequestContext, @Body() dto: ContactDto) {
+    const c = await this.prisma.emergencyContact.create({ data: { ...dto, label: dto.label.trim(), phone: dto.phone.trim(), condominiumId: ctx.condominiumId } });
+    await this.audit.log(ctx, 'CONTACT_CREATED', 'EmergencyContact', c.id, { label: c.label });
+    return toContact(c);
+  }
+
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR')
+  @Patch('condominiums/current/contacts/:id')
+  async updateContact(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() dto: UpdateContactDto) {
+    if (!(await this.prisma.emergencyContact.findFirst({ where: { id, condominiumId: ctx.condominiumId } }))) throw new NotFoundException('Contacto no encontrado');
+    const c = await this.prisma.emergencyContact.update({ where: { id }, data: { ...dto, label: dto.label?.trim(), phone: dto.phone?.trim() } });
+    await this.audit.log(ctx, 'CONTACT_UPDATED', 'EmergencyContact', id, { label: c.label, ...dto });
+    return toContact(c);
+  }
+
+  @Roles('ORG_ADMIN', 'ADMINISTRADOR')
+  @HttpCode(204)
+  @Delete('condominiums/current/contacts/:id')
+  async deleteContact(@Ctx() ctx: RequestContext, @Param('id') id: string) {
+    const c = await this.prisma.emergencyContact.findFirst({ where: { id, condominiumId: ctx.condominiumId } });
+    if (!c) throw new NotFoundException('Contacto no encontrado');
+    await this.prisma.emergencyContact.delete({ where: { id } });
+    await this.audit.log(ctx, 'CONTACT_DELETED', 'EmergencyContact', id, { label: c.label });
   }
 
   // --------- Organizaciones (superadministración) ---------

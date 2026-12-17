@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LABELS, type AccessPass, type AccessPassKind } from '@condominio360/shared';
+import { LABELS, type AccessPass, type AccessPassKind, type Parcel } from '@condominio360/shared';
 import { api } from '../api';
 import { QrSvg } from '../components/QrSvg';
-import { ErrorBox, useToast } from '../components/ui';
+import { ErrorBox, Modal, useToast } from '../components/ui';
+import { ParcelOptionsPanel, useCanManage } from './Extensions9';
 import { SecurityPanel } from './Community';
 import { hhmm, localDate } from '../lib/format';
 import { unitLabel } from '../lib/units';
@@ -22,6 +23,8 @@ export function AccessPage() {
   const units = useQuery({ queryKey: ['units'], queryFn: () => api.units.list() });
   const visits = useQuery({ queryKey: ['access', 'visits'], queryFn: api.access.visits, refetchInterval: 20_000 });
   const parcels = useQuery({ queryKey: ['parcels'], queryFn: () => api.parcels.list(), refetchInterval: 20_000 });
+  const options = useQuery({ queryKey: ['parcel-options'], queryFn: () => api.parcels.options() });
+  const canManage = useCanManage();
   const firstUnit = units.data?.[0]?.id ?? '';
 
   // Autorizar ingreso (fVis)
@@ -34,6 +37,18 @@ export function AccessPage() {
   // Recepción de paquetes (fPkg)
   const [kUnit, setKUnit] = useState('');
   const [desc, setDesc] = useState('');
+  const [kOpt, setKOpt] = useState('');
+  const [kEmp, setKEmp] = useState('');
+  const [kEmpText, setKEmpText] = useState('');
+  const [kPhoto, setKPhoto] = useState<File | null>(null);
+  const [kFileKey, setKFileKey] = useState(0);
+  const [viewPkg, setViewPkg] = useState<Parcel | null>(null);
+  const descOpts = (options.data ?? []).filter((o) => o.kind === 'DESCRIPCION');
+  const empOpts = (options.data ?? []).filter((o) => o.kind === 'EMPRESA');
+  const descOpt = descOpts.find((o) => o.id === kOpt);
+  const empOpt = empOpts.find((o) => o.id === kEmp);
+  const descFree = !descOpts.length || !!descOpt?.freeText;
+  const empFree = !!empOpt?.freeText;
   useEffect(() => {
     if (firstUnit) {
       setVUnit((v) => v || firstUnit);
@@ -77,10 +92,30 @@ export function AccessPage() {
     onError: (e) => toast(errMsg(e)),
   });
   const createPkg = useMutation({
-    mutationFn: () => api.parcels.create({ unitId: kUnit, description: desc.trim() }),
+    mutationFn: async () => {
+      let photoFileId: string | undefined;
+      if (kPhoto) {
+        const form = new FormData();
+        form.append('file', kPhoto);
+        photoFileId = (await api.files.upload(form)).id;
+      }
+      return api.parcels.create({
+        unitId: kUnit,
+        optionId: descOpt?.id,
+        description: descFree ? desc.trim() : undefined,
+        carrierOptionId: empOpt?.id,
+        carrier: empFree ? kEmpText.trim() || undefined : undefined,
+        photoFileId,
+      });
+    },
     onSuccess: (p) => {
       toast(`Notificación enviada a ${p.unitCode}.`);
       setDesc('');
+      setKOpt('');
+      setKEmp('');
+      setKEmpText('');
+      setKPhoto(null);
+      setKFileKey((k) => k + 1);
       refresh();
     },
     onError: (e) => toast(errMsg(e)),
@@ -97,7 +132,8 @@ export function AccessPage() {
   };
   const onPkg = (e: FormEvent) => {
     e.preventDefault();
-    if (desc.trim() && kUnit) createPkg.mutate();
+    if (kPhoto && (!['image/jpeg', 'image/png', 'image/webp'].includes(kPhoto.type) || kPhoto.size > 8 * 1024 * 1024)) return toast('La foto tiene que ser JPG, PNG o WEBP de hasta 8 MB.');
+    if (kUnit && (descFree ? desc.trim() : descOpt)) createPkg.mutate();
   };
 
   const today = localDate();
@@ -189,9 +225,39 @@ export function AccessPage() {
                 {unitOpts}
               </select>
             </label>
-            <label htmlFor="kD">
-              Descripción
-              <input id="kD" name="desc" required placeholder="Caja pequeña · Courier" value={desc} onChange={(e) => setDesc(e.target.value)} />
+            {descOpts.length > 0 && (
+              <label htmlFor="kO">
+                Qué llegó
+                <select id="kO" required value={kOpt} onChange={(e) => setKOpt(e.target.value)}>
+                  <option value="">Elegí…</option>
+                  {descOpts.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+            )}
+            {descFree && (
+              <label htmlFor="kD">
+                {descOpts.length ? 'Detalle' : 'Descripción'}
+                <input id="kD" name="desc" required minLength={2} placeholder="Caja pequeña · Courier" value={desc} onChange={(e) => setDesc(e.target.value)} />
+              </label>
+            )}
+            {empOpts.length > 0 && (
+              <label htmlFor="kE">
+                Empresa
+                <select id="kE" value={kEmp} onChange={(e) => setKEmp(e.target.value)}>
+                  <option value="">Sin dato</option>
+                  {empOpts.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+            )}
+            {empFree && (
+              <label htmlFor="kEt">
+                ¿Cuál empresa?
+                <input id="kEt" maxLength={60} value={kEmpText} onChange={(e) => setKEmpText(e.target.value)} />
+              </label>
+            )}
+            <label htmlFor="kF">
+              Foto (opcional desde el panel)
+              <input key={kFileKey} id="kF" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setKPhoto(e.target.files?.[0] ?? null)} />
             </label>
             <button className="btn pri" type="submit" disabled={createPkg.isPending}>
               Registrar y notificar
@@ -202,6 +268,7 @@ export function AccessPage() {
               <thead>
                 <tr>
                   <th>Hora</th>
+                  <th>Foto</th>
                   <th>Unidad</th>
                   <th>Paquete</th>
                   <th>Estado</th>
@@ -212,8 +279,17 @@ export function AccessPage() {
                 {pkgs.map((p) => (
                   <tr key={p.id}>
                     <td>{hhmm(p.receivedAt)}</td>
+                    <td>
+                      {p.photoUrl ? (
+                        <button className="btn sm" style={{ padding: 0, overflow: 'hidden', width: 40, height: 40 }} onClick={() => setViewPkg(p)} aria-label={`Ver foto del paquete de ${p.unitCode}`}>
+                          <img src={p.photoUrl} alt="" style={{ width: 40, height: 40, objectFit: 'cover', display: 'block' }} />
+                        </button>
+                      ) : (
+                        <span className="mute">–</span>
+                      )}
+                    </td>
                     <td>{p.unitCode}</td>
-                    <td>{p.description}</td>
+                    <td>{p.carrier ? `${p.description} · ${p.carrier}` : p.description}</td>
                     <td>
                       <span className={`chip ${p.status === 'DELIVERED' ? 'ok' : 'pendiente'}`}>{p.status === 'DELIVERED' ? 'Entregado' : 'En portería'}</span>
                     </td>
@@ -278,7 +354,13 @@ export function AccessPage() {
           </table>
         </div>
       </section>
+      {canManage && <ParcelOptionsPanel />}
       <SecurityPanel />
+      {viewPkg?.photoUrl && (
+        <Modal title={`Paquete · ${viewPkg.unitCode}`} sub={[viewPkg.description, viewPkg.carrier, viewPkg.receivedByName && `recibió ${viewPkg.receivedByName}`, hhmm(viewPkg.receivedAt)].filter(Boolean).join(' · ')} onClose={() => setViewPkg(null)}>
+          <img src={viewPkg.photoUrl} alt={`Foto del paquete de ${viewPkg.unitCode}`} style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 12 }} />
+        </Modal>
+      )}
     </>
   );
 }

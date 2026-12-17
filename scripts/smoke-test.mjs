@@ -35,6 +35,15 @@ function check(name, cond, extra) {
   }
 }
 
+/** Sube una imagen PNG de 1 px con el token dado (fotos de paquetes, árboles…). */
+const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+async function uploadPng(token, condo, name = 'foto.png') {
+  const form = new FormData();
+  form.append('file', new Blob([PNG_1PX], { type: 'image/png' }), name);
+  const res = await fetch(API + '/files', { method: 'POST', headers: { authorization: `Bearer ${token}`, ...(condo ? { 'x-condominium-id': condo } : {}) }, body: form });
+  return res.json();
+}
+
 async function call(token, method, path, body, condo) {
   const res = await fetch(API + path, {
     method,
@@ -162,8 +171,10 @@ async function main() {
   const v2 = await G('POST', '/access/validate', { code: pass.data.code, direction: 'IN' });
   check('segundo ingreso con pase de 1 uso rechazado', v2.data.valid === false, v2.data);
   check('residente no puede validar pases', (await R('POST', '/access/validate', { code: pass.data.code })).status === 403);
-  const parcel = await G('POST', '/parcels', { unitId, description: 'Caja smoke', carrier: 'DHL' });
-  check('guardia registra paquete', parcel.status === 201);
+  check('guardia sin foto del paquete → 400', (await G('POST', '/parcels', { unitId, description: 'Caja smoke', carrier: 'DHL' })).status === 400);
+  const gPhoto = await uploadPng(guard.accessToken, null, 'paquete.png');
+  const parcel = await G('POST', '/parcels', { unitId, description: 'Caja smoke', carrier: 'DHL', photoFileId: gPhoto.id });
+  check('guardia registra paquete con foto', parcel.status === 201 && !!parcel.data.photoUrl, parcel.data);
   const myParcels = (await R('GET', '/parcels?mine=true')).data;
   check('residente ve su paquete', myParcels.some((p) => p.id === parcel.data.id));
 
@@ -295,9 +306,73 @@ async function main() {
   check('superadministrador opera en otro condominio', (await call(sa.accessToken, 'GET', '/dashboard/summary', null, saOther.condominiumId)).status === 200);
 
   await fase4(A, R, admin, sa, toborochi.condominiumId, other.condominiumId, unitId);
+  await fase9(A, R, toborochi.condominiumId, other.condominiumId, unitId, res.accessToken);
 
   console.log(failures ? `\n${failures} verificación(es) fallaron` : '\nTodas las verificaciones pasaron');
   process.exit(failures ? 1 : 0);
+}
+
+/** Fase 9 (extensiones): paquetería con lista y foto privada; contactos de emergencia. */
+async function fase9(A, R, tobId, motacuId, residentUnitId, resToken) {
+  console.log('\nFase 9 · Paquetería con foto y contactos de emergencia');
+  const gTok = (await login('guardia@toborochi.bo')).accessToken;
+  const G = (m, p, b) => call(gTok, m, p, b, tobId);
+  const opts = (await G('GET', '/parcels/options')).data;
+  const caja = opts.find((o) => o.label === 'Caja mediana');
+  const dhl = opts.find((o) => o.kind === 'EMPRESA' && o.label === 'DHL');
+  const otro = opts.find((o) => o.kind === 'DESCRIPCION' && o.freeText);
+  check('lista de paquetería del condominio', !!caja && !!dhl && !!otro && opts.some((o) => o.label === 'Correos de Bolivia'), opts?.length);
+  const optsM = (await A('GET', '/parcels/options')).data;
+  const motOpts = (await call((await login('admin@toborochi.bo')).accessToken, 'GET', '/parcels/options', null, motacuId)).data;
+  check('cada condominio tiene su propia lista', motOpts.length > 0 && !motOpts.some((o) => optsM.some((x) => x.id === o.id)));
+
+  const photo = await uploadPng(gTok, tobId, 'paquete.png');
+  const p = await G('POST', '/parcels', { unitId: residentUnitId, optionId: caja.id, carrierOptionId: dhl.id, photoFileId: photo.id });
+  check('paquete elegido de la lista y con foto', p.status === 201 && p.data.description === 'Caja mediana' && p.data.carrier === 'DHL' && /sig=/.test(p.data.photoUrl ?? ''), p.data);
+  const mine = (await R('GET', '/parcels?mine=true')).data.find((x) => x.id === p.data.id);
+  check('el residente ve la foto con URL firmada', !!mine?.photoUrl && (await fetch(mine.photoUrl)).status === 200, mine);
+  check('la foto sin firma no se descarga', (await fetch(`${API}/files/${photo.id}`)).status === 404);
+  check('la foto con firma alterada no se descarga', (await fetch(mine.photoUrl.replace(/sig=[^&]+/, 'sig=xxxx'))).status === 404);
+  const note = (await R('GET', '/notifications')).data.find((n) => n.data?.parcelId === p.data.id);
+  check('el aviso lleva empresa, código y foto', !!note && note.body.includes('DHL') && note.body.includes(p.data.pickupCode) && /sig=/.test(note.data.photoUrl ?? ''), note);
+  check('la misma foto no sirve pa’ otro paquete', (await G('POST', '/parcels', { unitId: residentUnitId, optionId: caja.id, photoFileId: photo.id })).status === 400);
+  const resPhoto = await uploadPng(resToken, tobId, 'ajena.png');
+  check('foto subida por otro usuario → 403', (await G('POST', '/parcels', { unitId: residentUnitId, optionId: caja.id, photoFileId: resPhoto.id })).status === 403);
+  check('opción de otro condominio → 400', (await G('POST', '/parcels', { unitId: residentUnitId, optionId: motOpts[0].id, photoFileId: (await uploadPng(gTok, tobId)).id })).status === 400);
+  check('«Otro» sin detalle → 400', (await G('POST', '/parcels', { unitId: residentUnitId, optionId: otro.id, photoFileId: (await uploadPng(gTok, tobId)).id })).status === 400);
+  const po = await G('POST', '/parcels', { unitId: residentUnitId, optionId: otro.id, description: 'Planta en maceta', photoFileId: (await uploadPng(gTok, tobId)).id });
+  check('«Otro» con detalle escrito', po.status === 201 && po.data.description === 'Planta en maceta', po.data);
+
+  // Residente de otra unidad: no ve el paquete ni su foto.
+  const zu = await A('POST', '/units', { code: `Y-${String(Date.now()).slice(-4)}`, coefficient: 0.001 });
+  const zMail = `vecino${Date.now()}@toborochi.bo`;
+  await A('POST', `/units/${zu.data.id}/residents`, { email: zMail, fullName: 'Vecino de prueba', type: 'OWNER', password: 'Prueba2026!' });
+  const Z = (m, path, b) => call(zTok, m, path, b, tobId);
+  const zTok = (await login(zMail, 'Prueba2026!')).accessToken;
+  const zList = (await Z('GET', '/parcels')).data;
+  check('residente de otra unidad no ve el paquete ni su foto', Array.isArray(zList) && !zList.some((x) => x.id === p.data.id), zList?.length);
+
+  // Administración: lista y foto obligatoria.
+  const no = await A('POST', '/parcels/options', { kind: 'EMPRESA', label: 'Mercado Libre' });
+  check('administración agrega una empresa', no.status === 201 && (await G('GET', '/parcels/options')).data.some((o) => o.id === no.data.id), no.data);
+  check('residente no edita la lista → 403', (await R('POST', '/parcels/options', { kind: 'EMPRESA', label: 'X empresa' })).status === 403);
+  await A('PATCH', `/parcels/options/${no.data.id}`, { active: false });
+  check('opción pausada no aparece en portería', !(await G('GET', '/parcels/options')).data.some((o) => o.id === no.data.id) && (await A('GET', '/parcels/options?all=true')).data.some((o) => o.id === no.data.id));
+  await A('PATCH', '/condominiums/current/settings', { parcelPhotoRequired: false });
+  check('foto opcional: guardia registra sin foto', (await G('POST', '/parcels', { unitId: residentUnitId, optionId: caja.id })).status === 201);
+  const back = await A('PATCH', '/condominiums/current/settings', { parcelPhotoRequired: true });
+  check('foto obligatoria otra vez', back.data.settings.parcelPhotoRequired === true && (await G('POST', '/parcels', { unitId: residentUnitId, optionId: caja.id })).status === 400);
+
+  // Contactos de emergencia.
+  const cs = (await R('GET', '/condominiums/current/contacts')).data;
+  check('contactos de emergencia en la app', ['BOMBEROS', 'POLICIA', 'AMBULANCIA'].every((k) => cs.some((c) => c.kind === k)) && cs.find((c) => c.kind === 'BOMBEROS').phone === '119', cs);
+  const nc = await A('POST', '/condominiums/current/contacts', { kind: 'OTRO', label: 'Guardia municipal', phone: '+591 3 3330000' });
+  check('administración agrega un contacto', nc.status === 201, nc.data);
+  check('teléfono inválido → 400', (await A('POST', '/condominiums/current/contacts', { kind: 'OTRO', label: 'Malo', phone: 'llamame' })).status === 400);
+  check('residente no agrega contactos → 403', (await R('POST', '/condominiums/current/contacts', { kind: 'OTRO', label: 'Yo', phone: '123' })).status === 403);
+  await A('PATCH', `/condominiums/current/contacts/${nc.data.id}`, { active: false });
+  check('contacto pausado no aparece en la app', !(await R('GET', '/condominiums/current/contacts')).data.some((c) => c.id === nc.data.id));
+  check('quitar contacto', (await A('DELETE', `/condominiums/current/contacts/${nc.data.id}`)).status === 204);
 }
 
 /** Fase 2: copropietarios, expensas y pagos, áreas comunes y accesos (W2–W5 del prototipo admin). */
@@ -443,7 +518,7 @@ async function fase4(A, R, admin, sa, tobId, motacuId, residentUnitId) {
   check('avisos que querés recibir', pr.status === 200 && pr.data.paquetes === false && pr.data.pagos === true, pr.data);
   const resUnit = { id: residentUnitId };
   const before = (await R('GET', '/notifications')).data.length;
-  const pk = await G('POST', '/parcels', { unitId: resUnit.id, description: 'Caja chica · prueba' });
+  const pk = await G('POST', '/parcels', { unitId: resUnit.id, description: 'Caja chica · prueba', photoFileId: (await uploadPng((await login('guardia@toborochi.bo')).accessToken, tobId)).id });
   check('paquete con código de retiro', pk.status === 201 && /^P-\d{4}$/.test(pk.data.pickupCode), pk.data);
   check('preferencia apagada: sin aviso de paquete', (await R('GET', '/notifications')).data.length === before);
   await R('PUT', '/notifications/preferences', { paquetes: true });
