@@ -1,5 +1,5 @@
 /**
- * Verde Toborochi y Rincón de los changos: ilustraciones del prototipo (`treeArt`, `ANIM`/`animSvg`, `vidScene`,
+ * Verde Toborochi y Rincón de los velatacuses: ilustraciones del prototipo (`treeArt`, `ANIM`/`animSvg`, `vidScene`,
  * `WASTE`, `BINS`) y piezas compartidas entre pantallas.
  */
 import { Text, View } from 'react-native';

@@ -27,7 +27,7 @@ const dayLaPaz = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ })
 /** Los árboles jóvenes se cuentan a 5 kg/año (prototipo `treeTotal`). */
 const YOUNG_KG = 5;
 export const KIDS_CONSENT_TEXT =
-  'Soy el adulto responsable de este chango y autorizo que use el Rincón de los changos y Verde Toborochi con mi perfil familiar.';
+  'Soy el adulto responsable de este velatacú y autorizo que use el Rincón de los velatacuses y Verde Toborochi con mi perfil familiar.';
 
 // ---------------------------------------------------------------- Puntos de guardián
 
@@ -45,10 +45,10 @@ export class GuardianPoints {
     });
   }
 
-  /** El contenido infantil requiere al menos un chango registrado con consentimiento del adulto. */
+  /** El contenido infantil requiere al menos un velatacú registrado con consentimiento del adulto. */
   async assertConsent(ctx: RequestContext) {
     if ((await this.consentedKids(ctx)).length === 0)
-      throw new ForbiddenException('Registrá a tus changos con tu consentimiento pa’ entrar al rincón');
+      throw new ForbiddenException('Registrá a tus velatacuses con tu consentimiento pa’ entrar al rincón');
   }
 
   progress(ctx: RequestContext) {
@@ -74,7 +74,7 @@ export class GuardianPoints {
         condominiumId: ctx.condominiumId,
         title: 'Nueva insignia',
         body: `¡Ganaste la insignia “${b}”! Qué lindo, pues.`,
-        data: { screen: 'changos' },
+        data: { screen: 'velatacuses' },
       });
     return { points: total, added: points, why, newBadges };
   }
@@ -265,7 +265,7 @@ export class GreenController {
     if (t.stage !== 'JOVEN' || !t.active) throw new BadRequestException('Este árbol no se puede adoptar');
     if (t.adoptions.length) throw new BadRequestException('Este árbol ya tiene guardián');
     const kid = await this.prisma.kidProfile.findFirst({ where: { id: dto.kidId, userId: ctx.userId, condominiumId: ctx.condominiumId, revokedAt: null } });
-    if (!kid) throw new ForbiddenException('El chango tiene que estar registrado con tu consentimiento');
+    if (!kid) throw new ForbiddenException('El velatacú tiene que estar registrado con tu consentimiento');
     const nick = dto.nickname?.trim() || null;
     const text = `${kid.name} lo adoptó${nick ? ` y lo llamó “${nick}”` : ''}`;
     await this.prisma.$transaction(async (tx) => {
@@ -396,7 +396,7 @@ export class GreenController {
   }
 }
 
-// ---------------------------------------------------------------- Rincón de los changos
+// ---------------------------------------------------------------- Rincón de los velatacuses
 
 const toKid = (k: { id: string; name: string; age: number; consentAt: Date }): KidProfile => ({ id: k.id, name: k.name, age: k.age, consentAt: k.consentAt.toISOString() });
 
@@ -440,7 +440,7 @@ const AWARD: Record<AwardDto['reason'], [number, string]> = {
 /** Valida la forma de `data` según el tipo (lo que la app necesita para mostrarlo). */
 export function checkContent(kind: KidsContentKind, audience: string | null | undefined, data: Record<string, unknown>) {
   const str = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
-  if (kind !== 'NORMA' && !audience) throw new BadRequestException('Elegí la edad: changuitos o jóvenes');
+  if (kind !== 'NORMA' && !audience) throw new BadRequestException('Elegí la edad: velatacusitos o grandes');
   if (kind === 'VIDEO') {
     const sc = data.scenes;
     if (!Array.isArray(sc) || sc.length < 1 || sc.length > 10 || !sc.every((s) => Array.isArray(s) && s.length === 2 && str(s[0]) && str(s[1])))
@@ -466,7 +466,7 @@ const toContent = (c: { id: string; kind: KidsContentKind; audience: string | nu
   active: c.active,
 });
 
-@ApiTags('changos')
+@ApiTags('velatacuses')
 @ApiBearerAuth()
 @RequireModule('COMMUNITY')
 @Controller('kids')
@@ -495,7 +495,7 @@ export class KidsController {
   @HttpCode(204)
   async revokeProfile(@Ctx() ctx: RequestContext, @Param('id') id: string) {
     const k = await this.prisma.kidProfile.findFirst({ where: { id, userId: ctx.userId, condominiumId: ctx.condominiumId, revokedAt: null } });
-    if (!k) throw new NotFoundException('Chango no encontrado');
+    if (!k) throw new NotFoundException('Velatacú no encontrado');
     await this.prisma.$transaction([
       this.prisma.kidProfile.update({ where: { id }, data: { revokedAt: new Date() } }),
       this.prisma.treeAdoption.updateMany({ where: { kidId: id, endedAt: null }, data: { endedAt: new Date() } }),

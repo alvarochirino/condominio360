@@ -499,8 +499,8 @@ const SCREENS = {
       await page.getByText('Carnet de guardián').first().waitFor({ timeout: 20000 });
     },
   },
-  'changos-app': {
-    title: 'App residente · Rincón de los changos',
+  'velatacuses-app': {
+    title: 'App residente · Rincón de los velatacuses (prototipo: changos)',
     viewports: ['movil'],
     needsApp: true,
     proto: async (page) => {
@@ -510,7 +510,7 @@ const SCREENS = {
     },
     impl: async (page) => {
       await loginApp(page, RESIDENT_EMAIL);
-      await page.goto(APP_URL + '/changos');
+      await page.goto(APP_URL + '/velatacuses');
       await page.getByText('puntos de guardián').first().waitFor({ timeout: 20000 });
     },
   },

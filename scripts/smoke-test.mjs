@@ -571,7 +571,7 @@ async function fase4(A, R, admin, sa, tobId, motacuId, residentUnitId) {
   await R('POST', '/notifications/read-all');
   check('notificaciones leídas al abrir', (await R('GET', '/notifications')).data.every((n) => n.readAt));
 
-  console.log('\nApp: Verde Toborochi y Rincón de los changos (fase 7)');
+  console.log('\nApp: Verde Toborochi y Rincón de los velatacuses (fase 7)');
   const gs = await R('GET', '/green');
   check('captura estimada (inventario × factor + jóvenes a 5 kg)', gs.status === 200 && gs.data.captureKgYear === 2414 && gs.data.treeCount === 129 && gs.data.species.length === 8 && gs.data.trees.length === 6, gs.data && [gs.data.captureKgYear, gs.data.treeCount]);
   check('mes a mes y solar evitado desde las lecturas del EMS', gs.data.monthly.length === Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date()).slice(5, 7)) - 1 && (gs.data.monthly.length === 0 || gs.data.solarAvoidedKg > 0), [gs.data.monthly.length, gs.data.solarAvoidedKg]);
@@ -583,12 +583,12 @@ async function fase4(A, R, admin, sa, tobId, motacuId, residentUnitId) {
   check('el admin no cuida árboles ajenos', (await A('POST', `/green/trees/${a014.id}/care`, { kind: 'HOJAS' })).status === 403);
 
   const kp = await R('GET', '/kids/profiles');
-  check('changos registrados con consentimiento', kp.status === 200 && kp.data.map((k) => k.name).join() === 'Sofía,Mateo', kp.data);
-  check('sin changos registrados no entra al rincón', (await A('GET', '/kids')).status === 403);
+  check('velatacuses registrados con consentimiento', kp.status === 200 && kp.data.map((k) => k.name).join() === 'Sofía,Mateo', kp.data);
+  check('sin velatacuses registrados no entra al rincón', (await A('GET', '/kids')).status === 403);
   const kh = await R('GET', '/kids');
   check('rincón: videos, preguntas, normas e insignias', kh.status === 200 && kh.data.points === 140 && kh.data.videos.length === 4 && kh.data.quiz.length === 10 && kh.data.rules.length === 6 && kh.data.badgeCatalog.length === 4, kh.data && [kh.data.points, kh.data.videos.length]);
   check('la respuesta correcta no viaja a la app', kh.data.quiz.every((q) => !('answer' in q) && !('explain' in q)));
-  check('registro de chango sin consentimiento → 400', (await R('POST', '/kids/profiles', { name: 'Lucas', age: 9 })).status === 400);
+  check('registro de velatacú sin consentimiento → 400', (await R('POST', '/kids/profiles', { name: 'Lucas', age: 9 })).status === 400);
   const lucas = await R('POST', '/kids/profiles', { name: 'Lucas', age: 9, consent: true });
   check('registro con consentimiento del adulto', lucas.status === 201 && lucas.data.consentAt);
   check('revocar consentimiento', (await R('DELETE', `/kids/profiles/${lucas.data.id}`)).status === 204 && (await R('GET', '/kids/profiles')).data.length === 2);

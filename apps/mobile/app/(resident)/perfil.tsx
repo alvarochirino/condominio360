@@ -41,7 +41,7 @@ export default function Perfil() {
     ...(auto ? [{ dt: 'Auto', dd: `${auto.name} · ${auto.plate}` }] : []),
     ...(moto ? [{ dt: 'Moto', dd: moto.plate }] : []),
     ...(priv ? [{ dt: 'Cargador privado', dd: `${priv.name} · ${fmt(priv.maxPowerKw, 0)} kW` }] : []),
-    ...(kids.data?.length ? [{ dt: 'Changos registrados', dd: kids.data.map((k) => `${k.name} (${k.age})`).join(', ') }] : []),
+    ...(kids.data?.length ? [{ dt: 'Velatacuses registrados', dd: kids.data.map((k) => `${k.name} (${k.age})`).join(', ') }] : []),
   ];
   return (
     <Page>

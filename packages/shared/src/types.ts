@@ -860,7 +860,7 @@ export interface Camera {
   live: boolean;
 }
 
-// ---------- Fase 7: Verde Toborochi y Rincón de los changos ----------
+// ---------- Fase 7: Verde Toborochi y Rincón de los velatacuses ----------
 
 export interface TreeSpecies {
   id: string;
@@ -932,7 +932,12 @@ export interface KidProfile {
   consentAt: string;
 }
 
+/** Grupo de edad. Los valores guardados siguen siendo `changuito`/`joven`; se muestran con AUDIENCE_LABEL (fase 10). */
 export type KidsMode = 'changuito' | 'joven';
+/** Etiqueta visible de cada grupo de edad (Rincón de los velatacuses). */
+export const AUDIENCE_LABEL: Record<KidsMode, string> = { changuito: 'Velatacusitos 6–11', joven: 'Grandes 12–17' };
+/** Nombre en singular del grupo (`Velatacusito`, `Velatacú grande`). */
+export const AUDIENCE_NAME: Record<KidsMode, string> = { changuito: 'Velatacusito', joven: 'Velatacú grande' };
 
 export interface KidsVideo {
   id: string;

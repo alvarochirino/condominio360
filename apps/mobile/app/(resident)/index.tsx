@@ -310,7 +310,7 @@ export default function Home() {
     ...(hasModule('COMMUNITY')
       ? [
           ['verde', 'leaf', 'Verde', '#18764a', () => router.push('/(resident)/verde')] as [string, IconName, string, string, () => void],
-          ['changos', 'kid', 'Changos', '#e07b00', () => router.push('/(resident)/changos')] as [string, IconName, string, string, () => void],
+          ['velatacuses', 'kid', 'Velatacuses', '#e07b00', () => router.push('/(resident)/velatacuses')] as [string, IconName, string, string, () => void],
         ]
       : []),
     ...(hasModule('COMMUNITY') ? [['servicios', 'serv', 'Servicios', '#06839a', () => router.push('/(resident)/services')] as [string, IconName, string, string, () => void]] : []),
@@ -412,7 +412,7 @@ export default function Home() {
           style={{ marginHorizontal: 16, marginTop: 14 }}
           lead={<Ico icon="leaf" color={t.green} />}
           title={`El condominio captura ${fmt(green.data.captureKgYear / 1000, 1)} t de CO₂ al año`}
-          sub={`Con ${green.data.treeCount} árboles. Adoptá uno con tus changos.`}
+          sub={`Con ${green.data.treeCount} árboles. Adoptá uno con tus velatacuses.`}
           end={<Text style={[body(15), { color: t.mute }]}>›</Text>}
           onPress={() => router.push('/(resident)/verde')}
         />
