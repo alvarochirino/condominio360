@@ -38,9 +38,9 @@ vehículos eléctricos (OCPP 1.6J).
 **SMART ENERGY**
 - Balance FV, BESS, red, consumo y carga EV cada 5 min (FV/BESS/red con proveedor **simulado**), reglas de despacho, simulación de corte y reparto de potencia a los cargadores con `SetChargingProfile`.
 
-**Verde Toborochi y Rincón de los changos**
+**Verde Toborochi y Rincón de los velatacuses**
 - Captura de carbono **estimada** por especie (no es un crédito de carbono verificado), adopción y cuidado de árboles, bitácora y crecimiento.
-- Rincón de los changos con consentimiento del adulto responsable: videos, quiz validado en el servidor, juegos, puntos e insignias.
+- Rincón de los velatacuses con consentimiento del adulto responsable: videos, quiz validado en el servidor, juegos, puntos e insignias.
 
 **SMART CHARGE (módulo activable por condominio)**
 - Servidor central OCPP 1.6J: Boot, Heartbeat, Status, Authorize, Start/Stop Transaction, MeterValues;

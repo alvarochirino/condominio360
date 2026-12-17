@@ -9,7 +9,9 @@ test('canal de Android según la pantalla del aviso', () => {
   assert.equal(pushChannel('security'), 'porteria');
   assert.equal(pushChannel('services'), 'mantenimiento');
   assert.equal(pushChannel('charge'), 'carga');
+  assert.equal(pushChannel('velatacuses'), 'comunidad');
   assert.equal(pushChannel('changos'), 'comunidad');
+  assert.equal(pushRoute('changos', 'resident'), '/(resident)/velatacuses');
   assert.equal(pushChannel('otra'), 'default');
   assert.equal(pushChannel(undefined), 'default');
 });

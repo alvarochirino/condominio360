@@ -87,7 +87,7 @@ export default function Verde() {
         </>
       )}
 
-      <H3 style={{ marginTop: 22, marginBottom: 10, marginHorizontal: 20 }}>Adoptá un árbol con tus changos</H3>
+      <H3 style={{ marginTop: 22, marginBottom: 10, marginHorizontal: 20 }}>Adoptá un árbol con tus velatacuses</H3>
       <View style={{ gap: 10, marginHorizontal: 16 }}>
         {g.trees.map((tr) => {
           const th = Math.min(1, daysSince(tr.lastWateredAt) / 5);

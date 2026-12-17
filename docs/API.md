@@ -60,17 +60,17 @@ energía en **Wh**, fechas ISO-8601. La especificación OpenAPI completa está e
 | PUT | `/platform/condominiums/:id/modules/:key` | ORG_ADMIN, SUPER_ADMIN | Activa o desactiva un módulo `{enabled}`; 409 sin infraestructura (Energía sin FV, Movilidad EV sin cargadores) |
 | GET | `/platform/audit?limit` | ORG_ADMIN, SUPER_ADMIN | Auditoría de la organización `{total, items}` |
 
-## Verde Toborochi y Rincón de los changos
+## Verde Toborochi y Rincón de los velatacuses
 
 | Método | Ruta | Roles | Descripción |
 |---|---|---|---|
 | GET | `/green` | autenticado | Captura **estimada** (no es crédito de carbono verificado), por área, por mes y solar evitado |
 | GET | `/green/trees/:id` | autenticado | Ficha del árbol con mediciones y bitácora |
-| POST | `/green/trees/:id/adopt` · `/care` · `/measure` · `/photo` | residente con chango registrado | Adopción, cuidados (regar una vez por día), altura y foto |
+| POST | `/green/trees/:id/adopt` · `/care` · `/measure` · `/photo` | residente con velatacú registrado | Adopción, cuidados (regar una vez por día), altura y foto |
 | GET/PUT | `/green/species` | personal / administración | Factores de captura por especie (de ejemplo, configurables) |
 | GET/POST/PATCH | `/green/admin/trees` | administración | Alta, edición y baja de árboles |
-| GET/POST/DELETE | `/kids/profiles` | residente | Changos con consentimiento del adulto (`consent: true`, 6–17 años); DELETE revoca |
-| GET | `/kids` · PUT `/kids/mode` | residente con consentimiento | Inicio del Rincón (el quiz llega sin respuesta) y modo changuitos/jóvenes |
+| GET/POST/DELETE | `/kids/profiles` | residente | Velatacuses con consentimiento del adulto (`consent: true`, 6–17 años); DELETE revoca |
+| GET | `/kids` · PUT `/kids/mode` | residente con consentimiento | Inicio del Rincón (el quiz llega sin respuesta) y modo velatacusitos/grandes (valores `changuito`/`joven`) |
 | POST | `/kids/quiz/:id/answer` · `/kids/award` | residente con consentimiento | Respuesta validada en el servidor y puntos por video, basura y memoria |
 | GET/POST/PATCH | `/kids/content` | administración | Videos, preguntas y normas |
 

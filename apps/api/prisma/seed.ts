@@ -228,7 +228,7 @@ async function main() {
 
   // ---------- Áreas comunes y reglamento por área (AREAS del prototipo) ----------
   const areas = [
-    { name: 'Piscina', maxPerSlot: 6, priceCents: 0, depositCents: 0, slots: ['08:00–12:00', '12:00–16:00', '16:00–20:00'], rules: 'Cupo de 6 reservas por turno; menores con adulto.', capacity: 10, description: 'Hasta 10 invitados; changos siempre con un adulto.' },
+    { name: 'Piscina', maxPerSlot: 6, priceCents: 0, depositCents: 0, slots: ['08:00–12:00', '12:00–16:00', '16:00–20:00'], rules: 'Cupo de 6 reservas por turno; menores con adulto.', capacity: 10, description: 'Hasta 10 invitados; velatacuses siempre con un adulto.' },
     { name: 'Churrasquera', maxPerSlot: 1, priceCents: 15_000, depositCents: 20_000, slots: ['11:00–16:00', '18:00–23:00'], rules: 'Garantía devuelta tras inspección; ruido hasta 23:00.', capacity: 20, description: 'Parrilla, mesón y galería. Pa’ la churrasqueada del domingo.' },
     { name: 'Salón de eventos', maxPerSlot: 1, priceCents: 45_000, depositCents: 50_000, slots: ['10:00–15:00', '18:00–00:00'], rules: 'Máximo 60 personas; limpieza incluida.', capacity: 60, description: 'Cocina equipada, 8 mesas, sonido y baños. Pa’l cumple como debe ser.' },
     { name: 'Cancha polifuncional', maxPerSlot: 1, priceCents: 4_000, depositCents: 0, slots: ['07:00–09:00', '17:00–19:00', '19:00–21:00'], rules: 'Iluminación nocturna incluida en la tarifa.' },
@@ -362,7 +362,7 @@ async function main() {
       { type: 'EVENTO' as const, art: 'navidad', title: 'Encendido del árbol navideño', body: `Sábado 12 de ${mes}, 19:00 · plaza de ingreso · traé tu cuñapé y tu buena onda.`, ctaLabel: '¡Voy!', ctaAction: 'event', startsAt: at(12, 19) },
       { type: 'ALQUILER' as const, art: 'deposito', title: 'Depósito 2 en alquiler', body: `12 m² junto al parqueo común · Bs 250 al mes · libre desde el 1 de ${mes}.`, ctaLabel: 'Me interesa', ctaAction: 'interest' },
       { type: 'OBRA' as const, art: 'bombas', title: 'Mantenimiento de bombas y tanque elevado', body: `Martes 8 de ${mes} · corte de agua de 09:00 a 13:00. Guardá agua la noche anterior.`, progress: 20, ctaAction: 'detail', details: ['Compra de repuestos lista', `Cambio de sellos y válvulas el 8 de ${mes}`, 'Limpieza y desinfección del tanque'], responsible: 'Hidrotec Oriente', startsAt: at(8, 9) },
-      { type: 'EVENTO' as const, art: 'plantaton', title: 'Plantatón: 20 tajibos nuevos', body: `Domingo 6 de ${mes}, 10:00 · borde del curichi · cada familia planta uno con sus changos.`, ctaLabel: '¡Voy!', ctaAction: 'event', startsAt: at(6, 10) },
+      { type: 'EVENTO' as const, art: 'plantaton', title: 'Plantatón: 20 tajibos nuevos', body: `Domingo 6 de ${mes}, 10:00 · borde del curichi · cada familia planta uno con sus velatacuses.`, ctaLabel: '¡Voy!', ctaAction: 'event', startsAt: at(6, 10) },
     ];
     // Publicaciones de demostración de versiones anteriores del seed.
     await prisma.announcement.deleteMany({
@@ -401,7 +401,7 @@ async function main() {
         [1, '08:00', 'Yoga al aire libre', 'Parque central · traé tu matecito', 'ACTIVIDAD', true],
         [1, '10:00–12:00', 'Fumigación de áreas verdes', 'Todo el condominio · dejá tus mascotas adentro', 'AVISO', false],
         [2, '16:00', 'Torneo de fulbito interbloques', 'Cancha polifuncional', 'ACTIVIDAD', false],
-        [2, '09:00', 'Riego y cuidado de árboles con los changos', 'Sendero norte · guardianes del toborochi', 'VERDE', true],
+        [2, '09:00', 'Riego y cuidado de árboles con los velatacuses', 'Sendero norte · guardianes del toborochi', 'VERDE', true],
         [5, '19:30', 'Asamblea ordinaria de copropietarios', 'Salón de eventos y en línea', 'ASAMBLEA', false, ['Informe de gestión y estados financieros', 'Presupuesto 2027', 'Más paneles solares y cargadores para motos', 'Varios']],
         [8, '09:00–13:00', 'Feria de emprendedores: cuñapé, masaco y más', 'Salón de eventos', 'ACTIVIDAD', false],
         [11, '09:00–13:00', 'Corte programado de agua', 'Mantenimiento de bombas y tanque elevado', 'AVISO', false],
@@ -433,7 +433,7 @@ async function main() {
     }
   }
 
-  // ---------- Fase 7: Verde Toborochi y Rincón de los changos (prototipo app: SP, INV, S.trees, VIDEOS, QUIZ, RULES) ----------
+  // ---------- Fase 7: Verde Toborochi y Rincón de los velatacuses (prototipo app: SP, INV, S.trees, VIDEOS, QUIZ, RULES) ----------
   if ((await prisma.carbonFactor.count({ where: { condominiumId: cid } })) === 0) {
     const DAYF = 86_400_000;
     const ago = (d: number, h = 17) => new Date(`${new Date(nowMs - 4 * 3_600_000 - d * DAYF).toISOString().slice(0, 10)}T${String(h).padStart(2, '0')}:00:00-04:00`);
@@ -460,11 +460,11 @@ async function main() {
       ['Áreas de vías', 'cupesi', 18], ['Áreas de vías', 'motacu', 20],
     ];
     await prisma.tree.createMany({ data: INV.map(([area, k, count]) => ({ condominiumId: cid, speciesId: sp[k], stage: 'ADULTO' as const, area, count })) });
-    // Changos de C-07 con consentimiento registrado del adulto responsable.
-    const consent = { consentAt: ago(60), consentText: 'Soy el adulto responsable de este chango y autorizo que use el Rincón de los changos y Verde Toborochi con mi perfil familiar.' };
+    // Velatacuses de C-07 con consentimiento registrado del adulto responsable.
+    const consent = { consentAt: ago(60), consentText: 'Soy el adulto responsable de este velatacú y autorizo que use el Rincón de los velatacuses y Verde Toborochi con mi perfil familiar.' };
     const sofia = await prisma.kidProfile.create({ data: { condominiumId: cid, userId: residente.id, name: 'Sofía', age: 7, ...consent } });
     const mateo = await prisma.kidProfile.create({ data: { condominiumId: cid, userId: residente.id, name: 'Mateo', age: 13, ...consent } });
-    // Árboles jóvenes adoptables: [código, especie, área, plantado, alturas [días atrás, m], riego (días atrás), chango, bitácora].
+    // Árboles jóvenes adoptables: [código, especie, área, plantado, alturas [días atrás, m], riego (días atrás), velatacú, bitácora].
     const YOUNG: [string, string, string, string, [number, number][], number, typeof sofia | null, [number, 'REGAR' | 'HOJAS' | 'MEDIR', string, number, number?][]][] = [
       ['A-014', 'tajibo', 'Sendero norte', '2025-10', [[180, 1.1], [120, 1.24], [57, 1.38]], 2, sofia, [[2, 'REGAR', 'Regó con 10 litros', 10], [19, 'HOJAS', 'Puso hojarasca al pie', 15]]],
       ['A-021', 'toborochi', 'Parque central', '2025-11', [[120, 0.9], [57, 1.02]], 1, null, []],
@@ -488,7 +488,7 @@ async function main() {
     await prisma.kidsProgress.create({ data: { userId: residente.id, condominiumId: cid, points: 140, badges: ['Vecino nuevo'] } });
     // Contenido educativo de ejemplo.
     const VIDEOS: [string, 'changuito' | 'joven', [string, string][]][] = [
-      ['Las normas del condominio en un ratito', 'changuito', [['plaza', '¡Hola, changos! Soy Tobo, el toborochi. Te cuento cómo convivimos en el condominio.'], ['bici', 'En bici y en patineta, despacito: en las calles internas máximo 10 km por hora.'], ['pool', 'A la piscina siempre con un adulto. Ducha antes de entrar, ¡y nada de correr en el borde!'], ['night', 'Después de las 22:00 bajamos el volumen: los vecinos descansan.'], ['trash', 'La basura va en su lugar, separada. ¡El condominio limpio es más lindo, pues!']]],
+      ['Las normas del condominio en un ratito', 'changuito', [['plaza', '¡Hola, velatacuses! Soy Tobo, el toborochi. Te cuento cómo convivimos en el condominio.'], ['bici', 'En bici y en patineta, despacito: en las calles internas máximo 10 km por hora.'], ['pool', 'A la piscina siempre con un adulto. Ducha antes de entrar, ¡y nada de correr en el borde!'], ['night', 'Después de las 22:00 bajamos el volumen: los vecinos descansan.'], ['trash', 'La basura va en su lugar, separada. ¡El condominio limpio es más lindo, pues!']]],
       ['El jichi y el agua', 'changuito', [['curichi', 'Cuentan los abuelos que el jichi cuida los curichis, los pozos y los ríos.'], ['drop', 'Si desperdiciamos el agua, el jichi se va… y el agua se seca.'], ['tap', 'Cerrá la pila mientras te cepillás los dientes: ahorrás hasta 12 litros.'], ['tree', 'El agua de lluvia riega los árboles del condominio. ¡Ayudá al jichi cuidándolos!']]],
       ['¿Por qué cargamos al 80 %?', 'joven', [['bat', 'La batería de un auto eléctrico es como un vaso: al principio se llena rápido.'], ['curve', 'Pasando el 80 %, el auto baja la potencia para cuidar las celdas; cada punto cuesta más tiempo.'], ['share', 'Cargar al 80 % libera el cargador más pronto pa’ los vecinos.'], ['sun', 'Y si cargás al mediodía, usás la energía del techo solar del condominio.']]],
       ['Convivencia: mascotas, ruido y espacios comunes', 'joven', [['dog', 'Las mascotas pasean con correa y recogemos lo que dejan.'], ['night', 'Música fuerte, solo hasta las 22:00. El respeto también se escucha.'], ['vote', 'Desde los 16 podés participar en la asamblea juvenil y proponer ideas.'], ['plaza', 'Los espacios comunes son de todos: cuidalos como cuidás tu casa.']]],
@@ -498,7 +498,7 @@ async function main() {
       ['changuito', 'Terminaste tu jugo en el parque. ¿Dónde va la cajita?', ['Al pasto, se hace abono', 'Al basurero de reciclables', 'Al curichi'], 1, 'Las cajitas de jugo van a reciclables. ¡El jichi te lo agradece!'],
       ['changuito', 'Son las 22:30 y querés jugar a la pelota en la cancha.', ['Juego nomás, pero gritando bajito', 'Mejor mañana: es hora de descanso', 'Prendo la música pa’ animarme'], 1, 'Después de las 22:00 el condominio descansa. Mañana la cancha te espera.'],
       ['changuito', 'Ves que tu árbol adoptado tiene las hojas caídas y el suelo seco.', ['Lo riego y aviso a mi guardián adulto', 'Le arranco las hojas feas', 'No es mi problema'], 0, '¡Eso es ser guardián del toborochi! Regar y avisar a tiempo lo salva.'],
-      ['changuito', '¿A qué velocidad se anda en bici en las calles del condominio?', ['Lo más rápido posible', 'Máximo 10 km por hora', 'Solo en contramano'], 1, 'Despacito: hay changos, mascotas y vecinos caminando.'],
+      ['changuito', '¿A qué velocidad se anda en bici en las calles del condominio?', ['Lo más rápido posible', 'Máximo 10 km por hora', 'Solo en contramano'], 1, 'Despacito: hay velatacuses, mascotas y vecinos caminando.'],
       ['joven', 'Tu familia tiene que cargar el auto y mañana no viajan lejos. ¿Hasta cuánto conviene?', ['100 %, siempre lleno', '80 %: más rápido y cuida la batería', '20 % y listo'], 1, 'Al 80 % la carga es más rápida, la batería sufre menos y el cargador queda libre pa’ otros.'],
       ['joven', '¿Cuándo produce más energía el techo solar del condominio?', ['A medianoche', 'Entre las 10:00 y las 15:00', 'Solo cuando llueve'], 1, 'Al mediodía el sol cae más directo. Por eso existe el Pack Mediodía Solar.'],
       ['joven', 'Querés hacer una fiesta en el salón. ¿Qué es lo correcto?', ['Reservar por la app y respetar el horario y el aforo', 'Entrar sin reservar si está vacío', 'Reservar a nombre de un vecino sin avisarle'], 0, 'La reserva, el aforo y la garantía son reglas que nos cuidan a todos.'],

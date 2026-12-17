@@ -131,7 +131,7 @@ export function auditText(action: string, entity: string, data: Data): string {
     case 'MEMBERSHIP_DISABLED':
       return 'Acceso de usuario deshabilitado';
     case 'KID_CONSENT_GIVEN':
-      return `Consentimiento del adulto responsable para ${d.name ?? 'un chango'}`;
+      return `Consentimiento del adulto responsable para ${d.name ?? 'un velatacú'}`;
     case 'KID_CONSENT_REVOKED':
       return 'Consentimiento infantil revocado';
     case 'CARBON_FACTOR_SAVED':

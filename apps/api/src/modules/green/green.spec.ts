@@ -2,9 +2,9 @@ import { BadRequestException } from '@nestjs/common';
 import { auditText } from '../platform/audit-text';
 import { checkContent } from './green.controller';
 
-describe('Rincón de los changos: validación del contenido', () => {
+describe('Rincón de los velatacuses: validación del contenido', () => {
   it('acepta un video con escenas [escena, texto]', () => {
-    expect(() => checkContent('VIDEO', 'changuito', { min: '1 min', scenes: [['plaza', '¡Hola, changos!']] })).not.toThrow();
+    expect(() => checkContent('VIDEO', 'changuito', { min: '1 min', scenes: [['plaza', '¡Hola, velatacuses!']] })).not.toThrow();
   });
   it('rechaza videos sin escenas o sin edad', () => {
     expect(() => checkContent('VIDEO', 'joven', { min: '1 min', scenes: [] })).toThrow(BadRequestException);

@@ -6,9 +6,9 @@ import { Icon } from './Icon';
 import { body, useTheme } from './theme';
 import { Button, Field, useToast } from './ui';
 
-export const KIDS_CONSENT = 'Soy el adulto responsable de este chango y autorizo que use el Rincón de los changos y Verde Toborochi con mi perfil familiar.';
+export const KIDS_CONSENT = 'Soy el adulto responsable de este velatacú y autorizo que use el Rincón de los velatacuses y Verde Toborochi con mi perfil familiar.';
 
-/** Registro del chango con el consentimiento del adulto responsable (requisito del contenido infantil). */
+/** Registro del velatacú con el consentimiento del adulto responsable (requisito del contenido infantil). */
 export function ConsentForm({ onDone }: { onDone?: () => void }) {
   const t = useTheme();
   const qc = useQueryClient();
@@ -19,8 +19,8 @@ export function ConsentForm({ onDone }: { onDone?: () => void }) {
   const add = useMutation({
     mutationFn: () => {
       const a = Number(age);
-      if (name.trim().length < 2) throw new Error('Poné el nombre del chango');
-      if (!(a >= 6 && a <= 17)) throw new Error('El rincón es pa’ changos de 6 a 17 años');
+      if (name.trim().length < 2) throw new Error('Poné el nombre del velatacú');
+      if (!(a >= 6 && a <= 17)) throw new Error('El rincón es pa’ velatacuses de 6 a 17 años');
       return api.kids.addProfile({ name: name.trim(), age: a, consent: true });
     },
     onSuccess: (k) => {
@@ -35,7 +35,7 @@ export function ConsentForm({ onDone }: { onDone?: () => void }) {
   });
   return (
     <View style={{ gap: 12 }}>
-      <Field label="Nombre del chango" value={name} onChangeText={setName} placeholder="Ej. Sofía" />
+      <Field label="Nombre del velatacú" value={name} onChangeText={setName} placeholder="Ej. Sofía" />
       <Field label="Edad" value={age} onChangeText={setAge} keyboardType="number-pad" placeholder="6 a 17" />
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ok }} onPress={() => setOk(!ok)} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: ok ? t.green : t.line, backgroundColor: ok ? t.green : 'transparent', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>

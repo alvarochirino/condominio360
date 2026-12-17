@@ -45,9 +45,15 @@ Funciones nuevas aprobadas por el dueño del producto (17-12-2026) sobre la base
 **Pendiente:** teléfono real de administración en cada condominio (se carga desde Configuración). Requiere APK nueva
 (`expo-audio`, `expo-image-manipulator`); en Expo Go ya funciona.
 
-## Fase 10 — Velatacuses
-**Hecho:** —
-**Pendiente:** todo
+## Fase 10 — Velatacuses ✅
+**Hecho:**
+- Textos de app, panel, API, auditoría, seed, README y API.md: «changos» → «velatacuses», «chango» → «velatacú».
+- Ruta `/(resident)/velatacuses`; `/(resident)/changos` redirige y el aviso viejo `screen: 'changos'` abre la pantalla nueva.
+- Grupos de edad con `AUDIENCE_LABEL` / `AUDIENCE_NAME` en `packages/shared` («Velatacusitos 6–11», «Grandes 12–17»);
+  los valores guardados siguen siendo `changuito`/`joven`.
+- Consentimiento: texto nuevo para los registros nuevos; los ya dados conservan su texto original.
+- Migración `fase10_velatacuses`: actualiza las palabras en contenido infantil, publicaciones, agenda y áreas ya cargadas.
+**Pendiente:** —
 
 ## Fase 11 — Servicios por categoría
 **Hecho:** —

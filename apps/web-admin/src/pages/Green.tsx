@@ -1,16 +1,16 @@
 /**
- * Vistas de administración de la fase 7 (contraparte de la app: Verde Toborochi y Rincón de los changos).
+ * Vistas de administración de la fase 7 (contraparte de la app: Verde Toborochi y Rincón de los velatacuses).
  * El prototipo admin v0.1 no las trae: se arman con sus mismas piezas (`panel`, `ph`, `form`, `stack`, `chip`).
  */
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { KidsContentRow, KidsMode, TreeSpecies } from '@condominio360/shared';
+import { AUDIENCE_LABEL, type KidsContentRow, type KidsMode, type TreeSpecies } from '@condominio360/shared';
 import { api } from '../api';
 import { ErrorBox, useToast } from '../components/ui';
 
 /** Escenas disponibles de `vidScene` (app). */
 const SCENES = ['plaza', 'bici', 'pool', 'night', 'trash', 'curichi', 'drop', 'tap', 'tree', 'bat', 'curve', 'share', 'sun', 'dog', 'vote'];
-const AUD: Record<KidsMode, string> = { changuito: 'Changuitos 6–11', joven: 'Jóvenes 12–17' };
+const AUD = AUDIENCE_LABEL;
 const KIND: Record<KidsContentRow['kind'], string> = { VIDEO: 'Video', QUIZ: 'Pregunta', NORMA: 'Norma' };
 
 /** Verde Toborochi: factores de captura por especie (de ejemplo, configurables) y árboles del condominio. */
@@ -117,7 +117,7 @@ export function GreenPanel() {
   );
 }
 
-/** Rincón de los changos: videos, preguntas y normas (contenido educativo de ejemplo). */
+/** Rincón de los velatacuses: videos, preguntas y normas (contenido educativo de ejemplo). */
 export function KidsContentPanel() {
   const qc = useQueryClient();
   const toast = useToast();
@@ -141,7 +141,7 @@ export function KidsContentPanel() {
     },
     onSuccess: () => {
       setF({ ...f, title: '', scenes: '', options: '', explain: '' });
-      toast('Contenido publicado en el Rincón de los changos.');
+      toast('Contenido publicado en el Rincón de los velatacuses.');
       void qc.invalidateQueries({ queryKey: ['kids'] });
     },
   });
@@ -153,7 +153,7 @@ export function KidsContentPanel() {
   return (
     <div className="grid2e" style={{ marginTop: 16 }}>
       <section className="panel">
-        <div className="ph"><h2>Rincón de los changos · contenido</h2></div>
+        <div className="ph"><h2>Rincón de los velatacuses · contenido</h2></div>
         <form className="form" onSubmit={onSubmit}>
           <label>Tipo
             <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as KidsContentRow['kind'] })}>
@@ -171,7 +171,7 @@ export function KidsContentPanel() {
           {f.kind === 'VIDEO' && (
             <>
               <label>Duración<input required value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} /></label>
-              <label>Escenas (una por línea: escena | texto)<textarea required value={f.scenes} onChange={(e) => setF({ ...f, scenes: e.target.value })} placeholder={'plaza | ¡Hola, changos!\ntrash | La basura va en su lugar.'} /></label>
+              <label>Escenas (una por línea: escena | texto)<textarea required value={f.scenes} onChange={(e) => setF({ ...f, scenes: e.target.value })} placeholder={'plaza | ¡Hola, velatacuses!\ntrash | La basura va en su lugar.'} /></label>
               <p className="mute" style={{ margin: 0 }}>Escenas: {SCENES.join(', ')}.</p>
             </>
           )}

@@ -131,7 +131,7 @@ export default function Tree() {
         ) : (
           <Box style={{ marginHorizontal: 0, marginTop: 12, shadowOpacity: 0, elevation: 0 }}>
             <Text style={[body(15, 700), { color: t.ink }]}>Adoptá este árbol</Text>
-            <Mute style={{ marginTop: 4, marginBottom: 10 }}>Tu chango será su guardián: lo riega, le pone hojarasca, lo mide cada mes y gana puntos.</Mute>
+            <Mute style={{ marginTop: 4, marginBottom: 10 }}>Tu velatacú será su guardián: lo riega, le pone hojarasca, lo mide cada mes y gana puntos.</Mute>
             {kids.data && kids.data.length > 0 ? (
               <View style={{ gap: 12 }}>
                 <Pick label="¿Quién lo va a cuidar?" value={kidId || kids.data[0].id} options={kids.data.map((k) => ({ key: k.id, label: k.name }))} onChange={setKidId} />
@@ -139,7 +139,7 @@ export default function Tree() {
                 <Button block icon="tree" title="Adoptar" loading={adopt.isPending} onPress={() => adopt.mutate()} />
               </View>
             ) : (
-              <Button block variant="soft" icon="kid" title="Registrá a tus changos" onPress={() => router.push('/(resident)/changos')} />
+              <Button block variant="soft" icon="kid" title="Registrá a tus velatacuses" onPress={() => router.push('/(resident)/velatacuses')} />
             )}
           </Box>
         )}

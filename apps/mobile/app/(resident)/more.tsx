@@ -38,7 +38,7 @@ export default function More() {
   const items: [Href, IconName, string, string, boolean][] = [
     ['/(resident)/agenda', 'agenda', 'Agenda del condominio', 'Actividades, avisos y asambleas', true],
     ['/(resident)/verde', 'leaf', 'Verde Toborochi', 'Carbono capturado y adopción de árboles', hasModule('COMMUNITY')],
-    ['/(resident)/changos', 'kid', 'Rincón de los changos', 'Videos, juegos y normas pa’ changos y jóvenes', hasModule('COMMUNITY')],
+    ['/(resident)/velatacuses', 'kid', 'Rincón de los velatacuses', 'Videos, juegos y normas pa’ velatacuses', hasModule('COMMUNITY')],
     ['/(resident)/services', 'serv', 'Servicios pa’ tu casa', 'Lavandería, limpieza, jardinería y más', hasModule('COMMUNITY')],
     ['/(resident)/parcels', 'box', 'Paquetes y delivery', pend ? `${pend} en portería` : 'Sin pendientes', hasModule('ACCESS')],
     ['/(resident)/visits', 'visit', 'Visitas', 'Códigos QR temporales', hasModule('ACCESS')],
