@@ -34,8 +34,8 @@ export function LoginPage() {
             <path d="M19 5 9 19h7l-2 10 11-15h-7z" fill="#35d3e6" />
           </svg>
           <div>
-            <b>SMART CHARGE</b>
-            <small>ARQPLAN SOLAR · v2.0</small>
+            <b>CONDOMINIO 360</b>
+            <small>ARQPLAN</small>
           </div>
         </div>
         <form className="fstack" onSubmit={submit}>
