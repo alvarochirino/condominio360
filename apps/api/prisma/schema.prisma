@@ -244,26 +244,28 @@ model Organization {
 }
 
 model Condominium {
-  id                 String   @id @default(cuid())
-  organizationId     String
-  name               String
-  address            String?
-  city               String   @default("Santa Cruz de la Sierra")
-  timezone           String   @default("America/La_Paz")
-  logoUrl            String?
+  id                  String   @id @default(cuid())
+  organizationId      String
+  name                String
+  address             String?
+  city                String   @default("Santa Cruz de la Sierra")
+  timezone            String   @default("America/La_Paz")
+  logoUrl             String?
   /// Presupuesto mensual que se prorratea por coeficiente para emitir expensas.
-  monthlyBudgetCents Int      @default(0)
+  monthlyBudgetCents  Int      @default(0)
   /// Día del mes en que vence la expensa.
-  dueDay             Int      @default(10)
+  dueDay              Int      @default(10)
   /// Recargo por mora en porcentaje (definir según reglamento interno).
-  lateFeePercent     Float    @default(0)
-  graceDays          Int      @default(5)
-  autoEmitExpensas   Boolean  @default(false)
+  lateFeePercent      Float    @default(0)
+  graceDays           Int      @default(5)
+  autoEmitExpensas    Boolean  @default(false)
   /// Portería 24 h (prototipo app «Interno 100»): etiqueta visible y número para llamar.
-  gateLabel          String   @default("Interno 100")
-  gatePhone          String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  gateLabel           String   @default("Interno 100")
+  gatePhone           String?
+  /// Fase 9: el guardia tiene que sacar foto del paquete al recibirlo (configurable).
+  parcelPhotoRequired Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   organization        Organization             @relation(fields: [organizationId], references: [id])
   modules             CondominiumModule[]
@@ -276,6 +278,8 @@ model Condominium {
   accessPasses        AccessPass[]
   accessLogs          AccessLog[]
   parcels             Parcel[]
+  parcelOptions       ParcelOption[]
+  emergencyContacts   EmergencyContact[]
   tickets             MaintenanceTicket[]
   assets              Asset[]
   chargingPolicy      ChargingPolicy?
@@ -649,12 +653,64 @@ model Parcel {
   deliveredTo   String?
   /// Código que el residente muestra en portería pa’ retirar (`P-4821`).
   pickupCode    String?      @unique
+  /// Fase 9: descripción elegida de la lista y foto que sacó el guardia.
+  optionId      String?
+  photoFileId   String?
 
-  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
-  unit        Unit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  receivedBy  User?       @relation(fields: [receivedById], references: [id])
+  condominium Condominium   @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  unit        Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  receivedBy  User?         @relation(fields: [receivedById], references: [id])
+  option      ParcelOption? @relation(fields: [optionId], references: [id], onDelete: SetNull)
+  photo       FileObject?   @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
 
   @@index([condominiumId, status])
+}
+
+enum ParcelOptionKind {
+  DESCRIPCION
+  EMPRESA
+}
+
+/// Fase 9: opciones de paquetería que administra cada condominio (descripción y empresa).
+model ParcelOption {
+  id            String           @id @default(cuid())
+  condominiumId String
+  kind          ParcelOptionKind
+  label         String
+  /// «Otro/Otra»: habilita el texto libre.
+  freeText      Boolean          @default(false)
+  sortOrder     Int              @default(0)
+  active        Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+  parcels     Parcel[]
+
+  @@index([condominiumId, kind])
+}
+
+enum EmergencyKind {
+  ADMINISTRACION
+  BOMBEROS
+  POLICIA
+  AMBULANCIA
+  OTRO
+}
+
+/// Fase 9: contactos que el residente llama desde Más (portería sigue en Condominium.gatePhone).
+model EmergencyContact {
+  id            String        @id @default(cuid())
+  condominiumId String
+  kind          EmergencyKind
+  label         String
+  phone         String
+  sortOrder     Int           @default(0)
+  active        Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
+
+  @@index([condominiumId])
 }
 
 model MaintenanceTicket {
@@ -814,10 +870,13 @@ model FileObject {
   mimeType      String
   sizeBytes     Int
   uploadedById  String?
+  /// Archivo privado (foto de paquete): sólo se descarga con URL firmada.
+  private       Boolean  @default(false)
   createdAt     DateTime @default(now())
 
   condominium Condominium? @relation(fields: [condominiumId], references: [id], onDelete: Cascade)
   payments    Payment[]
+  parcels     Parcel[]
 }
 
 // ============================================================

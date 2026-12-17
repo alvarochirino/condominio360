@@ -953,7 +953,34 @@ async function main() {
     update: {},
   });
 
+  for (const c of await prisma.condominium.findMany({ select: { id: true } })) await seedFase9(c.id);
   console.log('Datos de demostración listos. Contraseña de todos los usuarios:', PASSWORD);
+}
+
+/** Fase 9: lista de paquetería y contactos de emergencia (teléfonos de ejemplo, editables en el panel). */
+async function seedFase9(cid: string) {
+  if ((await prisma.parcelOption.count({ where: { condominiumId: cid } })) === 0) {
+    const desc = ['Sobre o documento', 'Caja pequeña', 'Caja mediana', 'Caja grande', 'Bolsa', 'Comida o delivery', 'Medicamentos', 'Frágil', 'Otro'];
+    const emp = ['DHL', 'PedidosYa', 'Yaigo', 'Correos de Bolivia', 'Encomienda de flota', 'Particular', 'Otra'];
+    await prisma.parcelOption.createMany({
+      data: [
+        ...desc.map((label, i) => ({ condominiumId: cid, kind: 'DESCRIPCION' as const, label, sortOrder: i, freeText: label === 'Otro' })),
+        ...emp.map((label, i) => ({ condominiumId: cid, kind: 'EMPRESA' as const, label, sortOrder: i, freeText: label === 'Otra' })),
+      ],
+    });
+  }
+  if ((await prisma.emergencyContact.count({ where: { condominiumId: cid, kind: 'ADMINISTRACION' } })) === 0) {
+    await prisma.emergencyContact.create({ data: { condominiumId: cid, kind: 'ADMINISTRACION', label: 'Administración', phone: '+591 3 3400001', sortOrder: 0 } });
+  }
+  if ((await prisma.emergencyContact.count({ where: { condominiumId: cid, kind: { not: 'ADMINISTRACION' } } })) === 0) {
+    await prisma.emergencyContact.createMany({
+      data: [
+        { condominiumId: cid, kind: 'BOMBEROS', label: 'Bomberos', phone: '119', sortOrder: 1 },
+        { condominiumId: cid, kind: 'POLICIA', label: 'Policía', phone: '110', sortOrder: 2 },
+        { condominiumId: cid, kind: 'AMBULANCIA', label: 'Ambulancia', phone: '118', sortOrder: 3 },
+      ],
+    });
+  }
 }
 
 main()

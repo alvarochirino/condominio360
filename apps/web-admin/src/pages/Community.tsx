@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatBs, type EventKind } from '@condominio360/shared';
 import { api } from '../api';
+import { EmergencyContactsPanel } from './Extensions9';
 import { ErrorBox, parseBs, useToast } from '../components/ui';
 import { hhmm, localDate } from '../lib/format';
 
@@ -194,6 +195,9 @@ export function GateAndServicesPanel() {
             <button className="btn pri" disabled={addItem.isPending}>Agregar servicio</button>
           </form>
         </section>
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <EmergencyContactsPanel />
       </div>
       <section className="panel" style={{ marginTop: 16 }}>
         <div className="ph"><h2>Pedidos de servicios</h2></div>

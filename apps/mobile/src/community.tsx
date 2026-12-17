@@ -5,7 +5,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CommunityEvent, EventKind } from '@condominio360/shared';
+import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import type { CommunityEvent, EmergencyKind, EventKind } from '@condominio360/shared';
 import { api } from './api';
 import { useAuth } from './auth';
 import { spaceSvg } from './art';
@@ -167,29 +168,74 @@ export function EventSheet({ e }: { e: CommunityEvent }) {
   );
 }
 
-/** Hoja `callgate`: «Llamando a portería…». Si el condominio cargó el teléfono, abre el marcador. */
-export function CallGateSheet({ phone }: { phone?: string | null }) {
+const RING = require('../assets/sounds/ring.wav') as number;
+
+/** Abre el marcador del teléfono con el número (sin espacios ni guiones). */
+export const dial = (phone: string) => Linking.openURL(`tel:${phone.replace(/[\s-]/g, '')}`);
+
+/**
+ * Hoja `callgate` generalizada (fase 9): «Llamando a portería…» o «Llamando a administración…» por
+ * intercomunicador, con tono de llamada en bucle hasta colgar o cerrar la hoja. Si hay teléfono, «Llamar»
+ * abre el marcador. Bomberos, policía y ambulancia no pasan por aquí: marcan directo con `dial`.
+ */
+export function CallSheet({ label, phone }: { label: string; phone?: string | null; kind?: 'PORTERIA' | EmergencyKind }) {
   const t = useTheme();
   const { closeSheet } = useSheet();
+  const player = useAudioPlayer(RING);
+  useEffect(() => {
+    let alive = true;
+    void setAudioModeAsync({ playsInSilentMode: true })
+      .catch(() => undefined)
+      .then(() => {
+        if (!alive) return;
+        player.loop = true;
+        player.play();
+      });
+    return () => {
+      alive = false;
+      try {
+        player.pause();
+      } catch {
+        // el reproductor ya se liberó al cerrar la hoja
+      }
+    };
+  }, [player]);
+  const hang = () => {
+    player.pause();
+    closeSheet();
+  };
   return (
     <View>
       <View style={{ alignItems: 'center' }}>
         <View style={{ marginVertical: 10, width: 66, height: 66, borderRadius: 33, backgroundColor: tint(t.green, 16), alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="phone" size={30} color={t.green} />
         </View>
-        <SheetTitle center>Llamando a portería…</SheetTitle>
+        <SheetTitle center>{`Llamando a ${label}…`}</SheetTitle>
         <Mute center>{phone ? `Intercomunicador IP · ${phone}` : 'Llamada simulada por intercomunicador IP'}</Mute>
       </View>
       {!!phone && (
         <View style={{ marginTop: 14 }}>
-          <Button block icon="phone" title="Llamar" onPress={() => void Linking.openURL(`tel:${phone.replace(/\s/g, '')}`)} />
+          <Button
+            block
+            icon="phone"
+            title="Llamar"
+            onPress={() => {
+              player.pause();
+              void dial(phone);
+            }}
+          />
         </View>
       )}
       <View style={{ marginTop: phone ? 8 : 14 }}>
-        <Button block variant="soft" title="Colgar" onPress={closeSheet} />
+        <Button block variant="soft" title="Colgar" onPress={hang} />
       </View>
     </View>
   );
+}
+
+/** Portería 24 horas (prototipo `callgate`). */
+export function CallGateSheet({ phone }: { phone?: string | null }) {
+  return <CallSheet kind="PORTERIA" label="portería" phone={phone} />;
 }
 
 const INC_TYPES = ['Persona sospechosa', 'Auto mal estacionado', 'Daño en área común', 'Ruido', 'Otro'] as const;

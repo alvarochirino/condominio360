@@ -113,5 +113,7 @@ export function pushMessage(to: string, n: NotifyInput): ExpoPushMessage {
     sound: 'default',
     channelId: pushChannel(screen),
     priority: 'high',
+    // Foto del paquete (fase 9): Android/iOS la muestran grande en el aviso.
+    ...(typeof n.data?.photoUrl === 'string' ? { richContent: { image: n.data.photoUrl } } : {}),
   };
 }

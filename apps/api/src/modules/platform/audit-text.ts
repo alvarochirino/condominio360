@@ -92,6 +92,16 @@ export function auditText(action: string, entity: string, data: Data): string {
       return 'Paquete recibido en portería';
     case 'PARCEL_DELIVERED':
       return 'Paquete entregado';
+    case 'PARCEL_OPTION_CREATED':
+      return `Opción de paquetería agregada: ${d.label ?? ''}`.trim();
+    case 'PARCEL_OPTION_UPDATED':
+      return d.active === false ? `Opción de paquetería pausada: ${d.label ?? ''}`.trim() : `Opción de paquetería editada: ${d.label ?? ''}`.trim();
+    case 'CONTACT_CREATED':
+      return `Contacto de emergencia agregado: ${d.label ?? ''}`.trim();
+    case 'CONTACT_UPDATED':
+      return `Contacto de emergencia editado: ${d.label ?? ''}`.trim();
+    case 'CONTACT_DELETED':
+      return `Contacto de emergencia quitado: ${d.label ?? ''}`.trim();
     case 'ANNOUNCEMENT_CREATED':
       return 'Publicación creada';
     case 'ANNOUNCEMENT_UPDATED':

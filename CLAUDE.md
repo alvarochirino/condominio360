@@ -1,7 +1,7 @@
 # CLAUDE.md — Reglas del proyecto CONDOMINIO 360 + SMART CHARGE
 
 Leé este archivo completo antes de cualquier cambio. Respondé y escribí siempre en español rioplatense con
-voseo y léxico camba en los textos de la app ("Cargá", "Pagá", "changos", "pa’"), igual que los prototipos.
+voseo y léxico camba en los textos de la app ("Cargá", "Pagá", "velatacuses", "pa’"), igual que los prototipos.
 
 ## 1. Fuente de verdad: los prototipos
 
@@ -74,3 +74,15 @@ Tarifas (Bs 1,80/kWh; solar Bs 1,50/kWh 10–15 h), precios de packs, alquileres
 emisión (0,45 kg CO₂/kWh) y factores de captura por especie son de ejemplo y configurables. La captura de
 carbono de Verde Toborochi **no** es un crédito de carbono verificado y la interfaz no debe decir que lo es.
 El contenido infantil requiere consentimiento del adulto responsable.
+
+## 7. Extensiones aprobadas (fases 9–15)
+
+Las funciones de `docs/EXTENSIONES-FASE-9.md` **no están en los prototipos y están aprobadas por el dueño del
+producto**. Para ellas no aplica la regla 1.3: se diseñan con los mismos tokens (`design-tokens.ts`), los
+componentes de `apps/mobile/src/kit.tsx` y `src/ui.tsx`, hojas, toasts, voseo y léxico camba, para que se
+vean como parte del prototipo. Todo lo demás sigue igual: seguridad, roles, filtro por `condominiumId`,
+auditoría, importes en centavos, pruebas, cliente compartido y la verificación del §5.
+
+- Velatacuses reemplaza a «changos» en los textos (singular «velatacú»; grupos «Velatacusito» 6–11 y
+  «Velatacú grande» 12–17). Los valores guardados `changuito`/`joven` no cambian.
+- El módulo Mascotas porta el dominio del dueño de KuraVet 0.3.0 (ver `docs/adr/0004-modulo-mascotas.md`).

@@ -22,3 +22,6 @@ apps/mobile/dist-web/
 *service-account*.json
 *.keystore
 *.jks
+
+# Material de referencia externo (KuraVet, etc.): sólo lectura, nunca se versiona
+referencias/

@@ -44,8 +44,8 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-secure-store',
-    ['expo-camera', { cameraPermission: 'La cámara se usa para leer los códigos QR de visitas en portería.' }],
-    ['expo-image-picker', { photosPermission: 'Se usa para adjuntar comprobantes de pago.' }],
+    ['expo-camera', { cameraPermission: 'La cámara se usa para leer los códigos QR de visitas en portería y sacar foto de los paquetes.' }],
+    ['expo-image-picker', { photosPermission: 'Se usa para adjuntar comprobantes de pago y fotos.', cameraPermission: 'La cámara se usa para sacar foto de los paquetes que llegan a portería.' }],
     // Ícono de la barra de estado: silueta blanca (scripts/gen-notification-icon.mjs); color = verde del prototipo.
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#18764a' }],
   ],
